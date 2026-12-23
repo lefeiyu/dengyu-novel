@@ -6,21 +6,46 @@ import json
 import os
 import threading
 from functools import lru_cache
+from pathlib import Path
 
 import httpx
 import jsonschema
+from dotenv import load_dotenv
 
-KEY = os.getenv("LLM_API_KEY")
-BASE = os.getenv("LLM_BASE_URL", "https://api.openai.com/v1")
-MODEL = os.getenv("LLM_MODEL", "gpt-4o-mini")
+import trace_run
+
+load_dotenv(Path(__file__).with_name(".env"), interpolate=False)
 GGUF = os.getenv("LLM_GGUF")
+BACKEND = os.getenv("LLM_PROVIDER") or (
+    "gguf"
+    if GGUF
+    else "compatible"
+    if os.getenv("LLM_BASE_URL") or os.getenv("LLM_API_KEY")
+    else "deepseek"
+)
+if BACKEND != "gguf":
+    GGUF = None
+KEY = os.getenv("LLM_API_KEY") or (
+    os.getenv("DEEPSEEK_API_KEY") if BACKEND == "deepseek" else None
+)
+BASE = os.getenv(
+    "LLM_BASE_URL",
+    "https://api.deepseek.com"
+    if BACKEND == "deepseek"
+    else "https://api.openai.com/v1",
+)
+MODEL = os.getenv(
+    "LLM_MODEL", "deepseek-v4-flash" if BACKEND == "deepseek" else "gpt-4o-mini"
+)
 IMAGE_KEY = os.getenv("IMAGE_API_KEY")
 IMAGE_MODEL = os.getenv("IMAGE_MODEL", "gpt-image-1")
 lock = threading.Lock()
 
 
 def provider():
-    return os.path.basename(GGUF) if GGUF else MODEL if KEY else ""
+    if BACKEND == "gguf":
+        return os.path.basename(GGUF) if GGUF else ""
+    return MODEL if KEY else ""
 
 
 @lru_cache(maxsize=1)
@@ -41,6 +66,15 @@ def local():
 
 
 def ask(task, data, schema):
+    with trace_run.inference(task, data, schema) as call:
+        return complete(task, data, schema, call)
+
+
+def complete(task, data, schema, call):
+    if BACKEND not in {"compatible", "deepseek", "llama-cpp", "gguf"}:
+        raise ValueError("未知 LLM_PROVIDER，检查 .env")
+    if BACKEND == "gguf" and not GGUF:
+        raise ValueError("请设置本地模型 LLM_GGUF")
     messages = [
         dict(
             role="system",
@@ -59,24 +93,38 @@ def ask(task, data, schema):
     else:
         if not KEY:
             raise ValueError("未配置真实语言模型，请设置 LLM_API_KEY 或 LLM_GGUF")
-        messages[-1]["content"] += "\n严格遵循 JSON Schema：" + json.dumps(
-            schema, ensure_ascii=False
+        body = dict(
+            model=MODEL,
+            messages=messages,
+            temperature=0.15,
+            max_tokens=6000,
+            response_format={"type": "json_object"},
         )
+        if BACKEND == "llama-cpp":
+            body.update(
+                temperature=0,
+                max_tokens=3000,
+                response_format={"type": "json_object", "schema": schema},
+            )
+        else:
+            messages[-1]["content"] += "\n严格遵循 JSON Schema：" + json.dumps(
+                schema, ensure_ascii=False
+            )
+            if BACKEND == "deepseek" and MODEL.startswith("deepseek-v4"):
+                body["thinking"] = {"type": "disabled"}
         res = httpx.post(
             BASE.rstrip("/") + "/chat/completions",
-            timeout=200,
             headers={"Authorization": "Bearer " + KEY},
-            json=dict(
-                model=MODEL,
-                messages=messages,
-                temperature=0.15,
-                max_tokens=6000,
-                response_format={"type": "json_object"},
-            ),
+            json=body,
+            timeout=300,
+            trust_env=BACKEND != "llama-cpp",
         )
+        call["http_status"] = res.status_code
         res.raise_for_status()
         answer = res.json()
-    obj = json.loads(answer["choices"][0]["message"]["content"])
+    call["model"] = answer.get("model", provider())
+    call["raw"] = answer["choices"][0]["message"]["content"]
+    obj = json.loads(call["raw"])
     if not isinstance(obj, dict):
         raise ValueError("模型未返回对象")
     try:

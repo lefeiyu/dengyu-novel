@@ -10,10 +10,11 @@ from uuid import uuid4
 import httpx
 from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 import evidence
 import models
+import trace_run
 import workflow as flow
 from vendor.data_structures import GameState, Player, Story
 from vendor.game_state_manager import GameStateManager
@@ -71,6 +72,7 @@ class Script(Record):
 
 
 class Book(Script):
+    runId: str = ""
     title: str
     source: list[str]
     canon: dict
@@ -124,7 +126,21 @@ def review(book):
     for n in book.nodes:
         if n.speaker and n.speaker not in names:
             warnings.append(f"#{n.id} 原著未登记人物 {n.speaker}")
+        if n.invented:
+            for choice in n.choices:
+                if len(choice.text) == 24 or choice.text.endswith(
+                    ("，", "、", "通过", "与")
+                ):
+                    warnings.append(f"#{n.id} 选项可能被截断，请核对「{choice.text}」")
         if n.invented and n.speaker:
+            for other in sorted(names - {n.speaker}):
+                if re.search(
+                    r"(?:^|[，。！？“])我(?:叫|是)"
+                    + re.escape(other)
+                    + r"(?:[，。！？]|$)",
+                    n.text,
+                ):
+                    warnings.append(f"#{n.id} {n.speaker}自称{other}，请核对身份")
             for s in book.source:
                 who, _, phrase = s.partition("：")
                 for rule in re.findall(r"绝不(?:会)?([^，。！；]+)", phrase):
@@ -178,6 +194,7 @@ def verify(book):
 def mode():
     return dict(
         sample=bool(SAMPLE),
+        backend=models.BACKEND,
         model=models.provider(),
         image=models.IMAGE_MODEL if models.IMAGE_KEY else "",
     )
@@ -185,7 +202,32 @@ def mode():
 
 @app.post("/studio/{stage}")
 def studio(stage: str, payload: dict):
+    if "runId" not in payload and isinstance(payload.get("book"), dict):
+        payload["runId"] = payload["book"].get("runId")
+    with trace_run.trace(stage, payload, models.provider()) as record:
+        started = monotonic()
+        result = execute(stage, payload)
+        result["elapsed"] = round(monotonic() - started, 2)
+        record["output"] = {k: v for k, v in result.items() if k != "tree"}
+        result["runId"] = record["runId"]
+        if "book" in result:
+            b = result["book"]
+            if isinstance(b, dict):
+                b["runId"] = record["runId"]
+            else:
+                b.runId = record["runId"]
+        return result
+
+
+def execute(stage, payload):
     try:
+        if stage == "connect":
+            models.ask(
+                "连接检测，仅返回 JSON 对象，status 填 ok。",
+                {},
+                flow.obj(status=flow.enum(["ok"])),
+            )
+            return dict(model=models.provider(), backend=models.BACKEND, status="ok")
         if stage == "analyze":
             book = flow.analyze(payload["text"], payload.get("title", ""))
             book["version"] = 2
@@ -217,12 +259,33 @@ def studio(stage: str, payload: dict):
         if stage == "audit":
             warnings += flow.audit(book.model_dump(exclude={"assets"}))
         return dict(book=book, tree=tree, warnings=warnings)
+    except ValidationError as e:
+        first = e.errors(include_input=False, include_context=False, include_url=False)[
+            0
+        ]
+        raise HTTPException(422, f"项目结构错误 · {first['type']}") from e
+    except httpx.HTTPStatusError as e:
+        code = e.response.status_code
+        info = {
+            401: "密钥无效或未授权",
+            402: "账户余额不足",
+            403: "无访问权限",
+            404: "检查模型名与 API 地址",
+            429: "达到速率或额度限制",
+        }.get(code, "服务返回错误，请检查配置")
+        raise HTTPException(502, f"模型服务 HTTP {code} · {info}") from e
     except httpx.HTTPError as e:
         raise HTTPException(
-            502, f"模型服务请求失败 {type(e).__name__}，请检查模型、额度和地址"
+            502,
+            f"模型服务请求失败 {type(e).__name__} {getattr(getattr(e, 'response', None), 'status_code', '')}，请检查模型、额度和地址",
         ) from e
     except Exception as e:
-        raise HTTPException(422, f"{stage} · {str(e)[:300]}") from e
+        raise HTTPException(
+            422,
+            trace_run.clean(
+                f"{stage} · {str(e) if isinstance(e, ValueError) else type(e).__name__}"
+            )[:300],
+        ) from e
 
 
 @app.post("/jobs/{stage}")

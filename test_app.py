@@ -1,7 +1,10 @@
 """Deterministic tests only. No claim of semantic accuracy."""
 
 import json
+import os
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import httpx
@@ -12,6 +15,25 @@ import app
 import evidence
 import models
 import workflow
+
+
+def episode():
+    return dict(
+        动机="想知道时间",
+        对话对象="季夏",
+        主角表情="紧张",
+        季夏问="要不要等？",
+        对方表情="担忧",
+        季夏回答="雨停了吗？",
+        新地点="码头",
+        转场叙述="雨停后走向码头。",
+        主角新表情="坚定",
+        季夏回应="再等一刻。",
+        季夏的冒险行动A="等一会",
+        A的具体发现和代价="等到了朋友。",
+        季夏的保守行动B="登船",
+        B的具体发现和代价="赶上了船。",
+    )
 
 
 def fixture():
@@ -75,21 +97,21 @@ class Workflow(unittest.TestCase):
             app.studio("check", {"book": b})
 
     def test_branch(self):
-        path = dict(
-            after="2",
-            main="离开",
-            alternative="停留",
-            reason="等雨停",
-            consequence="又过了一小时。",
-            ending="等到了朋友。",
-        )
-        with patch.object(workflow, "ask", return_value={"paths": [path]}):
-            b = workflow.branches(tagged())
+        b = tagged()
+        path = dict(after="2", main="离开", alternative="停留")
+        with patch.object(workflow, "ask", side_effect=[{"paths": [path]}, episode()]):
+            workflow.branches(b)
         r = app.studio("check", {"book": b})
         self.assertEqual(
             [n["text"] for n in r["tree"] if not n["choices"]],
-            ["雨停了。", "等到了朋友。"],
+            ["雨停了。", "等到了朋友。", "赶上了船。"],
         )
+        added = [n for n in b["nodes"] if n["invented"]]
+        self.assertEqual(len(added), 6)
+        self.assertNotEqual(added[0]["face"], added[3]["face"])
+        self.assertNotEqual(added[0]["sceneId"], added[3]["sceneId"])
+        self.assertEqual(len(added[3]["choices"]), 2)
+        self.assertEqual(sum(bool(x["speaker"]) for x in added), 3)
         b["nodes"][2]["choices"].reverse()
         with self.assertRaises(HTTPException):
             app.studio("check", {"book": b})
@@ -179,11 +201,7 @@ class Authorship(unittest.TestCase):
     def test_prompt_uses_reviewed_action(self):
         b = tagged()
         b["canon"]["decisions"] = [dict(after="2", main="离开", alternative="推开侧门")]
-        response = dict(
-            reason="寻找线索",
-            consequence="门后有一串脚印。",
-            ending="脚印尽头是一只猫。",
-        )
+        response = episode()
         with patch.object(workflow, "ask", return_value=response) as model:
             workflow.branches(b)
         self.assertIn("推开侧门", model.call_args.args[1]["下一步"])
@@ -193,7 +211,8 @@ class Authorship(unittest.TestCase):
     def test_duplicate_ending(self):
         b = tagged()
         b["canon"]["decisions"] = [dict(after="2", main="离开", alternative="推开侧门")]
-        response = dict(reason="寻找线索", consequence="雷声。", ending="雷声。")
+        response = episode()
+        response["A的具体发现和代价"] = response["B的具体发现和代价"]
         with patch.object(workflow, "ask", return_value=response):
             with self.assertRaises(ValueError):
                 workflow.branches(b)
@@ -251,3 +270,40 @@ class Authorship(unittest.TestCase):
             app.Node(id=5, line=1, invented=True, text="她和姐姐找到了季雨。")
         )
         self.assertTrue(any("季雨" in x for x in app.review(book)))
+
+
+class Logging(unittest.TestCase):
+    def test_secret_never_saved(self):
+        secret = "private-example-value-1492"
+        with (
+            tempfile.TemporaryDirectory() as d,
+            patch.dict(os.environ, {"DENGYU_LOG_DIR": d, "LLM_API_KEY": secret}),
+        ):
+            with self.assertRaises(HTTPException):
+                app.studio(
+                    "check",
+                    {
+                        "book": {
+                            "text": secret,
+                            "Authorization": "not-for-log",
+                            "apiKey": "never-save",
+                        }
+                    },
+                )
+            data = next(Path(d).glob("*/*.json")).read_text()
+            self.assertNotIn(secret, data)
+            self.assertNotIn("not-for-log", data)
+            self.assertNotIn("never-save", data)
+            self.assertEqual(json.loads(data)["status"], "failed")
+
+    def test_trace_has_input_output_and_timing(self):
+        with (
+            tempfile.TemporaryDirectory() as d,
+            patch.dict(os.environ, {"DENGYU_LOG_DIR": d}),
+        ):
+            result = app.studio("check", dict(book=tagged()))
+            row = json.loads(next(Path(d, result["runId"]).glob("*.json")).read_text())
+            self.assertIn("book", row["input"])
+            self.assertEqual(row["output"]["book"]["title"], "钟")
+            self.assertIsNone(row["error"])
+            self.assertGreater(row["seconds"], 0)

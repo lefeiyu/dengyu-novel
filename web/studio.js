@@ -199,6 +199,21 @@ function upload() {
     "small",
     mode.model ? "语言模型 · " + mode.model : "未配置语言模型 · 仅可导入项目",
   );
+  btn(view, "测试模型连接", () =>
+    job(async () => {
+      notice("连接测试中 · 只发送简短测试指令");
+      const r = await api("connect", {});
+      notice(
+        "连接成功 · " + r.backend + " / " + r.model + " · " + r.elapsed + " 秒",
+      );
+    }),
+  );
+  if (!mode.model)
+    el(
+      view,
+      "p",
+      "在本机 .env 配置 LLM_API_KEY 后重启。未配置时仍可导入作品。",
+    );
   if (mode.sample)
     btn(
       view,
@@ -279,7 +294,9 @@ function canon() {
   );
   function list(arr, title, blank, fields) {
     arr.forEach((item, i) => {
-      const g = group(title + " " + (i + 1));
+      const g = group(
+        title + " " + (i + 1) + (item.invented ? " · AI 新增" : ""),
+      );
       fields(g, item);
       btn(g, "移除" + title, () => {
         if (arr === c.characters) {
@@ -409,7 +426,8 @@ function accept(r) {
   renderNode(row.id);
   render();
   notice(
-    book.title +
+    (book.runId ? "本机记录 · runs/" + book.runId + "\n" : "") +
+      book.title +
       " · " +
       book.mode +
       " · " +
@@ -424,7 +442,10 @@ async function apply(audit = false) {
   accept(r);
   if (audit)
     notice(
-      "模型复核 · 仍需作者确认\n" + (r.warnings.join("\n") || "未报告冲突"),
+      "本机记录 · runs/" +
+        r.runId +
+        "\n模型复核 · 仍需作者确认\n" +
+        (r.warnings.join("\n") || "未报告冲突"),
     );
 }
 async function load(b) {
