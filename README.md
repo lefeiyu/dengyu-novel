@@ -1,59 +1,78 @@
 # 灯屿 · 小说转互动视觉小说
 
-个人本地实验。Python 3.11+（实测 3.12），无需 Node、数据库或 GPU。在项目根目录执行以下命令。
+在原项目上增加分阶段改编、作者审核和角色素材库。支持运行真实本地模型或调用兼容 API。**未配置模型时不会生成小说**，只提供已有项目的试玩和编辑。旧版模板只保留为程序回归样例。
+
+## 本地启动
+
+建议 Python 3.12，在仓库根目录操作。
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate
-# Windows PowerShell 改用 .venv\Scripts\Activate.ps1
+# Windows PowerShell 使用 .venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
+# 按下文设置需要的模型环境变量，然后启动
 python -m uvicorn app:app --host 127.0.0.1 --port 8765
 ```
 
-打开 http://127.0.0.1:8765 。服务无鉴权，限本机使用。网页启动时自动以模拟模式加载原创短篇《雾港来信》。内置灯塔背景和简笔立绘为本项目原创占位图。
+浏览器访问 http://127.0.0.1:8765 。单进程服务，无鉴权，勿裸露到公网。运行期间不要启动多个 worker。修改环境变量后重启服务。
 
-## 体验和创作
+### 语言模型
 
-1. 点击五次“继续”，存档。选择“循原著前行”再继续可看到小船靠岸。读档后选“留下另一封信”，拆信进入另一结局。
-2. 上传 UTF-8 TXT 或粘贴文本，点击“生成剧本”。第一行兼作标题。每次最多 3000 字符、150 行，长篇请按片段实验，片段间没有自动记忆。模拟模式每个非空行是一个节点，用“阿遥（笑）：你好。”标记人物和表情。其他行视为旁白。模拟提取按关键词和共现工作，事件按原文顺序，分支用固定回信模板。整段作为一个提取单元，共现关系最多五对。无署名角色时上游关系阶段会跳过时间线。
-3. 节点下拉框可跳到对应节点的首条可达路径。核对原文行号，在节点 JSON 里修改对白、人物、表情、场景或选项，点“应用并检查”。删除会尝试绕过单出口节点或移除指向它的选项，同时清理因此无法继续的入口。复杂条件、孤立节点请在完整 JSON 中一起调整。未应用的编辑在切换节点时丢失。
-4. 在“场景与立绘”选背景、角色默认图或当前表情图。表情图优先，透明 PNG 效果较好。当前只显示发言人。背景跟随 scene。素材以内嵌数据保存在导出的项目中，建议使用小图。
-5. “原著记忆与完整剧本”可编辑设定、增删角色和分支。应用后再导出 JSON。项目默认仅在内存，刷新前请导出。浏览器 localStorage 单槽只保存剧本节点和进度，换项目后要先导入相同剧本才能读档。共用电脑上注意清理站点数据。
+选择一种方式。若同时配置，本地 GGUF 优先。
 
-## 真实模型（尚未用真实密钥测试）
-
-使用支持 Chat Completions、Bearer 和 JSON 对象输出的兼容服务。启动前在终端配置环境变量，下面使用 Bash 隐藏输入。密钥仅由服务端读取。
+- **本地**。下载 [Qwen2.5-1.5B-Instruct GGUF](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF) 的 Q4_K_M 文件，遵守权重许可。权重约 1.1 GB，不会随仓库分发。下例适用于有对应 wheel 的 CPU 环境。模型使用 ChatML、8192 上下文、两线程和约束解码。首次加载需要时间，双核上一篇短篇可能需要几分钟。小模型对身份、因果和情绪判断可能出错。
+- **远端**。服务需支持 Chat Completions、Bearer 和 JSON 对象输出。设置 LLM_API_KEY、LLM_BASE_URL、LLM_MODEL。默认地址为 OpenAI v1。可换成 DeepSeek 的 https://api.deepseek.com/v1 或 Gemini 的 https://generativelanguage.googleapis.com/v1beta/openai 和对应模型名。兼容性需实际测试。模型若不支持 response_format 或输出长度参数，需要调整 models.py。
 
 ```bash
-read -rsp 'API Key ' LLM_API_KEY
+# 本地方式
+python -m pip install llama-cpp-python==0.3.38 --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
+export LLM_GGUF=/absolute/path/to/qwen2.5-1.5b-instruct-q4_k_m.gguf
+
+# 或使用在线服务，以下为 Bash
+unset LLM_GGUF
+read -rsp 'LLM Key ' LLM_API_KEY
 export LLM_API_KEY
 export LLM_BASE_URL=https://api.openai.com/v1
 export LLM_MODEL=gpt-4o-mini
-python -m uvicorn app:app --host 127.0.0.1 --port 8765
 ```
 
-可换为 https://api.deepseek.com/v1 或 https://generativelanguage.googleapis.com/v1beta/openai ，同时设置账户支持的模型名。不同供应商对 max_tokens 和 response_format 的支持可能不同。未实测在线兼容性、生成质量、成本和延迟。
+### 图像接口
 
-在页面勾选“发送文本至…”才启用在线调用。勾选后生成会发送原文、设定及剧本，执行结构提取、关系、冲突、时间线、改编和复核，多次请求可能收费。勾选状态下导入、删除和应用修改也会发送项目文本进行复核。只使用有权发送的文本。取消勾选后仅执行本地校验。在线失败会显示错误，不会自动切换为模拟。结构校验可以拒绝坏图，无法保证剧情合理。离线只检查未登记人物及部分“绝不…”承诺，在线另调用模型复核，均需人工判断。
+可选配置 IMAGE_API_KEY、IMAGE_BASE_URL（默认 https://api.openai.com/v1）、IMAGE_MODEL（默认 gpt-image-1）。调用 POST /images/generations，服务应返回 data[0].b64_json。如果供应商要求显式指定响应格式，可设置 IMAGE_FORMAT=b64_json。仅支持返回内嵌图片的服务。角色图按固定外貌加表情构造提示，无法保证每次生成的脸完全相同。也可直接上传 PNG、JPEG、WebP。未绑定素材时读者会看到占位标签。
 
-## 接口与格式
+密钥只从进程环境读取。在线分析、改编、复核会将原文或设定及剧本发送给所选服务，可能产生多笔费用。生成图片会发送相关人物或场景描述。不要提交密钥、未获许可的文本或私人项目。可选 DENGYU_SAMPLE 指向本机的项目文件，服务会通过 /sample 提供该文件，只有在访问范围受控时才设置。
 
-- GET /mode 返回可用模型名，POST /run 接受 `{"text":"小说","real":false}` 或 `{"book":项目对象,"real":false}`。返回 book、tree 和 warnings。完整样例见 example.json。模型与阅读器不执行剧本代码。
-- book.source 为逐行去除两端空白的原文，canon 保存 characters、locations、objects、events、social_graph、timeline、conflicts、world。nodes 用 id 唯一标识，入口 0。line 从 1 开始，invented 标记新增内容，新增行号指向改编依据。speaker 为空代表旁白。assets 键为 景/场景、角色/* 和 角色/表情。
-- choices 每项含 text、nextId，可附 requires、clearFlags、setFlags 字符串数组。初始标记为空，要求全部满足才显示，先清除后设置。空选项数组代表结局。Python 将每条路径展开为独立状态，tree.original 对应作者节点，前端只沿编译后的 nextId 前进。暂限无环、最多 200 个作者节点、2000 个展开节点。拒绝悬空跳转、不可达节点、无可选出口。事件由点击选项触发。
-- app.py 负责流程与校验，vendor 保存上游模块，web/reader.js 负责跳转，web/studio.js 负责编辑、素材及存档。
+## 创作与试玩
 
-## 验证
+1. **原文**。选择 UTF-8 TXT 或直接粘贴小说，填标题，点“分析小说”。每次最多 3000 字符、180 个非空片段。保留行号和原文。中文双引号、直角引号及英文双引号内的文字独立标注。多行嵌套引号与没有引号的对话可能无法正确识别。
+2. **设定**。在生成剧本前核对人物、关系、世界规则、场景起始行和事件。可修改、增删及指定玩家视角。参考原文证据修正模型判断。此时可导出仅含设定的项目，稍后导入继续。
+3. **确认设定并改编**。模型标注引文，程序保留引号内外的所有非空文字，场景按起始行切换。用下拉框选择说话人、表情和地点，文本框改写台词。在演出编辑框中点击“恢复原文”可撤销这一段文字的改写。
+4. **分歧建议**。检查位置和原著行动，修改替代行动、填写续写要求或在当前节点增加抉择。点击“AI 设计分支”。空建议时由模型找抉择。新增节点记录来源、分歧依据和动机。自动复核后仍需检查人物身份、动机、代价、地点连续性。小模型可能漏报矛盾。审核不通过可直接编辑，或删除新增节点重试。
+5. **连接与阅读**。剧情路线可跳转到分歧和后继节点。用“＋ 新剧情”创建新节点，通过“连接到”选择目标节点，支持回到主线和独立结局。原著首条边和原著终点锁定。应用前需处理断路或孤立节点。点击“应用并试玩”检查图并切换到当前节点。“原文直读”绕过分支和台词改写。“从头阅读”返回互动版。
+6. **素材**。按角色 ID 绑定默认图和表情图，按场景 ID 绑定背景，改名不会丢图。只有发言人显示立绘。先选人物再选表情槽，单独上传或生成。项目内嵌图片，建议压缩后再导入。
+7. 用“导出 JSON”保存完整作品，再以“导入项目”打开。日常创作无需直接编辑 JSON。浏览器单槽存档只保存当前剧本和阅读位置，刷新前请导出作品。旧版 example.json 支持只读试玩，不自动迁移。
+
+## 运行路径与边界
+
+- models.py 管理模型接口与 JSON Schema 校验。workflow.py 管理 analyze、cast、scenes、dialogue、branches、audit 六步。evidence.py 用原文中的亲属介绍、人物动作、地点和决策措辞补充小模型遗漏，存在误判可能。assets.py 管理图像生成。未将具体小说的姓名或结局写入生成函数。
+- POST /studio/{stage} 同步执行。分析传 text 和 title，其余步骤传 book；对白和分支需要 approved=true。check 仅验证规则，art 需要 kind、id 和 face。网页通过 POST /jobs/{stage} 提交耗时任务，用 GET /jobs/{token} 轮询。结果在内存暂存，领取后移除，进程重启会丢失。
+- 版本 2 项目以 source 保存原文，canon 保存可编辑设定，nodes 保存表演和边，assets 保存素材。节点 line 从 1 开始，id 从 0 开始。origin 区分原著、AI 新增及作者新增。edited 标出校订。原著文字可以在演出中改写，source 独立保留。
+- 编译器检查引用、可达性、无环、原著路径和条件出口。requires 要求全部标记存在，先 clearFlags 后 setFlags。玩家点击选项只走已编译路径，模型不参与运行时判断。最多 200 个节点、2000 个展开节点。仅面向短篇，尚无跨章节记忆。
+
+## 测试
 
 ```bash
 python -m unittest -v
-# 浏览器测试需另开终端，保持 8765 服务运行
 python -m pip install playwright
 python -m playwright install chromium
+# 保持 8765 服务运行，另开终端
 python smoke.py
 ```
 
-单测包含模拟 HTTP 响应的六次模型调用，未访问在线模型。浏览器测试覆盖上传、两条路径、读写进度、编辑、导入导出、删除和图片绑定。
+单元测试中的模型与图像服务替身只验证程序契约。浏览器默认测试旧版进度和分支。验收用原作及校订作品保存在私人工作区，未随仓库分发。真实本地推理、校订版试玩与在线 API 兼容性需分别评价，不以测试通过代替语义正确性。
+
+真实模型浏览器回归可运行 `python live_check.py ../input.txt ../approved.json ../run-results`。先在设定页导出与 TXT 完全一致的已审核项目。脚本保留本次自动分析，在审核步骤导入已确认设定，再生成剧本与分支。输出目录必须是仓库外的新目录。在线服务会实际处理原文并可能收费。
 
 ## 上游源码核查
 
@@ -61,7 +80,7 @@ python smoke.py
 
 |项目|文件和处理|
 |---|---|
-|StoryWeaver，MIT|复制 storyweaver/ingestion/formats/txt.py 的 TxtLoader 和 extraction/cache.py 的 ExtractionCache。接入 extraction/pass_structure.py 的 StructurePass.run、_merge_into 与 pass_relations.py 的 RelationsPass.run、_find_pairs、_build_social_graph、_build_timeline。移除原客户端类型导入和进度条，替换日志，调整输出预算与时间线提示。缓存仅存在于单次请求临时目录。|
+|StoryWeaver，MIT|接入 TxtLoader、StructurePass._merge_into 和 RelationsPass._find_pairs。保留上游 cache.py 和两个 pass 模块，已调整日志与客户端依赖。新版分阶段提示、关系过滤与时间线由 workflow.py 和 evidence.py 管理。|
 |InteractiveNarrativesUsingLLM，MIT|从 docs/app.js 提取 buildIndex、renderNode 和 DOM 绑定至 web/reader.js，加入 paint 调用。沿用原选项按钮及数字索引。编辑界面、存档、立绘适配为新增。|
 |Text-Adventure-TUI，MIT 文本|原样保留 text_adventure_tui_lib/data_structures.py 和 game_state_manager.py，用 GameStateManager.set_flag、clear_flag、get_flags 编译路径。上游 LICENSE 版权行仍是占位符，README 标注 MIT，保留原文与来源，公开分发前建议向作者核实。|
 

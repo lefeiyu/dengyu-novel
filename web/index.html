@@ -1,20 +1,289 @@
-<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>灯屿 · 互动小说工坊</title>
-<style>
-*{box-sizing:border-box}body{background:#101421;color:#f7ecd9;margin:3vw auto;width:min(94%,1340px);font:15px/1.65 system-ui}header,nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between;margin-bottom:24px}h1{font:30px serif;letter-spacing:4px;margin:0}small,summary,#speaker{color:#ffc48f}main{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(320px,1fr);gap:22px}aside,article,button,.upload,textarea,select{border-radius:12px;border:1px solid #34394d;background:#191f31;color:inherit}aside{padding:18px}button,.upload,select{font:inherit;padding:7px 13px;cursor:pointer}button:hover,.upload:hover{border-color:#ffc48f}.hot,.choice-btn{background:#ffd2a8;color:#332230;font-weight:bold}textarea,select{width:100%;background:#101522;padding:10px;margin:9px 0}textarea{font:14px/1.65 monospace;resize:vertical}article{position:relative;overflow:hidden;min-height:540px;height:68vh;background:center/cover url(harbor.svg)}#portrait{position:absolute;bottom:0;left:25%;width:50%;height:90%;object-fit:contain;object-position:bottom}footer{position:absolute;bottom:0;width:100%;padding:65px 6% 5%;background:linear-gradient(transparent,#101425ee 28%,#101425);max-height:85%;overflow:auto}#text{font:20px/1.8 serif;min-height:72px;overflow-wrap:anywhere;margin:6px 0 18px}#tag{position:absolute;top:18px;left:18px;background:#10142599;padding:5px 12px;border-radius:30px}summary{cursor:pointer;padding:8px 0}section>nav{margin-top:14px}#status,#source{white-space:pre-wrap;overflow-wrap:anywhere;color:#b9c4de;margin:10px 0}input[type=file]{display:none}details{border-top:1px solid #34394d;margin-top:12px}#endNotice{color:#ffd2a8}button:disabled{opacity:.5}@media(max-width:850px){main{display:block}aside{margin-top:16px}article{height:65vh;min-height:440px}}
-</style>
-<header><h1>✦ 灯屿 <small>互动小说工坊</small></h1><nav><label class="upload">导入项目<input id="project" type="file" accept=".json"></label><button id="export">导出 JSON</button></nav></header>
-<main><section><article id="stage"><img id="portrait" hidden><div id="tag"></div><footer><b id="speaker"></b><div id="text"></div><nav id="choices"></nav><div hidden id="endNotice">✦　故事终章</div></footer></article>
-<nav><button id="reset">从头阅读</button><button id="save">存档</button><button id="restore">读档</button><small id="progress"></small></nav>
-<div id="status" role="status"></div></section>
-<aside><nav><b>01　小说原文</b><label class="upload">上传 TXT<input type="file" id="txt" accept=".txt"></label></nav>
-<textarea id="input" rows="5"></textarea>
-<nav><button id="generate" class="hot">生成剧本</button><label><input type="checkbox" id="real" disabled><span id="model">模拟模型</span></label></nav>
-<details open><summary>02　节点审核与修改</summary>
-<select id="node"></select><div id="source"></div>
-<textarea id="edit" rows="9"></textarea>
-<nav><button class="hot" id="apply">应用并检查</button><button id="remove">删除节点</button></nav></details>
-<details><summary>03　场景与立绘</summary>按所选节点配置 PNG / JPEG / WebP
-<nav id="assets"></nav></details>
-<details><summary>04　原著记忆与完整剧本</summary><textarea id="json" rows="18"></textarea><button id="check">应用完整 JSON</button></details>
-</aside></main><script src="reader.js"></script><script src="studio.js"></script></html>
+<!doctype html>
+<html lang="zh">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  />
+  <title>灯屿 · 互动小说工坊</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      background: #101421;
+      color: #f7ecd9;
+      margin: 3vw auto;
+      width: min(94%, 1340px);
+      font: 15px/1.65 system-ui;
+    }
+    header,
+    nav {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    header {
+      justify-content: space-between;
+      margin-bottom: 24px;
+    }
+    h1 {
+      font: 30px serif;
+      letter-spacing: 4px;
+      margin: 0;
+    }
+    small,
+    summary,
+    #speaker {
+      color: #ffc48f;
+    }
+    main {
+      display: grid;
+      grid-template-columns: minmax(0, 1.9fr) minmax(320px, 1fr);
+      gap: 22px;
+    }
+    aside,
+    article,
+    button,
+    .upload,
+    textarea,
+    select {
+      border-radius: 12px;
+      border: 1px solid #34394d;
+      background: #191f31;
+      color: inherit;
+    }
+    aside {
+      padding: 18px;
+    }
+    button,
+    .upload,
+    select {
+      font: inherit;
+      padding: 7px 13px;
+      cursor: pointer;
+    }
+    button:hover,
+    .upload:hover {
+      border-color: #ffc48f;
+    }
+    .hot,
+    .choice-btn {
+      background: #ffd2a8;
+      color: #332230;
+      font-weight: bold;
+    }
+    textarea,
+    select {
+      width: 100%;
+      background: #101522;
+      padding: 10px;
+      margin: 9px 0;
+    }
+    textarea {
+      font: 14px/1.65 monospace;
+      resize: vertical;
+    }
+    article {
+      position: relative;
+      overflow: hidden;
+      min-height: 540px;
+      height: 68vh;
+      background: center/cover url(harbor.svg);
+    }
+    #portrait {
+      position: absolute;
+      bottom: 0;
+      left: 25%;
+      width: 50%;
+      height: 90%;
+      object-fit: contain;
+      object-position: bottom;
+    }
+    footer {
+      position: absolute;
+      bottom: 0;
+      width: 100%;
+      padding: 65px 6% 5%;
+      background: linear-gradient(transparent, #101425ee 28%, #101425);
+      max-height: 85%;
+      overflow: auto;
+    }
+    #text {
+      font: 20px/1.8 serif;
+      min-height: 72px;
+      overflow-wrap: anywhere;
+      margin: 6px 0 18px;
+    }
+    #tag {
+      position: absolute;
+      top: 18px;
+      left: 18px;
+      background: #10142599;
+      padding: 5px 12px;
+      border-radius: 30px;
+    }
+    summary {
+      cursor: pointer;
+      padding: 8px 0;
+    }
+    section > nav {
+      margin-top: 14px;
+    }
+    #status,
+    #source {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      color: #b9c4de;
+      margin: 10px 0;
+    }
+    input[type="file"] {
+      display: none;
+    }
+    details {
+      border-top: 1px solid #34394d;
+      margin-top: 12px;
+    }
+    #endNotice {
+      color: #ffd2a8;
+    }
+    button:disabled {
+      opacity: 0.5;
+    }
+    @media (max-width: 850px) {
+      main {
+        display: block;
+      }
+      aside {
+        margin-top: 16px;
+      }
+      article {
+        height: 65vh;
+        min-height: 440px;
+      }
+    }
+    aside {
+      max-height: 82vh;
+      overflow: auto;
+    }
+    input:not([type="file"]),
+    select,
+    textarea {
+      width: 100%;
+      padding: 8px;
+      margin: 4px 0;
+      background: #101522;
+      border: 1px solid #394255;
+      border-radius: 7px;
+      color: inherit;
+      font: inherit;
+    }
+    label {
+      display: block;
+      color: #ccd5e5;
+      font-size: 14px;
+    }
+    fieldset {
+      min-width: 0;
+      border: 1px solid #394255;
+      border-radius: 10px;
+      margin: 9px 0;
+      padding: 10px;
+    }
+    legend {
+      color: #ffd2a8;
+    }
+    #status {
+      max-height: 20vh;
+      overflow: auto;
+    }
+    #tag {
+      z-index: 2;
+    }
+    #pages button {
+      padding: 6px 9px;
+    }
+    #pages {
+      position: sticky;
+      top: -18px;
+      background: #191f31;
+      padding: 10px 0;
+      z-index: 2;
+    }
+    #view {
+      margin-top: 10px;
+    }
+    #view button {
+      margin: 4px 2px;
+    }
+    pre {
+      white-space: pre-wrap;
+      max-height: 260px;
+      overflow: auto;
+    }
+    #view img {
+      width: 100%;
+      max-height: 125px;
+      object-fit: contain;
+    }
+    #view p {
+      white-space: pre-wrap;
+    }
+    #view small {
+      display: block;
+    }
+    section {
+      min-width: 0;
+    }
+    @media (max-width: 850px) {
+      aside {
+        max-height: none;
+      }
+      #pages {
+        top: 0;
+      }
+      article {
+        height: 52vh;
+        min-height: 360px;
+      }
+    }
+  #taskStatus{display:none;white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}
+    @media(max-width:850px){#taskStatus{display:block}}
+    </style>
+  <header>
+    <h1>✦ 灯屿 <small>互动小说工坊</small></h1>
+    <nav>
+      <label class="upload"
+        >导入项目<input id="project" type="file" accept=".json" /></label
+      ><button id="export">导出 JSON</button>
+    </nav>
+  </header>
+  <main>
+    <section>
+      <article id="stage">
+        <img id="portrait" hidden />
+        <div id="tag"></div>
+        <footer>
+          <b id="speaker"></b>
+          <div id="text"></div>
+          <nav id="choices"></nav>
+          <div hidden id="endNotice">✦　故事终章</div>
+        </footer>
+      </article>
+      <nav>
+        <button id="reset">从头阅读</button
+        ><button id="original" disabled>原文直读</button
+        ><button id="save">存档</button><button id="restore">读档</button
+        ><small id="progress"></small>
+      </nav>
+      <div id="status" role="status"></div>
+    </section>
+    <aside>
+      <nav id="pages"></nav>
+      <small id="taskStatus"></small><div id="view"></div>
+    </aside>
+  </main>
+  <script src="reader.js"></script>
+  <script src="assets.js"></script>
+  <script src="studio.js"></script>
+</html>
