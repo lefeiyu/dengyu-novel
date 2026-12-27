@@ -1,0 +1,1180 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>StoryForge 创作者中心</title>
+    <link rel="stylesheet" href="assets/style.css" />
+  </head>
+  <body>
+    <div class="app">
+      <aside class="side">
+        <div class="brand">
+          <div class="logo">S</div>
+          <div><strong>StoryForge</strong><small>CREATOR STUDIO</small></div>
+        </div>
+        <div class="cap">创作者工作台</div>
+        <nav class="nav" id="nav">
+          <button class="active" data-page="创作中心">
+            <span class="ico">✦</span>创作中心</button
+          ><button data-page="作品管理">
+            <span class="ico">▤</span>作品管理</button
+          ><button data-page="场景管理">
+            <span class="ico">▧</span>场景管理</button
+          ><button data-page="故事编辑器" onclick="openStoryChooser()">
+            <span class="ico">⌘</span>故事编辑器</button
+          ><button data-page="人物设定" onclick="openCharacterChooser()">
+            <span class="ico">♙</span>人物设定
+          </button>
+        </nav>
+      </aside>
+      <main class="main">
+        <header class="top">
+          <div>StoryForge　/　<b id="crumb">创作中心</b></div>
+        </header>
+        <section class="content">
+          <div id="dashboard">
+            <div class="welcome">
+              <div>
+                <div class="eyebrow">CREATOR WORKSPACE</div>
+                <h1>欢迎回来，开启新的创作</h1>
+                <div class="sub">把你的故事，变成值得探索的世界。</div>
+              </div>
+              <button class="primary" onclick="openWorkModal('create')">
+                ＋　新建作品
+              </button>
+            </div>
+            <div class="stats dashboard-stats">
+              <div class="stat">
+                <div class="statlabel">
+                  作品总数 <span class="staticon">▤</span>
+                </div>
+                <div class="num" id="statWorks">0</div>
+                <div class="hint">你已创建的作品</div>
+              </div>
+              <div class="stat">
+                <div class="statlabel">
+                  累计阅读 <span class="staticon">◉</span>
+                </div>
+                <div class="num" id="statReads">0</div>
+              </div>
+              <div class="stat">
+                <div class="statlabel">
+                  总收藏数 <span class="staticon">♡</span>
+                </div>
+                <div class="num" id="statFavorites">0</div>
+              </div>
+            </div>
+            <div>
+              <div class="panel">
+                <div class="panelhead"><h2>快速开始</h2></div>
+                <div class="quickgrid">
+                  <button class="quick" onclick="openWorkModal('import')">
+                    <div class="qicon">↑</div>
+                    <b>导入小说</b><small>从文本开始你的创作</small></button
+                  ><button
+                    class="quick"
+                    onclick="
+                      openWorkModal('import');
+                      document.getElementById('aiGenerateToggle').click();
+                    "
+                  >
+                    <div class="qicon">✧</div>
+                    <b>AI 故事分析</b><small>提取人物与剧情脉络</small></button
+                  ><button class="quick" onclick="openCharacterChooser()">
+                    <div class="qicon">♙</div>
+                    <b>人物设定</b
+                    ><small>创建角色、立绘与对话风格</small></button
+                  ><button class="quick" onclick="page('场景管理')">
+                    <div class="qicon">▧</div>
+                    <b>场景管理</b
+                    ><small>管理背景图与像素场景素材</small></button
+                  ><button class="quick" onclick="openStoryChooser()">
+                    <div class="qicon">⌘</div>
+                    <b>故事编辑器</b
+                    ><small>编排章节、对话与互动分支</small></button
+                  ><button class="quick" onclick="openPreviewChooser()">
+                    <div class="qicon">▷</div>
+                    <b>预览作品</b><small>以读者视角实际游玩</small>
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div class="lower">
+              <div class="panel">
+                <div class="panelhead">
+                  <h2>我的作品</h2>
+                  <button class="link" onclick="page('作品管理')">
+                    管理作品 →
+                  </button>
+                </div>
+                <div id="recentWorks" class="empty">
+                  <div class="qicon">▤</div>
+                  <b>还没有作品</b>
+                  <p>当前账号暂无作品，作品数量为 0。</p>
+                  <button class="outline" onclick="page('作品管理')">
+                    进入作品管理
+                  </button>
+                </div>
+              </div>
+              <div class="panel">
+                <div class="panelhead">
+                  <h2>创作小贴士</h2>
+                  <span class="hint">TIP 01</span>
+                </div>
+                <div class="tip">
+                  <span class="red">✦</span>
+                  <div>
+                    <strong>从一个熟悉的故事开始</strong>
+                    <p>
+                      你可以先导入已有小说，再逐步整理人物、场景和剧情节点。StoryForge
+                      会帮助你把文字变成可交互的故事。
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="works-page" id="worksPage">
+            <div class="welcome">
+              <div>
+                <div class="eyebrow">MY WORKS</div>
+                <h1>作品管理</h1>
+                <div class="sub">
+                  这里展示从 Python 后端读取的真实作品数据。
+                </div>
+                <div class="api-state" id="apiState">正在连接数据接口…</div>
+              </div>
+              <button
+                class="primary"
+                id="addWorkBtn"
+                onclick="openWorkModal('create')"
+              >
+                ＋ 新建作品
+              </button>
+            </div>
+            <div class="stats">
+              <div class="stat">
+                <div class="statlabel">
+                  作品总数 <span class="staticon">▤</span>
+                </div>
+                <div class="num" id="worksTotal">0</div>
+                <div class="hint">当前账号的作品数量</div>
+              </div>
+              <div class="stat">
+                <div class="statlabel">
+                  已发布 <span class="staticon">✓</span>
+                </div>
+                <div class="num" id="worksPublished">0</div>
+                <div class="hint">已发布作品</div>
+              </div>
+              <div class="stat">
+                <div class="statlabel">
+                  草稿 <span class="staticon">✎</span>
+                </div>
+                <div class="num" id="worksDraft">0</div>
+                <div class="hint">尚未发布的作品</div>
+              </div>
+              <div class="stat">
+                <div class="statlabel">
+                  累计阅读 <span class="staticon">◉</span>
+                </div>
+                <div class="num" id="worksReads">0</div>
+                <div class="hint">所有作品阅读量合计</div>
+              </div>
+            </div>
+            <div class="panel">
+              <div class="panelhead">
+                <h2>全部作品</h2>
+                <button class="link" id="refreshWorksBtn">刷新数据 ↻</button>
+              </div>
+              <div class="works-toolbar">
+                <input
+                  class="works-search"
+                  id="worksSearch"
+                  placeholder="搜索作品名称…"
+                /><span class="muted-note"
+                  >数据来自后端 API；没有数据时显示 0。</span
+                >
+              </div>
+              <div class="table-wrap">
+                <table class="works-table">
+                  <thead>
+                    <tr>
+                      <th>作品</th>
+                      <th>状态</th>
+                      <th>阅读量</th>
+                      <th>收藏数</th>
+                      <th>创建时间</th>
+                      <th>操作</th>
+                    </tr>
+                  </thead>
+                  <tbody id="worksTableBody">
+                    <tr>
+                      <td colspan="6" class="empty-state">正在加载作品数据…</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+          <div class="scenes-page" id="scenesPage">
+            <div class="scene-head">
+              <div>
+                <div class="eyebrow">SCENE ASSET LIBRARY</div>
+                <h1>场景管理</h1>
+                <div class="sub">
+                  集中管理视觉小说中的背景、地点和像素风场景素材。
+                </div>
+              </div>
+              <button class="primary" id="addSceneBtn">＋ 添加场景</button>
+            </div>
+            <div class="scene-summary">
+              <div class="scene-count">
+                <strong id="sceneCount">0</strong><span>当前项目已有场景</span>
+              </div>
+              <span class="muted-note">支持单张添加、批量导入和拖拽上传</span>
+            </div>
+            <div class="scene-drop" id="sceneDrop">
+              <div class="qicon" style="margin: 0 auto">▧</div>
+              <strong>将场景图片拖到这里，或点击添加场景</strong>
+              <p>
+                支持 PNG、JPG、JPEG、WebP、GIF、BMP；也可导入 Aseprite
+                像素源文件（.ase / .aseprite）。
+              </p>
+              <button class="outline" id="chooseScenesBtn">选择文件</button
+              ><input
+                type="file"
+                id="sceneFiles"
+                accept="image/png,image/jpeg,image/webp,image/gif,image/bmp,.ase,.aseprite"
+                multiple
+                hidden
+              />
+            </div>
+            <div class="scene-toolbar">
+              <input
+                class="scene-search"
+                id="sceneSearch"
+                placeholder="搜索场景名称…"
+              /><span class="muted-note" id="sceneHint"
+                >场景素材会保存在当前项目中</span
+              >
+            </div>
+            <div id="sceneGrid" class="scene-grid"></div>
+            <div class="scene-tip">
+              提示：像素风图片会保留原始像素尺寸，不会自动放大或压缩。Aseprite
+              源文件会作为素材保存；如需在剧情中直接预览和使用，建议同时导出 PNG
+              图片。
+            </div>
+          </div>
+          <div class="story-page" id="storyPage">
+            <div class="story-toolbar">
+              <div class="story-work-title">
+                <img
+                  class="story-work-cover"
+                  id="storyWorkCover"
+                  alt="作品封面"
+                />
+                <div>
+                  <div class="eyebrow">VISUAL STORY EDITOR</div>
+                  <h1
+                    id="storyWorkName"
+                    style="font-size: 22px; margin: 0 0 4px"
+                  >
+                    故事编辑器
+                  </h1>
+                  <div class="sub" id="storyWorkMeta">选择作品开始编排剧情</div>
+                </div>
+              </div>
+              <div style="display: flex; gap: 8px; flex-wrap: wrap">
+                <button class="outline" id="switchStoryWorkBtn">切换作品</button
+                ><button class="outline" id="addChapterBtn">＋ 新章节</button
+                ><button class="outline" onclick="launchCurrentPreview()">
+                  ▷ 游玩预览</button
+                ><button class="primary" id="saveStoryBtn">保存故事</button>
+              </div>
+            </div>
+            <div class="story-layout">
+              <aside class="story-chapters">
+                <h3>章节目录</h3>
+                <div id="chapterList"></div>
+              </aside>
+              <main class="story-main">
+                <div class="story-main-head">
+                  <div>
+                    <h2 id="activeChapterTitle">第一章</h2>
+                    <p id="chapterNodeCount">0 个剧情节点 · 按顺序推进</p>
+                  </div>
+                  <button class="link" id="renameChapterBtn">重命名章节</button>
+                </div>
+                <div
+                  id="adaptationReportPanel"
+                  class="adaptation-report-panel"
+                  style="display: none"
+                ></div>
+                <div class="node-addbar">
+                  <button data-add-node="scene">▧ 添加场景</button
+                  ><button data-add-node="narration">✎ 旁白</button
+                  ><button data-add-node="dialogue">☷ 角色对话</button
+                  ><button data-add-node="choice">⑂ 互动选项</button
+                  ><button data-add-node="end">⚑ 结局</button>
+                </div>
+                <div class="timeline" id="storyTimeline"></div>
+                <div class="media-track-wrap">
+                  <div class="media-track-head">
+                    <strong>并行素材轨道</strong>
+                    <div class="media-track-actions">
+                      <button
+                        type="button"
+                        onclick="openMediaTrackModal('background')"
+                      >
+                        ＋ 背景图片节点</button
+                      ><button
+                        type="button"
+                        onclick="openMediaTrackModal('character')"
+                      >
+                        ＋ 人物图片节点
+                      </button>
+                    </div>
+                  </div>
+                  <div id="mediaTracks"></div>
+                  <div class="form-help">
+                    图片节点与剧情节点并行播放。开始位置决定从哪个剧情节点显示，持续长度决定覆盖多少个剧情节点；同一时间可以叠加多个背景和人物。
+                  </div>
+                </div>
+                <div class="story-bottom-note">
+                  提示：普通节点按时间线顺序执行；选项节点可以将不同选项连接到不同剧情节点。你可以先搭建主线，再逐步补充分支。
+                </div>
+              </main>
+            </div>
+          </div>
+
+          <div class="character-page" id="characterPage">
+            <div class="character-head">
+              <div>
+                <div class="eyebrow">CHARACTER LIBRARY</div>
+                <h1>人物设定</h1>
+                <div class="sub">
+                  为这部作品建立角色档案、人物立绘、表情资源与专属对话样式。
+                </div>
+                <div class="character-workline">
+                  <img id="characterWorkCover" alt="" /><span
+                    id="characterWorkMeta"
+                    >尚未选择作品</span
+                  ><button class="link" onclick="openCharacterChooser()">
+                    切换作品
+                  </button>
+                </div>
+              </div>
+              <button class="primary" onclick="createCharacter()">
+                ＋ 创建角色
+              </button>
+            </div>
+            <div id="characterGrid" class="character-grid"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div
+      class="modal-backdrop"
+      id="mediaTrackBackdrop"
+      onclick="if (event.target === this) closeMediaTrackModal();"
+    >
+      <section
+        class="modal"
+        role="dialog"
+        aria-modal="true"
+        style="width: min(560px, 100%)"
+      >
+        <div class="modal-head">
+          <div>
+            <span class="mode-badge" id="mediaTrackBadge">背景图片轨道</span>
+            <h2 id="mediaTrackTitle">添加背景图片节点</h2>
+            <p>选择素材，并设置它覆盖哪些剧情节点。</p>
+          </div>
+          <button class="modal-close" onclick="closeMediaTrackModal()">
+            ×
+          </button>
+        </div>
+        <div class="modal-body">
+          <div class="form-field">
+            <label>图片素材</label
+            ><select class="media-modal-select" id="mediaAssetSelect"></select>
+          </div>
+          <div class="form-field">
+            <label>从第几个剧情节点开始显示</label
+            ><select class="media-modal-select" id="mediaStartSelect"></select>
+          </div>
+          <div class="form-field">
+            <label>持续多少个剧情节点</label
+            ><input
+              id="mediaDurationInput"
+              type="number"
+              min="1"
+              max="300"
+              value="3"
+            />
+          </div>
+          <div class="form-help" id="mediaModalHint"></div>
+          <div
+            class="form-help"
+            id="mediaModalError"
+            style="display: none; color: var(--r)"
+          ></div>
+        </div>
+        <div class="modal-foot">
+          <button class="modal-secondary" onclick="closeMediaTrackModal()">
+            取消</button
+          ><button class="modal-submit" onclick="saveMediaTrack()">
+            添加到轨道
+          </button>
+        </div>
+      </section>
+    </div>
+    <div class="story-preview-backdrop" id="storyPreviewBackdrop">
+      <div class="player-top">
+        <strong id="playerTitle">StoryForge · 游玩预览</strong
+        ><span class="player-progress" id="playerProgress"></span
+        ><button onclick="closeStoryPreview()">退出预览 ×</button>
+      </div>
+      <main class="player-stage">
+        <div class="player-backgrounds" id="playerBackgrounds"></div>
+        <div class="player-characters" id="playerCharacters"></div>
+        <section class="player-dialogue" id="playerDialogue">
+          <div class="player-speaker" id="playerSpeaker"></div>
+          <div class="player-text" id="playerText"></div>
+          <div
+            class="player-choices"
+            id="playerChoices"
+            style="display: none"
+          ></div>
+          <div class="player-controls" id="playerControls">
+            <button onclick="advancePlayer()">继续　→</button>
+          </div>
+        </section>
+      </main>
+    </div>
+    <div
+      class="modal-backdrop"
+      id="characterChooserBackdrop"
+      onclick="if (event.target === this) closeCharacterChooser();"
+    >
+      <section
+        class="modal"
+        role="dialog"
+        aria-modal="true"
+        style="width: min(600px, 100%)"
+      >
+        <div class="modal-head">
+          <div>
+            <span class="mode-badge">CHARACTER PROJECT</span>
+            <h2>选择要管理人物的作品</h2>
+            <p>人物档案、立绘和对话样式会独立保存在每部作品中。</p>
+          </div>
+          <button class="modal-close" onclick="closeCharacterChooser()">
+            ×
+          </button>
+        </div>
+        <div class="modal-body">
+          <div class="character-chooser-list" id="characterWorkList"></div>
+        </div>
+        <div class="modal-foot">
+          <span class="modal-note">先选择作品，再管理其中的角色。</span
+          ><button class="modal-secondary" onclick="closeCharacterChooser()">
+            关闭</button
+          ><button
+            class="modal-submit"
+            onclick="
+              closeCharacterChooser();
+              openWorkModal('create');
+            "
+          >
+            ＋ 新建作品
+          </button>
+        </div>
+      </section>
+    </div>
+    <div class="character-editor-backdrop" id="characterEditorBackdrop">
+      <section class="character-editor" role="dialog" aria-modal="true">
+        <header class="character-editor-top">
+          <div>
+            <h2 id="characterEditorTitle">创建角色</h2>
+            <small id="characterEditorSubtitle">建立角色档案与视觉形象</small>
+          </div>
+          <button class="modal-close" onclick="closeCharacterEditor()">
+            ×
+          </button>
+        </header>
+        <div class="character-editor-body">
+          <section class="character-art-panel">
+            <div class="character-section-title">
+              <b>角色立绘</b><small>建议使用透明背景 PNG</small>
+            </div>
+            <div class="character-art-stage" id="characterArtStage">
+              <div
+                class="character-art-placeholder"
+                id="characterArtPlaceholder"
+              >
+                <div style="font-size: 38px">♙</div>
+                <strong>在这里放入角色立绘</strong
+                ><span
+                  >上传全身立绘或半身像<br />建议 PNG /
+                  WebP，透明背景效果更佳</span
+                >
+              </div>
+              <img
+                id="characterPortraitPreview"
+                alt="角色立绘预览"
+                style="display: none"
+              />
+            </div>
+            <div class="character-art-controls">
+              <label
+                >↑ 上传立绘<input
+                  id="characterPortraitFile"
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp" /></label
+              ><button type="button" onclick="clearCharacterPortrait()">
+                移除立绘
+              </button>
+            </div>
+            <div class="character-art-tip">
+              立绘会作为角色的主要视觉形象。后续在故事播放界面中，可以根据角色表情资源切换不同状态。
+            </div>
+          </section>
+          <section class="character-form-panel">
+            <div class="character-section">
+              <div class="character-section-title">
+                <b>基础资料</b><small>角色身份与故事定位</small>
+              </div>
+              <div class="character-fields">
+                <div class="form-field">
+                  <label>人物名称 <em>*</em></label
+                  ><input
+                    id="characterName"
+                    maxlength="60"
+                    placeholder="例如：艾琳"
+                  />
+                </div>
+                <div class="form-field">
+                  <label>角色定位</label
+                  ><input
+                    id="characterRole"
+                    maxlength="60"
+                    placeholder="例如：女主角 / 反派 / 重要配角"
+                  />
+                </div>
+                <div class="form-field">
+                  <label>年龄 / 年龄段</label
+                  ><input
+                    id="characterAge"
+                    maxlength="30"
+                    placeholder="例如：17 岁"
+                  />
+                </div>
+                <div class="form-field">
+                  <label>代称 / 称谓</label
+                  ><input
+                    id="characterPronouns"
+                    maxlength="30"
+                    placeholder="例如：她 / 他 / 他们"
+                  />
+                </div>
+                <div class="form-field wide">
+                  <label>人物设定</label
+                  ><textarea
+                    id="characterBio"
+                    maxlength="4000"
+                    placeholder="写下角色的性格、外貌、经历、目标、秘密与人物弧光……"
+                  ></textarea>
+                </div>
+                <div class="form-field wide">
+                  <label>人物关系</label
+                  ><textarea
+                    id="characterRelations"
+                    maxlength="2000"
+                    placeholder="例如：与主角是青梅竹马；与导师存在隐秘的师徒关系……"
+                  ></textarea>
+                </div>
+                <div class="form-field wide">
+                  <label>说话习惯 / 语言风格</label
+                  ><textarea
+                    id="characterVoice"
+                    maxlength="1200"
+                    placeholder="例如：语气温和但有距离感，紧张时会反复确认对方是否认真……"
+                  ></textarea>
+                </div>
+              </div>
+            </div>
+            <div class="character-section">
+              <div class="character-section-title">
+                <b>表情与立绘变体</b><small>同一角色的不同状态</small>
+              </div>
+              <div class="expression-list" id="characterExpressionList"></div>
+              <div class="character-art-controls">
+                <label
+                  >＋ 批量添加表情图<input
+                    id="characterExpressionFiles"
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    multiple
+                /></label>
+              </div>
+              <div class="form-help">
+                可添加「开心、悲伤、生气、惊讶」等表情。每张图片可单独命名。
+              </div>
+            </div>
+            <div class="character-section">
+              <div class="character-section-title">
+                <b>角色对话与台词示例</b><small>帮助统一角色口吻</small>
+              </div>
+              <div class="form-field">
+                <label>代表性台词</label
+                ><textarea
+                  id="characterSampleLines"
+                  maxlength="2500"
+                  placeholder="每行写一句角色可能说的话，例如：
+今天也要一起努力哦。
+我并不是在担心你，只是……"
+                ></textarea>
+              </div>
+            </div>
+            <div class="character-section">
+              <div class="character-section-title">
+                <b>专属对话框样式</b><small>角色说话时的视觉装饰</small>
+              </div>
+              <div class="character-fields">
+                <div class="form-field">
+                  <label>对话框样式</label
+                  ><select id="characterBubble">
+                    <option value="soft">柔和圆角</option>
+                    <option value="classic">经典描边</option>
+                    <option value="thought">思绪气泡</option>
+                  </select>
+                </div>
+                <div class="form-field">
+                  <label>姓名装饰</label
+                  ><select id="characterDecoration">
+                    <option value="minimal">极简文字</option>
+                    <option value="ribbon">红色绶带</option>
+                    <option value="star">星形点缀</option>
+                  </select>
+                </div>
+                <div class="form-field">
+                  <label>角色名称颜色</label
+                  ><input
+                    id="characterNameColor"
+                    type="color"
+                    value="#2563eb"
+                    style="height: 40px; padding: 4px"
+                  />
+                </div>
+                <div class="form-field">
+                  <label>预览台词</label
+                  ><input
+                    id="characterPreviewLine"
+                    maxlength="120"
+                    value="这就是我平时说话的样子。"
+                  />
+                </div>
+              </div>
+              <div
+                class="dialogue-preview"
+                id="characterDialoguePreview"
+                data-bubble="soft"
+                data-deco="minimal"
+              >
+                <div class="dialogue-preview-stage">
+                  <div
+                    class="dialogue-preview-avatar"
+                    id="characterDialogueAvatar"
+                  >
+                    立绘
+                  </div>
+                  <div class="dialogue-bubble">
+                    <div class="dialogue-nameplate" id="characterDialogueName">
+                      角色名称
+                    </div>
+                    <div
+                      class="dialogue-preview-text"
+                      id="characterDialogueText"
+                    >
+                      这就是我平时说话的样子。
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+        <footer class="character-editor-foot">
+          <small>保存后，角色会出现在当前作品的人物列表中。</small>
+          <div class="character-editor-actions">
+            <button class="modal-secondary" onclick="closeCharacterEditor()">
+              取消</button
+            ><button
+              class="modal-submit"
+              id="saveCharacterBtn"
+              onclick="saveCharacter()"
+            >
+              保存角色
+            </button>
+          </div>
+        </footer>
+      </section>
+    </div>
+
+    <div
+      class="modal-backdrop"
+      id="storyChooserBackdrop"
+      onclick="if (event.target === this) closeStoryChooser();"
+    >
+      <section
+        class="modal"
+        role="dialog"
+        aria-modal="true"
+        style="width: min(600px, 100%)"
+      >
+        <div class="modal-head">
+          <div>
+            <span class="mode-badge">STORY PROJECT</span>
+            <h2>选择要编辑的作品</h2>
+            <p>每部作品都有独立的章节、时间线和互动分支。</p>
+          </div>
+          <button class="modal-close" onclick="closeStoryChooser()">×</button>
+        </div>
+        <div class="modal-body">
+          <div class="story-modal-list" id="storyWorkList"></div>
+        </div>
+        <div class="modal-foot">
+          <span class="modal-note">还没有作品？先创建一部作品。</span
+          ><button class="modal-secondary" onclick="closeStoryChooser()">
+            关闭</button
+          ><button
+            class="modal-submit"
+            onclick="
+              closeStoryChooser();
+              openWorkModal('create');
+            "
+          >
+            ＋ 新建作品
+          </button>
+        </div>
+      </section>
+    </div>
+    <div
+      class="modal-backdrop"
+      id="storyNodeBackdrop"
+      onclick="if (event.target === this) closeNodeModal();"
+    >
+      <section
+        class="modal story-editor-modal"
+        role="dialog"
+        aria-modal="true"
+        style="width: min(650px, 100%)"
+      >
+        <div class="modal-head">
+          <div>
+            <span class="mode-badge" id="nodeModalBadge">剧情节点</span>
+            <h2 id="nodeModalTitle">编辑节点</h2>
+            <p>设置节点内容、场景和互动选项。</p>
+          </div>
+          <button class="modal-close" onclick="closeNodeModal()">×</button>
+        </div>
+        <div class="modal-body">
+          <div class="form-field">
+            <label>节点标题</label
+            ><input
+              id="nodeTitleInput"
+              maxlength="100"
+              placeholder="例如：主角抵达魔法学院"
+            />
+          </div>
+          <div class="form-field" id="nodeSpeakerField">
+            <label>说话角色</label
+            ><input
+              id="nodeSpeakerInput"
+              maxlength="60"
+              list="storyCharacterNames"
+              placeholder="例如：艾琳 / 旁白"
+            /><datalist id="storyCharacterNames"></datalist>
+          </div>
+          <div class="form-field" id="nodeTextField">
+            <label>剧情内容</label
+            ><textarea
+              id="nodeTextInput"
+              maxlength="5000"
+              placeholder="写下这一段发生的事情或角色说的话……"
+            ></textarea>
+          </div>
+          <div class="form-field" id="nodeSceneField">
+            <label>关联场景（可选）</label
+            ><select id="nodeSceneSelect">
+              <option value="">不设置场景</option>
+            </select>
+          </div>
+          <div class="form-field" id="nodeChoicesField" style="display: none">
+            <label>玩家可以选择的选项</label>
+            <div id="nodeChoicesEditor"></div>
+            <button type="button" class="outline" id="addChoiceOptionBtn">
+              ＋ 添加选项
+            </button>
+            <div class="form-help">
+              每个选项可以连接到本章节中的某个剧情节点；目标节点可稍后创建。
+            </div>
+          </div>
+          <div
+            class="form-help"
+            id="nodeModalError"
+            style="display: none; color: var(--r)"
+          ></div>
+        </div>
+        <div class="modal-foot">
+          <button class="modal-secondary" onclick="closeNodeModal()">
+            取消</button
+          ><button class="modal-submit" id="saveNodeBtn">保存节点</button>
+        </div>
+      </section>
+    </div>
+    <div
+      class="modal-backdrop"
+      id="workModalBackdrop"
+      onclick="if (event.target === this) closeWorkModal();"
+    >
+      <section
+        class="modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="workModalTitle"
+      >
+        <div class="modal-head">
+          <div>
+            <span class="mode-badge" id="workModeBadge">新建作品</span>
+            <h2 id="workModalTitle">创建你的新作品</h2>
+            <p>填写作品资料，之后可以在作品管理中继续编辑。</p>
+          </div>
+          <button
+            class="modal-close"
+            onclick="closeWorkModal()"
+            aria-label="关闭"
+          >
+            ×
+          </button>
+        </div>
+        <form id="workForm">
+          <div class="modal-body">
+            <div class="form-field">
+              <label for="workTitle">作品名称 <em>*</em></label
+              ><input
+                id="workTitle"
+                name="title"
+                maxlength="200"
+                placeholder="例如：星海回响"
+                required
+              />
+            </div>
+            <div class="form-field">
+              <label for="workDescription">作品简介</label
+              ><textarea
+                id="workDescription"
+                name="description"
+                maxlength="2000"
+                placeholder="简单介绍故事背景、主角和核心冲突……"
+              ></textarea>
+            </div>
+            <div class="form-field">
+              <label>作品标签</label>
+              <div class="tag-options" id="tagOptions">
+                <button type="button" class="tag-chip">男频</button
+                ><button type="button" class="tag-chip">女频</button>
+                <button type="button" class="tag-chip">魔法</button
+                ><button type="button" class="tag-chip">科幻</button
+                ><button type="button" class="tag-chip">奇幻</button
+                ><button type="button" class="tag-chip">悬疑</button
+                ><button type="button" class="tag-chip">恋爱</button
+                ><button type="button" class="tag-chip">冒险</button
+                ><button type="button" class="tag-chip">历史</button
+                ><button type="button" class="tag-chip">恐怖</button
+                ><button type="button" class="tag-chip">校园</button
+                ><button type="button" class="tag-chip">日常</button>
+              </div>
+              <input
+                class="tag-custom"
+                id="customTags"
+                placeholder="自定义标签，多个标签用逗号分隔"
+              />
+              <div class="form-help">
+                可选择多个标签，也可以添加自己的标签。
+              </div>
+            </div>
+            <div class="form-field">
+              <label>作品封面</label>
+              <div class="cover-area">
+                <div class="cover-preview" id="coverPreview">尚未选择封面</div>
+                <div>
+                  <div class="cover-actions">
+                    <label class="cover-btn"
+                      >上传封面<input
+                        id="coverFile"
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp" /></label
+                    ><button
+                      class="cover-btn"
+                      type="button"
+                      id="generateCoverBtn"
+                    >
+                      ✧ AI 生成封面
+                    </button>
+                  </div>
+                  <div class="cover-prompt">
+                    <input
+                      id="coverPrompt"
+                      placeholder="封面画面描述，例如：星空下的魔法学院"
+                    />
+                  </div>
+                  <div class="form-help">
+                    可上传 PNG、JPG、WebP 图片；AI 生成需要配置 OpenAI API Key。
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="form-field" id="novelField" style="display: none">
+              <label for="novelFile">导入小说文件 <em>*</em></label>
+              <div class="file-drop">
+                <input
+                  id="novelFile"
+                  type="file"
+                  accept=".txt,.md,.docx,.pdf"
+                />
+                <div class="file-name" id="novelFileName">
+                  支持 TXT、MD、DOCX、PDF，最大 25MB。
+                </div>
+              </div>
+            </div>
+            <div class="ai-generate-panel">
+              <label class="ai-generate-toggle"
+                ><input type="checkbox" id="aiGenerateToggle" /><span
+                  ><strong>✦ AI 一键生成互动小说游戏</strong
+                  ><span
+                    class="form-help"
+                    style="display: block; margin-top: 4px"
+                    >创建作品后自动启动五 Agent
+                    工作流，生成章节、人物档案、剧情节点和场景资源。</span
+                  ></span
+                ></label
+              >
+              <div class="ai-generate-options" id="aiGenerateOptions">
+                <div>
+                  <label for="aiScope">制作范围</label
+                  ><select id="aiScope">
+                    <option value="first">先制作第一章（推荐）</option>
+                    <option value="all">制作全部章节</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="aiAdaptation">改编程度</label
+                  ><select id="aiAdaptation">
+                    <option value="faithful">忠于原著</option>
+                    <option value="light">轻度互动</option>
+                    <option value="deep">深度改编</option>
+                  </select>
+                </div>
+                <div style="grid-column: 1/-1">
+                  <label for="aiArtStyle">美术风格</label
+                  ><input
+                    id="aiArtStyle"
+                    maxlength="300"
+                    value="日系二次元视觉小说插画，精致线稿，统一色彩体系"
+                  />
+                </div>
+                <div class="form-help" style="grid-column: 1/-1">
+                  需要启动 Python 后端并配置模型 API Key。图片生成会调用
+                  Seedream，按实际生成图片计费；未配置图片 Key
+                  时仍可先生成剧情和人物资料。
+                </div>
+              </div>
+            </div>
+            <div
+              class="form-help"
+              id="modalError"
+              style="color: var(--r); display: none"
+            ></div>
+          </div>
+          <div class="modal-foot">
+            <span class="modal-note"
+              >作品会保存到你的本地 StoryForge 数据库</span
+            ><button
+              type="button"
+              class="modal-secondary"
+              onclick="closeWorkModal()"
+            >
+              取消</button
+            ><button class="modal-submit" id="submitWorkBtn" type="submit">
+              创建作品
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
+
+    <div class="modal-backdrop" id="aiProgressBackdrop">
+      <section
+        class="modal"
+        role="dialog"
+        aria-modal="true"
+        style="width: min(620px, 100%)"
+      >
+        <div class="modal-head">
+          <div>
+            <span class="mode-badge">STORYFORGE AI WORKFLOW</span>
+            <h2>正在把小说制作成互动游戏</h2>
+            <p id="aiProgressMessage">正在准备制作任务…</p>
+          </div>
+        </div>
+        <div class="modal-body">
+          <div class="ai-progress-bar"><span id="aiProgressFill"></span></div>
+          <div class="ai-progress-summary">
+            <span id="aiProgressPercent">0%</span> ·
+            <span id="aiProgressStage">等待启动</span>
+          </div>
+          <div class="ai-progress-list" id="aiProgressSteps"></div>
+          <div class="form-help" id="aiProgressResult">
+            请保持此页面打开。完成后，生成内容会自动保存到当前作品的人物库、场景库和故事编辑器。
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button
+            type="button"
+            class="modal-secondary"
+            id="aiProgressClose"
+            disabled
+          >
+            关闭</button
+          ><button
+            type="button"
+            class="modal-submit"
+            id="aiOpenStoryBtn"
+            style="display: none"
+          >
+            进入故事编辑器
+          </button>
+        </div>
+      </section>
+    </div>
+    <div
+      class="modal-backdrop"
+      id="sceneModalBackdrop"
+      onclick="if (event.target === this) closeSceneModal();"
+    >
+      <section
+        class="modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="sceneModalTitle"
+        style="width: min(560px, 100%)"
+      >
+        <div class="modal-head">
+          <div>
+            <span class="mode-badge">场景素材</span>
+            <h2 id="sceneModalTitle">添加场景</h2>
+            <p>导入背景图或像素风场景，之后可以在场景库中查看和管理。</p>
+          </div>
+          <button
+            class="modal-close"
+            onclick="closeSceneModal()"
+            aria-label="关闭"
+          >
+            ×
+          </button>
+        </div>
+        <div class="modal-body">
+          <div class="form-field">
+            <label for="sceneName">场景名称</label
+            ><input
+              id="sceneName"
+              maxlength="120"
+              placeholder="例如：魔法学院·中央大厅"
+            />
+          </div>
+          <div class="form-field">
+            <label for="sceneCategory">场景类型</label
+            ><select
+              id="sceneCategory"
+              style="
+                width: 100%;
+                border: 1px solid #dfe6f0;
+                border-radius: 8px;
+                padding: 11px 12px;
+                font: inherit;
+                font-size: 12px;
+              "
+            >
+              <option value="背景场景">背景场景</option>
+              <option value="室内">室内</option>
+              <option value="室外">室外</option>
+              <option value="像素场景">像素场景</option>
+              <option value="其他">其他</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="sceneDescription">备注（可选）</label
+            ><textarea
+              id="sceneDescription"
+              maxlength="500"
+              placeholder="例如：黄昏、校园、主线第一章使用"
+            ></textarea>
+          </div>
+          <div class="form-field">
+            <label>场景文件 <em>*</em></label>
+            <div class="file-drop">
+              <input
+                type="file"
+                id="sceneModalFiles"
+                accept="image/png,image/jpeg,image/webp,image/gif,image/bmp,.ase,.aseprite"
+                multiple
+              />
+              <div class="file-name" id="sceneModalFileName">
+                可一次选择多张图片；单个文件最大 20MB。
+              </div>
+            </div>
+            <img
+              id="sceneModalPreview"
+              class="scene-modal-preview"
+              hidden
+              alt="场景预览"
+            />
+            <div
+              id="sceneModalError"
+              class="form-help"
+              style="color: var(--r); display: none"
+            ></div>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <span class="modal-note">图片保留原始分辨率和透明通道</span
+          ><button
+            type="button"
+            class="modal-secondary"
+            onclick="closeSceneModal()"
+          >
+            取消</button
+          ><button type="button" class="modal-submit" id="saveSceneBtn">
+            导入场景
+          </button>
+        </div>
+      </section>
+    </div>
+    <div class="toast" id="toastbox"></div>
+
+    <script src="../shared/playback.js"></script>
+    <script src="assets/main.js"></script>
+    <script src="assets/scenes.js"></script>
+    <script src="assets/editor.js"></script>
+    <script src="assets/tracks.js"></script>
+    <script src="assets/preview.js"></script>
+    <script src="assets/characters.js"></script>
+    <script>loadWorks()</script>
+  </body>
+</html>

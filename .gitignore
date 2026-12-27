@@ -12,3 +12,7 @@ private/
 
 runs/
 !.env.example
+
+backend/uploads/
+backend/debug_llm/
+backend/*.db*

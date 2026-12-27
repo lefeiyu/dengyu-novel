@@ -1,0 +1,121 @@
+"""Browser assertions for tests.browser."""
+import base64
+from shutil import which
+from playwright.sync_api import sync_playwright
+
+def smoke(creator, reader):
+    pixel = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII="
+    story = dict(characters=[dict(id="a", name="阿青", portrait=pixel, bio="守门人")],
+                 chapters=[dict(title="第一章", characterTracks=[dict(assetId="a", duration=3)], nodes=[
+                     dict(id="a", type="narration", text="夜深了"),
+                     dict(id="b", type="dialogue", speaker="阿青", text="去哪？"),
+                     dict(id="c", type="choice", choices=[dict(text="出门", targetId="e"),
+                                                          dict(text="留下", targetId="d")]),
+                     dict(id="d", type="ending", text="留守"),
+                     dict(id="e", type="end", text="远行")])])
+
+    with sync_playwright() as pw:
+        api = pw.request.new_context()
+        result = api.post(creator+"/api/works", multipart={
+            "title":"测试之门", "tags":'["女频","奇幻"]', "import_type":"import",
+            "novel_file":{"name":"sample.txt","mimeType":"text/plain","buffer":"测试原稿".encode()}})
+        assert result.status == 201, result.text()
+        assert result.json()["source_path"]
+        assert api.get(reader+"/"+result.json()["source_path"]).status == 404
+        for base in (creator, reader):
+            for path in ("/studio.js", "/reader.js", "/index.html", "/playback.js", "/web/index.html"):
+                assert api.get(base+path).status == 404
+        assert api.get(creator+"/api/reader/works").status == 404
+        key = str(result.json()["id"])
+        work = creator+"/api/works/"+key
+        public = reader+"/api/reader/works/"+key
+        publish = dict(status="published")
+        scene = api.post(creator+"/api/scenes", multipart={"scene_file": {
+            "name":"test.png", "mimeType":"image/png", "buffer":base64.b64decode(pixel.split(",")[1])}})
+        scene_id = scene.json()["id"]
+        story["chapters"][0]["backgroundTracks"] = [dict(assetId=scene_id, duration=4)]
+        try:
+            assert api.patch(work, data=publish).status == 400
+            assert api.get(public).status == 404
+            assert api.put(work+"/story", data=dict(story=story)).ok
+            browser = pw.chromium.launch(executable_path=which("chromium"))
+            editor = browser.new_page()
+            editor.set_default_timeout(5000)
+            editor.on("dialog", lambda dialog: dialog.accept())
+            errors = []
+            editor.on("pageerror", lambda error: errors.append(str(error)))
+            editor.goto(creator)
+            editor.locator("[data-page=人物设定]").click()
+            editor.locator(f"[data-character-work='{key}']").click()
+            editor.locator("[data-character-card=a]").click()
+            editor.locator("#characterBio").fill("守门人阿青")
+            with editor.expect_response(work+"/story") as saved:
+                editor.locator("#saveCharacterBtn").click()
+            assert saved.value.ok
+            editor.locator("[data-page=故事编辑器]").click()
+            editor.locator(f"[data-story-work='{key}']").click()
+            editor.locator("[data-edit-node=b]").click()
+            editor.locator("#nodeTextInput").fill("想去哪？")
+            with editor.expect_response(work+"/story") as saved:
+                editor.locator("#saveNodeBtn").click()
+            assert saved.value.ok
+            editor.locator("[data-page=作品管理]").click()
+            editor.locator("[data-work-preview='"+key+"']").click()
+            editor.locator("#playerText",has_text="夜深了").wait_for()
+            editor.locator("#playerControls button").first.click()
+            editor.locator("#playerText",has_text="想去哪？").wait_for()
+            editor.locator("#playerControls button").first.click()
+            editor.locator("#playerChoices").get_by_text("出门").click()
+            editor.locator("#playerText",has_text="远行").wait_for()
+            editor.evaluate("closeStoryPreview()")
+            with editor.expect_response(work) as response:
+                editor.locator("tr").filter(has_text="测试之门").first.get_by_text("发布",exact=True).click()
+            assert response.value.ok
+            story["chapters"][0]["nodes"][0]["text"]="秘密草稿"
+            assert api.put(work+"/story", data=dict(story=story)).ok
+            assert "秘密草稿" not in api.get(public).text()
+            assert "source_path" not in api.get(public).text()
+            assert api.get(reader+"/api/works").status == 404
+
+            for width, choice, ending in [(1280, "出门", "远行"), (375, "留下", "留守")]:
+                page = browser.new_page(viewport=dict(width=width, height=800))
+                page.set_default_timeout(4000)
+                page.on("pageerror", lambda e: errors.append(str(e)))
+                page.goto(reader)
+                def click(text):
+                    page.get_by_text(text, exact=True).first.click()
+                click("女频")
+                page.locator("select").select_option("奇幻")
+                page.locator("input").fill("测试之门")
+                page.locator(".card").first.click()
+                page.get_by_text("守门人阿青").wait_for()
+                click("加入书架")
+                click("开始阅读")
+                page.get_by_text("夜深了").wait_for()
+                assert page.locator(".bg").evaluate("img=>img.naturalWidth") == 1
+                assert page.locator(".cast img").count()==1
+                click("继续 →")
+                click("继续 →")
+                click("手动存档")
+                click(choice)
+                page.get_by_text(ending).wait_for()
+                page.reload()
+                click("书架")
+                page.locator(".card").first.click()
+                click("继续阅读")
+                page.get_by_text(ending).wait_for()
+                click("← 详情")
+                click("读取存档")
+                click(choice)
+                page.get_by_text(ending).wait_for()
+                click("记录")
+                page.locator(".card").first.wait_for()
+                assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+                print(width, ending, "OK")
+            assert not errors, errors
+            browser.close()
+            assert api.patch(work, data=dict(status="draft")).ok
+            assert api.get(public).status == 404
+        finally:
+            assert api.delete(creator+"/api/scenes/"+str(scene_id)).ok
+            assert api.delete(work).ok
