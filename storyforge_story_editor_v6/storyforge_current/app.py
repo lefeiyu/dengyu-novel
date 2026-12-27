@@ -1,3 +1,4 @@
+from publication import snapshot
 import base64
 import json
 import os
@@ -19,7 +20,7 @@ try:
     load_dotenv(BASE / ".env")
 except ImportError:
     pass
-DB = BASE / "storyforge.db"
+DB = Path(os.environ.get("STORYFORGE_DB", BASE / "storyforge.db"))
 PAGE = BASE / "storyforge_creator_center.html"
 UPLOAD_DIR = BASE / "uploads"
 NOVEL_DIR = UPLOAD_DIR / "novels"
@@ -47,6 +48,9 @@ def ensure_schema():
           read_count INTEGER NOT NULL DEFAULT 0,
           favorite_count INTEGER NOT NULL DEFAULT 0,
           created_at TEXT NOT NULL
+        )""")
+        conn.execute("""CREATE TABLE IF NOT EXISTS publications(
+          id INTEGER PRIMARY KEY, summary TEXT NOT NULL, story TEXT NOT NULL
         )""")
         conn.execute("""CREATE TABLE IF NOT EXISTS work_stories(
           work_id INTEGER PRIMARY KEY,
@@ -143,6 +147,10 @@ async def save_upload(file: UploadFile, destination: Path, allowed: set[str], ma
     path.write_bytes(data)
     return path, name
 
+@app.get("/playback.js")
+def playback():
+    return FileResponse(BASE / "playback.js")
+
 @app.get("/")
 def index():
     return FileResponse(PAGE)
@@ -172,7 +180,7 @@ async def add_work(
         raise HTTPException(400, "作品名称不能为空")
     if len(title) > 200 or len(description) > 2000:
         raise HTTPException(400, "作品名称或简介长度超出限制")
-    if status not in {"draft", "published"}:
+    if status != "draft":
         raise HTTPException(400, "作品状态不合法")
     if import_type not in {"create", "import"}:
         raise HTTPException(400, "创建方式不合法")
@@ -225,6 +233,10 @@ def edit_work(work_id: int, data: WorkUpdate):
         if cur.rowcount == 0:
             raise HTTPException(404, "作品不存在")
         row = conn.execute("SELECT * FROM works WHERE id=?", (work_id,)).fetchone()
+        if fields.get("status") == "published":
+            snapshot(conn, work_dict(row))
+        elif fields.get("status") == "draft":
+            conn.execute("DELETE FROM publications WHERE id=?", (work_id,))
     return work_dict(row)
 
 @app.delete("/api/works/{work_id}", status_code=204)
@@ -233,6 +245,7 @@ def remove_work(work_id: int):
         row = conn.execute("SELECT source_path,cover_url FROM works WHERE id=?", (work_id,)).fetchone()
         if row is None:
             raise HTTPException(404, "作品不存在")
+        conn.execute("DELETE FROM publications WHERE id=?", (work_id,))
         conn.execute("DELETE FROM work_stories WHERE work_id=?", (work_id,))
         conn.execute("DELETE FROM work_characters WHERE work_id=?", (work_id,))
         conn.execute("DELETE FROM scenes WHERE work_id=?", (work_id,))

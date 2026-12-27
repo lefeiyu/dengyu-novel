@@ -167,3 +167,20 @@ python -m pip install -r requirements.txt
 ```
 
 图片生成仍为可选步骤。单张角色或背景图片生成失败会记录到 `image_warnings` 并继续完成文字流程；没有 `ARK_API_KEY` 时直接跳过图片生成。
+
+## 折页读者端 MVP
+
+在 storyforge_story_editor_v6/storyforge_current 目录使用 Python 3.12。
+先运行 `python -m pip install -r requirements.txt`。在两个终端分别启动服务。
+
+```bash
+python -m uvicorn app:app --port 8000
+python -m uvicorn reader:app --port 8010
+```
+
+- 8000 为私有创作者中心，包含未鉴权管理接口和原稿上传目录。仅限可信本机访问。对外仅代理 8010，两个服务不可合并开放。
+- 默认使用原 storyforge.db。首次运行前建议备份。两个进程可设置同一 STORYFORGE_DB 绝对路径指向数据库副本。首次启动自动新增 publications 表。
+- 新建作品时选择男频或女频及题材标签。未选频道的作品仍在全部中可见。保存故事后从作品管理点击发布。每个非空章节须包含可达的对白、旁白或结局正文，所有选项须连接同章节点。发布包含人物资料，请先检查剧透。
+- 旧库中仅标记 published 的作品需点击更新发布才会出现在书城。后续修改须更新发布。取消发布立即阻止新的读取，已下载内容无法收回。
+- 8010 首页按作品创建顺序倒序推荐。书架与阅读进度仅保存在当前浏览器和站点，更新发布后从头阅读。
+- 在独立测试副本中启动上述两项服务后，使用装有 Playwright 的 Python 运行 `python smoke_reader.py`。测试依赖 /usr/bin/chromium，会创建并删除测试作品及场景。请勿在生产库运行。
