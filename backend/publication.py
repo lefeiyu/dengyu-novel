@@ -25,11 +25,94 @@ def pick(item, fields):
             if k in fields.split() and isinstance(v, (str, int, float))}
 
 
+def flag_rules(raw):
+    rules = {}
+    for group, keys in (("conditions", ("requiresFlags", "forbiddenFlags")),
+                        ("effects", ("setFlags", "clearFlags"))):
+        value = raw.get(group)
+        if value is None:
+            continue
+        validated = {}
+        for key in keys:
+            names = value.get(key, [])
+            if not isinstance(names, list) or not all(isinstance(x, str) and x.strip() for x in names):
+                raise ValueError
+            if names:
+                validated[key] = list(dict.fromkeys(names))
+        if validated:
+            rules[group] = validated
+    return rules
+
+
+def allowed(item, flags):
+    rules = item.get("conditions", {})
+    return (flags.issuperset(rules.get("requiresFlags", ()))
+            and flags.isdisjoint(rules.get("forbiddenFlags", ())))
+
+
+def apply_effects(item, flags):
+    effects = item.get("effects")
+    if not effects:
+        return flags
+    return flags.union(effects.get("setFlags", ())).difference(effects.get("clearFlags", ()))
+
+
+def reachable(nodes):
+    # A loop can revisit a choice with different options after a flag changes.
+    indices = {n["id"]: i for i, n in enumerate(nodes)}
+    pending = [(0, frozenset())]
+    visited, visible, choices = set(), set(), set()
+    budget = 500000
+    while pending:
+        i, flags = pending.pop()
+        if i >= len(nodes) or (i, flags) in visited:
+            continue
+        n = nodes[i]
+        budget -= 1 + len(flags) + len(n.get("choices", ()))
+        if budget < 0 or len(visited) >= 50000:
+            raise HTTPException(400, "章节条件组合过多，无法验证所有分支，请拆分章节")
+        visited.add((i, flags))
+        if not allowed(n, flags):
+            pending.append((i + 1, flags))
+            continue
+        visible.add(i)
+        flags = apply_effects(n, flags)
+        if n["type"] == "end":
+            continue
+        if n["type"] == "choice":
+            available = False
+            for j, c in enumerate(n["choices"]):
+                if allowed(c, flags):
+                    available = True
+                    choices.add((i, j))
+                    pending.append((indices[c["targetId"]], apply_effects(c, flags)))
+            if available:
+                continue
+        pending.append((i + 1, flags))
+    # Keep jump destinations for skipped nodes, but never their draft text.
+    targets = {nodes[i]["choices"][j]["targetId"] for i, j in choices}
+    for i, n in enumerate(nodes):
+        if i not in visible:
+            nodes[i] = {"id": n["id"]} if n["id"] in targets else {}
+        elif n["type"] == "choice":
+            n["choices"] = [c for j, c in enumerate(n["choices"]) if (i, j) in choices]
+    return visible
+
+
 def chapter(data):
+    if data.get("bgmTracks") or data.get("sfxTracks"):
+        raise HTTPException(400, "读者端暂不支持音乐和音效轨道，草稿已保留，请勿覆盖原作品")
     nodes = []
     ids = set()
-    for raw in data["nodes"]:
-        n = pick(raw, "id type speaker text title")
+    timeline = any(n.get("timelineCol") is not None for n in data["nodes"])
+    for index, raw in enumerate(data["nodes"]):
+        n = pick(raw, "id type speaker text title sceneId lane order")
+        n.update(flag_rules(raw))
+        if timeline:
+            col = raw.get("timelineCol")
+            n["timelineCol"] = index if col in (None, "") else int(col)
+            if n["timelineCol"] < 0:
+                raise ValueError
         if n.get("type") == "ending":
             n["type"] = "end"
         if not n.get("id") or n["id"] in ids or n["type"] not in (
@@ -37,7 +120,7 @@ def chapter(data):
             raise ValueError
         ids.add(n["id"])
         if n["type"] == "choice":
-            n["choices"] = [pick(c, "text targetId") for c in raw["choices"]]
+            n["choices"] = [pick(c, "id text targetId") | flag_rules(c) for c in raw["choices"]]
             if not n["choices"]:
                 raise ValueError
         nodes.append(n)
@@ -45,34 +128,24 @@ def chapter(data):
         for c in n.get("choices", []):
             if not c["text"].strip() or c["targetId"] not in ids:
                 raise ValueError
-    # Only publish nodes reachable from the chapter entrance.
-    indices = {n["id"]: i for i, n in enumerate(nodes)}
-    pending, seen = [0], set()
-    while pending:
-        i = pending.pop()
-        if i in seen or i >= len(nodes):
-            continue
-        seen.add(i)
-        n = nodes[i]
-        if n["type"] == "choice":
-            pending.extend(indices[c["targetId"]] for c in n["choices"])
-        elif n["type"] != "end":
-            pending.append(i + 1)
+    if timeline:
+        nodes.sort(key=lambda n: n["timelineCol"])  # stable within a beat
+    seen = reachable(nodes)
     if not any(nodes[i]["type"] in ("dialogue", "narration", "end")
                and nodes[i].get("text", "").strip() for i in seen):
         raise ValueError
-    result = pick(data, "title")
+    result = pick(data, "id title timelineColumnCount")
     # Preserve timeline indices without copying disconnected draft content.
-    result["nodes"] = [n if i in seen else {} for i, n in enumerate(nodes)]
+    result["nodes"] = nodes
     fields = {
         "backgroundTracks": "assetId",
-        "characterTracks": "assetId position x y scale zIndex expressionId",
+        "characterTracks": "assetId slot position x y scale zIndex expressionId",
         "cgTracks": "assetId",
         "effectTracks": "kind",
     }
     for key, extra in fields.items():
         tracks = data.get(key)
-        result[key] = [pick(t, "startIndex duration " + extra)
+        result[key] = [pick(t, "id lane startIndex duration " + extra)
                        for t in tracks if isinstance(t, dict)] if isinstance(tracks, list) else []
     return result
 
@@ -100,12 +173,13 @@ def snapshot(conn, work):
                         if url:
                             actor.setdefault("expressions", []).append(dict(id=entry["id"], image=url))
             cast.append(actor)
-    except (KeyError, TypeError, ValueError, AttributeError):
+    except (KeyError, TypeError, ValueError, AttributeError, OverflowError):
         raise HTTPException(400, "请保存有效剧情，检查节点、选项文字及跳转目标")
     scenes = {}
     for ch in chapters:
-        for track in ch["backgroundTracks"] + ch["cgTracks"]:
-            key = str(track.get("assetId"))
+        assets = [t.get("assetId") for t in ch["backgroundTracks"] + ch["cgTracks"]]
+        assets.extend(n["sceneId"] for n in ch["nodes"] if "sceneId" in n)
+        for key in map(str, assets):
             if key not in scenes:
                 scene = conn.execute("SELECT preview_url FROM scenes WHERE id=? AND (work_id=? OR work_id IS NULL)",
                                      (key, work["id"])).fetchone()

@@ -56,6 +56,36 @@ class IllustrationSlot extends ImageSlot {
 
 const anchors = new Map([["left", 25], ["center", 50], ["right", 75]]);
 
+const slots = new Map([
+  ["left", 20], ["midleft", 34], ["center", 50], ["midright", 66], ["right", 80],
+]);
+
+// Reserve explicit positions first so an automatic actor cannot obscure a named slot.
+function stagePositions(visible, timeline) {
+  const positions = new Map();
+  const used = new Set();
+  for (const [id, { track }] of visible) {
+    const x = bounded(track.x, 0, 100, null);
+    const slot = slots.get(track.slot);
+    const position = x ?? (used.has(slot) ? undefined : slot) ?? anchors.get(track.position);
+    if (position != null) {
+      positions.set(id, position);
+      used.add(position);
+    }
+  }
+  const candidates = visible.size === 1 ? [50] : visible.size === 2 ? [20, 80, 50] : [20, 50, 80, 34, 66];
+  let order = 0;
+  for (const id of visible.keys()) {
+    const auto = (order++ + .5) * 100 / visible.size;
+    if (positions.has(id)) continue;
+    const x = timeline && visible.size <= slots.size
+      ? candidates.find(value => !used.has(value)) ?? auto : auto;
+    positions.set(id, x);
+    used.add(x);
+  }
+  return positions;
+}
+
 class CharacterLayer {
   constructor(stage, characters) {
     this.root = add(stage, "div", "", "cast");
@@ -63,7 +93,7 @@ class CharacterLayer {
     this.actors = new Map();
   }
 
-  render(tracks, speaker) {
+  render(tracks, speaker, timeline) {
     // Later overlapping cues override an actor's base cue without duplicating it.
     const visible = new Map();
     for (const track of tracks) {
@@ -83,7 +113,7 @@ class CharacterLayer {
       }, 320);
     }
     const speaking = speaker && [...visible.values()].some(({c}) => c.name === speaker);
-    let order = 0;
+    const positions = stagePositions(visible, timeline);
     for (const [id, { c, track, url }] of visible) {
       let actor = this.actors.get(id);
       if (!actor) {
@@ -97,8 +127,7 @@ class CharacterLayer {
       const { el, sprite } = actor;
       el.classList.remove("leaving");
       el.classList.toggle("listening", !!speaking && c.name !== speaker);
-      const auto = (order++ + .5) * 100 / visible.size;
-      el.style.left = bounded(track.x, 0, 100, anchors.get(track.position) ?? auto) + "%";
+      el.style.left = positions.get(id) + "%";
       el.style.bottom = bounded(track.y, -100, 100, 0) + "%";
       el.style.transform = "translateX(-50%) scale(" + bounded(track.scale, .1, 3, 1) + ")";
       el.style.zIndex = Math.round(bounded(track.zIndex, -100, 100, 0));
@@ -117,10 +146,13 @@ class SceneLayers {
   }
 
   render(chapter, index) {
-    const active = tracks => activeTracks(tracks || [], index);
+    const node = chapter.nodes[index];
+    const beat = timelineBeat(node, index);
+    const active = tracks => node ? activeTracks(tracks || [], beat) : [];
     const scene = tracks => active(tracks).map(t => this.scenes[t.assetId]).filter(Boolean).at(-1);
-    this.background.show(scene(chapter.backgroundTracks));
-    this.cast.render(active(chapter.characterTracks), chapter.nodes[index].speaker);
+    this.background.show(scene(chapter.backgroundTracks) || this.scenes[node?.sceneId]);
+    this.cast.render(active(chapter.characterTracks), node?.speaker,
+      node?.timelineCol != null || chapter.timelineColumnCount != null);
     this.cg.show(scene(chapter.cgTracks));
     const kinds = active(chapter.effectTracks).map(t => t.kind);
     for (const kind of ["mist", "warm", "vignette"])

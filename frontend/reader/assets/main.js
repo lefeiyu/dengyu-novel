@@ -351,7 +351,7 @@ async function detail(id, resumeDirectly = false) {
   const book = await load("/" + id);
   if (!book) return;
   const s = state(id);
-  if (resumeDirectly && s.version === book.version) return play(book, s.chapter, s.index);
+  if (resumeDirectly && s.version === book.version) return resumePage(book, s);
   const root = add(main, "div", "", "library detail");
   button(
     root,
@@ -381,7 +381,7 @@ async function detail(id, resumeDirectly = false) {
   button(
     actions,
     resume ? "继续阅读" : "开始阅读",
-    () => play(book, resume ? s.chapter : 0, resume ? s.index : 0),
+    () => resume ? resumePage(book, s) : play(book, 0, 0),
     "primary",
   );
   const layout = add(root, "div", "", "columns");
@@ -404,7 +404,7 @@ async function detail(id, resumeDirectly = false) {
   const list = add(layout, "div", "", "contents");
   add(list, "h2", "章节目录");
   if (s.slot?.version === book.version)
-    button(list, "读取存档", () => play(book, s.slot.chapter, s.slot.index));
+    button(list, "读取存档", () => resumePage(book, s.slot));
   book.chapters.forEach((ch, i) =>
     button(
       list,
@@ -414,15 +414,22 @@ async function detail(id, resumeDirectly = false) {
     ),
   );
 }
-function play(book, chapter, index) {
+function resumePage(book, saved) {
+  const nodes = book.chapters[saved.chapter]?.nodes;
+  if (!nodes) return play(book, 0, 0);
+  const index = saved.nodeId == null ? saved.index : nodes.findIndex(n => n.id === saved.nodeId);
+  if (!nodes[index]?.type && index !== nodes.length) return play(book, saved.chapter, 0);
+  play(book, saved.chapter, index, new Set(saved.flags || []), true);
+}
+
+function play(book, chapter, index, incoming = new Set(), restoring = false) {
   const ch = book.chapters[chapter];
-  const n = ch.nodes[index];
-  Object.assign(state(book.id), {
-    chapter,
-    index,
-    time: Date.now(),
-    version: book.version,
-  });
+  // Saved flags already include this node's effects, which may disable its own entry.
+  if (!restoring) index = nextVisible(ch.nodes, index, incoming);
+  const n = ch.nodes[index] ?? { type: "end", text: "本章结束" };
+  const flags = restoring ? incoming : applyEffects(n, incoming);
+  const progress = { chapter, index, nodeId: n.id, flags: [...flags], version: book.version };
+  Object.assign(state(book.id), progress, { time: Date.now() });
   save();
   libraryHeader.remove();
   let stage = main.querySelector(".stage");
@@ -443,7 +450,7 @@ function play(book, chapter, index) {
   const tools = add(bar, "div", "", "tools");
   button(tools, "重读本章", () => play(book, chapter, 0), "restart").title = "重读本章";
   button(tools, "手动存档", (e) => {
-    state(book.id).slot = { chapter, index, version: book.version };
+    state(book.id).slot = progress;
     save();
     e.currentTarget.textContent = "已存档";
     e.currentTarget.classList.add("saved");
@@ -461,14 +468,16 @@ function play(book, chapter, index) {
   );
   add(dialogue, "p", n.text || n.title);
   const controls = add(box, "div", "", "actions");
-  if (n.type === "choice") {
+  const choices = (n.choices || []).filter(c => meetsConditions(c, flags));
+  const next = nextVisible(ch.nodes, index + 1, flags);
+  if (choices.length) {
     controls.classList.add("choices");
-    for (const c of n.choices)
+    for (const c of choices)
       button(controls, c.text, () =>
-        play(book, chapter, choiceIndex(ch.nodes, c, index)),
+        play(book, chapter, choiceIndex(ch.nodes, c, index), applyEffects(c, flags)),
       );
-  } else if (n.type !== "end" && ch.nodes[index + 1]) {
-    const advance = () => play(book, chapter, index + 1);
+  } else if (n.type !== "end" && ch.nodes[next]) {
+    const advance = () => play(book, chapter, next, flags);
     button(controls, "继续 →", advance, "advance");
     stage.classList.add("linear");
     stage.onclick = (event) => {
