@@ -115,6 +115,7 @@ def smoke(creator, reader):
                 click("记录")
                 page.locator(".card").first.wait_for()
                 assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+                check_discovery(page)
                 print(width, ending, "OK")
             assert not errors, errors
             browser.close()
@@ -123,3 +124,42 @@ def smoke(creator, reader):
         finally:
             assert api.delete(creator+"/api/scenes/"+str(scene_id)).ok
             assert api.delete(work).ok
+
+
+def check_discovery(page):
+    """Exercise exact tag matching without writing fixture works to the database."""
+    books = [
+        (1, "历史迷案", ["男频", "悬疑", "冒险"]),
+        (2, "渡口", ["男频", "悬疑", "冒险", "历史"]),
+        (3, "故城", ["女频", "历史", "重逢"]),
+        (4, "旧梦", ["女频", "架空历史"]),
+        (5, "古卷", ["历史"]),
+    ]
+    catalog = [dict(id=i, title=t, tags=tags, description="") for i, t, tags in books]
+    page.route("**/api/reader/works", lambda route: route.fulfill(json=catalog))
+    page.reload()
+    channels = page.get_by_role("group", name="频道")
+    genres = page.get_by_role("navigation", name="题材分类")
+    titles = page.locator(".caption b")
+
+    def choose(group, label):
+        group.get_by_role("button", name=label, exact=True).click()
+
+    choose(genres, "历史")
+    assert titles.all_text_contents() == ["渡口", "故城", "古卷"]
+    assert page.locator(".caption small").first.inner_text().startswith("历史")
+    assert genres.get_by_text("重逢").count() == 0
+    choose(channels, "男频")
+    assert titles.all_text_contents() == ["渡口"]
+    choose(channels, "女频")
+    assert titles.all_text_contents() == ["故城"]
+    page.locator("input").fill("重逢")
+    assert titles.all_text_contents() == ["故城"]
+    page.locator("input").fill("")
+    choose(genres, "古风")
+    assert titles.count() == 0
+    assert page.locator(".empty h2").inner_text() == "暂无「古风」作品"
+    choose(channels, "男频")
+    assert genres.locator('[aria-pressed="true"]').inner_text() == "全部题材"
+    assert titles.all_text_contents() == ["历史迷案", "渡口"]
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")

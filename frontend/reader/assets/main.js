@@ -44,7 +44,23 @@ let section = "推荐";
 const filters = { query: "", channel: "全部", genre: "", sort: "推荐" };
 const nav = libraryHeader.querySelectorAll("[data-tab]");
 nav.forEach((el) => (el.onclick = () => home(el.dataset.tab)));
-const genres = (b) => b.tags.filter((t) => !["男频", "女频"].includes(t));
+// Display order is configurable. Genre names match published tags exactly.
+const sharedGenres = ["悬疑", "历史", "奇幻", "科幻", "冒险", "恋爱", "校园", "都市", "魔法", "恐怖", "日常"];
+const channelGenres = {
+  男频: ["玄幻", "武侠", "仙侠", ...sharedGenres],
+  女频: ["古风", "言情", "幻想", ...sharedGenres],
+};
+const allGenres = [...new Set([...sharedGenres, ...Object.values(channelGenres).flat()])];
+const workTags = (book) => book.tags.filter((tag) => !Object.hasOwn(channelGenres, tag));
+
+function cardTags(book) {
+  const tags = workTags(book);
+  const match = filters.genre;
+  if (match && tags.includes(match)) {
+    return [match, ...tags.filter((tag) => tag !== match)];
+  }
+  return tags;
+}
 const progress = (b) => {
   const s = state(b.id);
   return !s.time
@@ -80,7 +96,7 @@ function card(parent, b, tab) {
     info,
     "small",
     tab === "推荐"
-      ? genres(b).slice(0, 2).join(" · ") || "互动小说"
+      ? cardTags(b).slice(0, 2).join(" · ") || "互动小说"
       : progress(b),
   );
   if (tab === "记录")
@@ -167,33 +183,39 @@ async function home(tab, restore = false) {
     add(root, "small", books.length + " 部作品  ·  保存在此浏览器");
   }
   const bar = add(root, "div", "", "filters");
-  for (const name of ["全部", "男频", "女频"]) {
-    const label = browse && name === "全部" ? "全部频道" : name;
-    button(bar, label, () => {
+  bar.setAttribute("role", "group");
+  bar.setAttribute("aria-label", "频道");
+  for (const name of ["全部", ...Object.keys(channelGenres)]) {
+    button(bar, name, () => {
       filters.channel = name;
+      if (browse) renderGenres();
       render();
     }).value = name;
   }
-  const tags = [...new Set(books.flatMap(genres).filter(Boolean))];
-  if (!tags.includes(filters.genre)) filters.genre = "";
-  if (browse && tags.length) {
-    bar.classList.add("channels");
-    const rail = add(root, "nav", "", "genre-rail");
-    rail.setAttribute("aria-label", "题材分类");
-    for (const tag of ["", ...tags]) {
-      const item = button(rail, tag || "全部", () => {
+
+  const rail = browse ? add(root, "nav", "", "genre-rail") : null;
+  function renderGenres() {
+    const options = channelGenres[filters.channel] ?? allGenres;
+    if (!options.includes(filters.genre)) filters.genre = "";
+    rail.replaceChildren();
+    for (const tag of ["", ...options]) {
+      const item = button(rail, tag || "全部题材", () => {
         filters.genre = tag;
-        rail.querySelector('[aria-pressed="true"]').setAttribute("aria-pressed", "false");
-        item.setAttribute("aria-pressed", "true");
-        item.scrollIntoView({ block: "nearest", inline: "nearest" });
         render();
+        item.scrollIntoView({ block: "nearest", inline: "center" });
       });
-      item.setAttribute("aria-pressed", tag === filters.genre);
+      item.value = tag;
+      if (tag === filters.genre)
+        item.scrollIntoView({ block: "nearest", inline: "center" });
     }
-    if (filters.genre) {
-      rail.querySelector('[aria-pressed="true"]').scrollIntoView({ block: "nearest", inline: "nearest" });
-    }
-  } else if (!browse) {
+  }
+  if (browse) {
+    bar.classList.add("channels");
+    rail.setAttribute("aria-label", "题材分类");
+    renderGenres();
+  } else {
+    const tags = [...new Set(books.flatMap(workTags).filter(Boolean))];
+    if (!tags.includes(filters.genre)) filters.genre = "";
     const select = add(bar, "select");
     select.setAttribute("aria-label", "题材分类");
     add(select, "option", "全部分类").value = "";
@@ -217,6 +239,9 @@ async function home(tab, restore = false) {
         el.setAttribute("aria-pressed", el.value === filters.channel),
       );
     const { channel, genre, query, sort } = filters;
+    rail?.querySelectorAll("button").forEach((item) =>
+      item.setAttribute("aria-pressed", item.value === genre),
+    );
     const filtered = books.filter(
       (b) =>
         (channel === "全部" || b.tags.includes(channel)) &&
@@ -226,6 +251,15 @@ async function home(tab, restore = false) {
           .toLowerCase()
           .includes(query.trim().toLowerCase()),
     );
+    if (browse && genre && !filtered.length && !query.trim()) {
+      return empty(
+        results,
+        `暂无「${genre}」作品`,
+        "这个频道暂时没有该题材的作品，去看看其他故事吧。",
+        () => rail.firstElementChild.click(),
+        "查看全部题材",
+      );
+    }
     if (!books.length) {
       if (browse)
         empty(results, "下一段故事，正在路上", "这里将展示已发布的互动小说。");
@@ -257,7 +291,10 @@ async function home(tab, restore = false) {
       }
     }
     if (browse) {
-      const tabs = add(results, "div", "", "tabs");
+      const tabs = add(results, "div", "", "sort-tools");
+      tabs.setAttribute("role", "group");
+      tabs.setAttribute("aria-label", "排序方式");
+      add(tabs, "span", "排序");
       for (const name of ["推荐", "热门", "最新"]) {
         button(
           tabs,
@@ -266,14 +303,13 @@ async function home(tab, restore = false) {
             filters.sort = name;
             render();
           },
-          name === sort ? "selected" : "",
-        );
+        ).setAttribute("aria-pressed", name === sort);
       }
       if (sort === "热门")
         return empty(results, "暂无热门排行", "暂时没有可用的全站阅读数据。");
       if (sort === "推荐") {
-        const liked = new Set(recent.slice(0, 5).flatMap(genres));
-        const score = (b) => genres(b).filter((t) => liked.has(t)).length;
+        const liked = new Set(recent.slice(0, 5).flatMap(workTags));
+        const score = (b) => workTags(b).filter((t) => liked.has(t)).length;
         filtered.sort((a, b) => score(b) - score(a));
       }
     } else add(results, "h2", tab === "书架" ? "全部收藏" : "最近读过");
