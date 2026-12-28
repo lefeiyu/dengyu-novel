@@ -188,7 +188,10 @@ def audit_story(story: dict[str, Any], source_chapters: list[dict[str, str]] | N
             elif typ not in {"end", "ending"}:
                 # Sequential edge is the default runtime behavior; endings terminate the chapter.
                 i = index.get(nid, -1)
-                if i >= 0 and i + 1 < len(nodes): adjacency[nid].append(nodes[i + 1].get("id", ""))
+                successor = node.get("nextId") or next(
+                    (other.get("id") for other in nodes[i+1:] if not other.get("branchOnly")), None)
+                if successor in ids:
+                    adjacency[nid].append(successor)
 
         # Mainline coverage: every event marked must_preserve should appear in at least one script beat.
         outline_events = (chapter.get("plotOutline") or {}).get("events", [])

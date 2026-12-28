@@ -1098,6 +1098,9 @@ QA 错误：{json.dumps(issues,ensure_ascii=False)}
             lanes_fixed=assign_lanes(game_chapters)
             media_audit['lanes_assigned']=lanes_fixed
             story['mediaAudit']=media_audit
+            from .studio_media import protect_draft
+            c.execute("BEGIN IMMEDIATE")
+            protect_draft(c, work_id)
             c.execute('''INSERT INTO work_stories(work_id,story_json,updated_at) VALUES(?,?,?) ON CONFLICT(work_id) DO UPDATE SET story_json=excluded.story_json,updated_at=excluded.updated_at''',(work_id,json.dumps(story,ensure_ascii=False),now()))
             for character in char_records:
                 c.execute('''INSERT INTO work_characters(id,work_id,name,character_json,portrait_url,updated_at) VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET character_json=excluded.character_json,portrait_url=excluded.portrait_url,updated_at=excluded.updated_at''',(character['id'],work_id,character['name'],json.dumps(character,ensure_ascii=False),character.get('portrait',''),now()))

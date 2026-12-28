@@ -1,0 +1,402 @@
+// Editing commands for the existing timeline. Node IDs are graph edges,
+// timeline columns are visual coordinates, and files are immutable library entries.
+const Studio = (() => {
+  const $ = id => document.getElementById(id);
+  const url = (work, id) => API('/api/works/' + work + '/media/' + encodeURIComponent(id));
+  const dialog = document.createElement('dialog');
+  dialog.id = 'studioDialog';
+  document.body.append(dialog);
+  let pending, selected, currentNode;
+  const chapter = () => activeChapter();
+  const tracks = () => chapter().imageTracks;
+  const current = () => tracks().find(t => t.id === selected);
+  const frameFor = t => [...$('tsStage').querySelectorAll('.image-layer')].find(el => el.dataset.key === String(t.id));
+  const trackKeys = [...Object.values(visualTracks),'cgTracks','effectTracks','bgmTracks','sfxTracks'];
+  const label = n => n ? (n.title || nodeTypeName(n.type)) + ' · ' + (n.text || '').slice(0,24) : '未连接';
+  const flagEnd = n => ['end','ending'].includes(n.type);
+  function show(title, body) {
+    timelineUI.stopPlay();
+    dialog.innerHTML = `<header><strong>${title}</strong><button id="studioClose">关闭</button></header>${body}<p id="studioError" role="alert"></p>`;
+    $('studioClose').onclick = () => dialog.close();
+    dialog.showModal();
+  }
+  dialog.onclose = () => dialog.querySelectorAll('video').forEach(v => v.pause());
+  function save() {
+    storyData.manualEdits = true;
+    renderStoryEditor();
+    return persistStory(false).catch(err => toast('未能保存：' + err.message));
+  }
+
+  // Selection belongs to this browser. Never include it in a publication.
+  const viewKey=()=> 'sf.studio.view.'+activeStoryWork.id;
+  function readView() {
+    try { return JSON.parse(localStorage.getItem(viewKey())) || {}; }
+    catch { return {}; }
+  }
+  function restoreChapter() {
+    const view=readView();
+    const c=storyData.chapters.find(c=>c.id===view.chapter);
+    if(c) activeChapterId=c.id;
+  }
+  function restore(id=activeChapterId) {
+    const view=readView();
+    selected=view.chapter===id?view.selected:null;
+    return view.chapter===id && Number.isInteger(view.col)?view.col:0;
+  }
+  function remember() {
+    try {
+      localStorage.setItem(viewKey(),JSON.stringify({chapter:activeChapterId,col:timelineUI.selected(),selected}));
+    } catch { /* Storage can be disabled; the story is saved independently. */ }
+  }
+  function order(c) {
+    if(!c.nodes?.some(n=>n.timelineCol!=null)) return;
+    c.nodes.forEach((n,i)=>n.timelineCol=timelineBeat(n,i));
+    c.nodes.sort((a,b)=>a.timelineCol-b.timelineCol);
+  }
+
+  function insertAt(col) {
+    const list = chapter().nodes;
+    const indices = list.flatMap((n,i) => timelineBeat(n,i) === col ? [i] : []);
+    if (!indices.length) return toast('空白幕请使用「添加节点」放置内容');
+    if (indices.length === 1) return insertAfter(indices[0]);
+    show('选择插入位置', indices.map(i => `<button data-after="${i}">在 ${safe(label(list[i]))} 后插入</button>`).join(''));
+    dialog.querySelectorAll('[data-after]').forEach(b => b.onclick = () => {
+      dialog.close();
+      insertAfter(+b.dataset.after);
+    });
+  }
+  function insertAfter(index) {
+    const {nodes} = chapter(), source = nodes[index];
+    const branch = source.type === 'choice';
+    const next = nodes[followingIndex(nodes,index)];
+    show('插入分镜', `<p>插在「${safe(label(source))}」之后</p>
+      ${branch ? '<label>仅修改这条分支<select id="insertPath"><option value="">请选择选项和目标</option></select></label>'
+        : flagEnd(source) ? '<p>追加将把此结局改为旁白，保留文字并继续剧情。</p>'
+        : '<p>顺序播放 → '+safe(next ? label(next) : '章节末尾')+'</p>'}
+      <label>节点类型<select id="insertType"><option value="narration">旁白</option><option value="dialogue">角色对话</option>
+      <option value="choice">互动选项</option><option value="end">结局</option></select></label>
+      <p>保存后在时间线选择该幕，打开素材库可添加图片或 CG 视频。</p>
+      <button class="accent" id="insertContinue">编辑新节点</button>`);
+    if (branch) source.choices.forEach((o,i) => {
+      const target = nodes.find(n => n.id === o.targetId);
+      $('insertPath').add(new Option(o.text+' → '+label(target), i));
+    });
+    $('insertContinue').onclick = () => {
+      if (branch && !$('insertPath').value) return $('studioError').textContent = '请选择要插入的分支';
+      const edge = branch ? source.choices[+$('insertPath').value] : null;
+      if (edge && !nodes.some(n => n.id === edge.targetId)) return $('studioError').textContent='请先连接该选项的原目标';
+      pending = {source,edge};
+      dialog.close();
+      addStoryNode($('insertType').value);
+      const first=document.querySelector('[data-choice-target]');
+      if($('insertType').value==='choice' && first) first.value=edge?.targetId||next?.id||'';
+    };
+  }
+
+  // Splitting a beat keeps its original media on both halves. Otherwise
+  // expand only clips spanning the insertion and shift later clips intact.
+  function commitInsert(node) {
+    const c = chapter(), {source,edge} = pending;
+    const index = c.nodes.indexOf(source);
+    const count = window.__tsCount(c);
+    c.nodes.forEach((n,i) => n.timelineCol = timelineBeat(n,i));
+    const col = source.timelineCol + 1;
+    const split = c.nodes[index+1]?.timelineCol === col-1;
+    const amount = split ? 2 : 1;
+    c.nodes.slice(index+1).forEach(n => n.timelineCol += amount);
+    for (const key of trackKeys) for (const t of c[key] || []) {
+      const start = Number(t.startIndex || 0), length = Number(t.duration || 1);
+      if (start >= col) t.startIndex = start + amount;
+      else if (!['bgmTracks','sfxTracks'].includes(key) && start + length >= col + (split ? 0 : 1))
+        t.duration = length + amount;
+    }
+    c.timelineColumnCount = count + amount;
+    node.timelineCol = col;
+    node.lane = source.lane ?? 0;
+    if (flagEnd(source)) {
+      source.type = 'narration';
+      source.source_type='author_edited';
+    }
+    if (edge || source.nextId) {
+      node.nextId = edge ? edge.targetId : source.nextId;
+      node.branchOnly = true;
+      if (edge) edge.targetId = node.id;
+      else source.nextId = node.id;
+    }
+    c.nodes.splice(index+1,0,node);
+    selected = null;
+    if ($('tsStudio')?.classList.contains('on')) timelineUI.select(col);
+  }
+
+  function removeNode(id) {
+    const c = chapter(), index = c.nodes.findIndex(n => n.id===id);
+    if (index < 0) return false;
+    const target = c.nodes[followingIndex(c.nodes,index)]?.id;
+    const links = c.nodes.flatMap(n => [n,...(n.choices||[])]);
+    if (!target && links.some(o => o.nextId===id || o.targetId===id)) {
+      toast('该节点仍有分支指向，请先更改目标');
+      return false;
+    }
+    for (const link of links) {
+      if (link.targetId===id) link.targetId=target;
+      if (link.nextId===id) link.nextId=target;
+    }
+    const count = window.__tsCount(c);
+    c.nodes.forEach((n,i) => n.timelineCol = timelineBeat(n,i));
+    const col = c.nodes.splice(index,1)[0].timelineCol;
+    if (!c.nodes.some(n => n.timelineCol===col)) {
+      c.nodes.forEach(n => { if(n.timelineCol>col) n.timelineCol--; });
+      for (const key of trackKeys) if(c[key]) c[key]=c[key].filter(t => {
+        const start=Number(t.startIndex||0), length=Number(t.duration||1);
+        if(start>col) t.startIndex=start-1;
+        else if(start+length>col) {
+          if(length===1 || key==='bgmTracks' || key==='sfxTracks') return false;
+          t.duration=length-1;
+        }
+        return true;
+      });
+      c.timelineColumnCount=Math.max(1,count-1);
+    }
+    storyData.manualEdits=true;
+    return true;
+  }
+
+  async function library(replace=null, videoOnly=false) {
+    if (LOCAL_MODE) return toast('请通过 FastAPI 服务打开素材库');
+    const work=activeStoryWork.id, col=timelineUI.selected();
+    const path='/api/works/'+work+'/media';
+    const nodes=chapter().nodes.filter((n,i)=>timelineBeat(n,i)===col);
+    show('作品素材库 · 第 '+(col+1)+' 幕',`
+      <label class="import-file">＋ 导入本地素材<input id="importAsset" type="file" multiple accept=".png,.jpg,.jpeg,.webp,.mp4,.webm"></label>
+      <p>PNG、JPEG、WebP（25 MB） · MP4、WebM（200 MB）</p>
+      <label id="videoTargetLabel">视频播放节点<select id="videoTarget"></select></label>
+      <div id="assetGrid"></div>`);
+    nodes.forEach((n,i)=>$('videoTarget').add(new Option(label(n),i)));
+    $('videoTargetLabel').hidden=!!replace || !nodes.length;
+    const grid=$('assetGrid');
+    $('importAsset').disabled=true;
+    function card(item,prepend=false) {
+      if ((replace && item.video) || (videoOnly && !item.video)) return;
+      const el=document.createElement('article');
+      const media=document.createElement(item.video?'video':'img');
+      media.src=url(work,item.id);
+      if(item.video) { media.controls=true; media.preload='metadata'; }
+      const name=document.createElement('small');
+      name.textContent=item.name;
+      const use=document.createElement('button');
+      use.textContent=replace?'替换图片':item.video?'使用此视频':'添加为图层';
+      use.onclick=async()=>{
+        if(item.video){
+          const n=nodes[+$('videoTarget').value];
+          if(!n) return $('studioError').textContent='请先在该幕添加剧情节点';
+          if(!media.videoWidth || !Number.isFinite(media.duration)) return $('studioError').textContent='视频未就绪，请先预览并确认浏览器支持此编码';
+          n.videoId=item.id;
+          n.source_type='author_edited';
+        }else{
+          try { await media.decode(); } catch { return $('studioError').textContent='无法解码该图片'; }
+          const stage=$('tsStage');
+          const ratio=(media.naturalWidth/media.naturalHeight)/(stage.clientWidth/stage.clientHeight);
+          const t=replace || {id:makeId('layer'),startIndex:col,duration:1,x:50,y:50,
+            width:Math.min(50,50*ratio),height:Math.min(50,50/ratio),angle:0,opacity:100,locked:true,
+            zIndex:Math.max(0,...tracks().map(a=>a.zIndex))+1,lane:timelineUI.nextLane()};
+          t.assetId=item.id;
+          t.name=item.name;
+          if(!replace) tracks().push(t);
+          selected=t.id;
+        }
+        dialog.close();
+        await save();
+      };
+      el.append(media,name,use);
+      prepend?grid.prepend(el):grid.append(el);
+    }
+    try {
+      const list=await apiFetch(path);
+      list.forEach(item=>card(item));
+    } catch(e) { return $('studioError').textContent=e.message; }
+    $('importAsset').disabled=false;
+    $('importAsset').onchange=async e=>{
+      const input=e.target;
+      input.disabled=true;
+      $('studioError').textContent='';
+      for(const file of input.files){
+        const data=new FormData();
+        data.append('file',file);
+        try{
+          const response=await fetch(API(path),{method:'POST',body:data});
+          const item=await response.json();
+          if(!response.ok) throw Error(item.detail);
+          card(item,true);
+        }catch(err){ $('studioError').textContent=file.name+' · '+err.message; }
+      }
+      input.disabled=false;
+      input.value='';
+    };
+  }
+
+  const fields = {
+    x:['中心 X %',-200,300], y:['中心 Y %',-200,300],
+    width:['宽度 %',0.01,500], height:['高度 %',0.01,500],
+    angle:['旋转 °',-360,360], opacity:['透明度 %',0,100],
+    zIndex:['层级',-9999,9999],start:['起始幕',1],end:['结束幕',1],duration:['幕数',1],
+    startTime:['开始秒',0,86400],endTime:['结束秒',0,86400]
+  };
+  const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
+  function resize(t,key,v) {
+    const other=key==='width'?'height':'width';
+    if(t.locked) {
+      const factor=clamp(v/t[key],Math.max(.01/t.width,.01/t.height),Math.min(500/t.width,500/t.height));
+      t[other]*=factor;
+      t[key]*=factor;
+    } else t[key]=clamp(v,.01,500);
+  }
+  function panel() {
+    const pane=$('layerPanel'), t=current();
+    const nodes=chapter().nodes.filter((n,i)=>timelineBeat(n,i)===timelineUI.selected());
+    pane.innerHTML='';
+    if(nodes.some(n=>n.videoId)){
+      const group=document.createElement('div');
+      group.innerHTML='<b>CG 视频</b> <button>替换视频</button>';
+      group.querySelector('button').onclick=()=>library(null,true);
+      nodes.forEach(n=>{
+        if(!n.videoId) return;
+        const remove=document.createElement('button');
+        remove.textContent='移除 · '+label(n).slice(0,12);
+        remove.onclick=()=>{ delete n.videoId; save(); };
+        group.append(remove);
+      });
+      pane.append(group);
+    }
+    if(!t) return;
+    const props=document.createElement('section');
+    pane.append(props);
+    props.innerHTML=`<strong>图层 · ${safe(t.name)}</strong>
+      <div class="layer-grid"></div>
+      <div class="layer-actions">${Object.entries({
+        locked:t.locked?'等比缩放 ✓':'自由缩放',flipX:'水平翻转',flipY:'垂直翻转',
+        up:'上移一层',down:'下移一层',underCast:t.underCast?'移到人物前':'移到人物后',fill:'铺满画布',hidden:t.hidden?'显示':'隐藏',
+        duplicate:'复制',replace:'替换',remove:'删除',done:'收起'
+      }).map(([key,name])=>`<button data-layer-action="${key}" aria-pressed="${!!t[key]}">${name}</button>`).join('')}</div>
+      <small>时间相对每幕 CG 视频，留空持续至片尾。数值失焦或按回车保存。</small>`;
+    const values={...t,start:t.startIndex+1,end:t.startIndex+t.duration};
+    for(const [key,[title,min,max]] of Object.entries(fields)){
+      const label=document.createElement('label');
+      label.textContent=title;
+      const input=document.createElement('input');
+      const whole=['start','end','duration','zIndex'].includes(key);
+      Object.assign(input,{type:'number',min,max:max??window.__tsCount(chapter()),step:whole?1:'any',
+        value:values[key]==null?'':Number(values[key].toFixed(3))});
+      input.dataset.field=key;
+      input.onkeydown=e=>{if(e.key==='Enter') input.blur();};
+      input.onchange=()=>{
+        const v=input.valueAsNumber;
+        if(key.endsWith('Time') && input.value==='') delete t[key];
+        else if(!input.checkValidity() || !Number.isFinite(v)) { toast('请输入范围内的数值'); return panel(); }
+        else if(['start','end','duration'].includes(key)){
+          const start=key==='start'?v:values.start;
+          const end=key==='end'?v:key==='duration'?start+v-1:values.end;
+          if(start>end || end>window.__tsCount(chapter())){toast('请检查起止幕和幕数');return panel();}
+          t.startIndex=start-1;
+          t.duration=end-start+1;
+        }else if(key==='width'||key==='height') resize(t,key,v);
+        else if((key==='startTime'&&v>=t.endTime)||(key==='endTime'&&v<=(t.startTime||0))){
+          toast('结束时间必须晚于开始时间');return panel();
+        }else t[key]=v;
+        save();
+      };
+      label.append(input);
+      props.querySelector('.layer-grid').append(label);
+    }
+    props.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+      const action=b.dataset.layerAction;
+      if(action==='replace') return library(t);
+      if(action==='done') { selected=null; return timelineUI.refresh(); }
+      if(action==='fill'){
+        Object.assign(t,{x:50,y:50,width:100,height:100,angle:0,locked:false});
+      }else if(action==='duplicate'){
+        const clone={...t,id:makeId('layer'),lane:timelineUI.nextLane(),
+          x:t.x+3,y:t.y+3,zIndex:Math.max(...tracks().map(x=>x.zIndex))+1};
+        tracks().push(clone);
+        selected=clone.id;
+      }else if(action==='remove'){
+        if(!confirm('从时间轴删除此图层？原文件仍保留在素材库。')) return;
+        tracks().splice(tracks().indexOf(t),1);
+        selected=null;
+      }else if(action==='up'||action==='down'){
+        const ordered=[...tracks()].sort((a,b)=>a.zIndex-b.zIndex);
+        const index=ordered.indexOf(t);
+        ordered.splice(index,1);
+        ordered.splice(Math.max(0,index+(action==='up'?1:-1)),0,t);
+        ordered.forEach((x,i)=>x.zIndex=i+1);
+      }else t[action]=!t[action];
+      save();
+    });
+  }
+
+  function select(id) {
+    selected=id;
+    timelineUI.stopPlay();
+    const t=current();
+    if(t && !activeTracks([t],timelineUI.selected()).length) timelineUI.select(t.startIndex);
+    else decorate();
+    $('layerPanel').parentElement.scrollTop=0;
+  }
+  function decorate() {
+    remember();
+    const stage=$('tsStage');
+    stage.querySelectorAll('.image-layer').forEach(el=>{
+      const on=el.dataset.key===String(selected);
+      el.classList.toggle('picked',on);
+      el.onpointerdown=beginDrag;
+      el.querySelectorAll('i').forEach(i=>i.remove());
+      if(on) for(const kind of ['nw','ne','sw','se','rotate']){
+        const handle=document.createElement('i');
+        handle.dataset.grip=kind;
+        el.append(handle);
+      }
+    });
+    panel();
+  }
+  function beginDrag(e) {
+    if(e.button!==0 || !e.isPrimary) return;
+    e.preventDefault();
+    timelineUI.stopPlay();
+    const el=e.currentTarget, grip=e.target.dataset.grip;
+    if(selected!==el.dataset.key) select(el.dataset.key);
+    const t=current(), old={...t}, rect=$('tsStage').getBoundingClientRect();
+    const cx=rect.left+old.x*rect.width/100,cy=rect.top+old.y*rect.height/100;
+    const radians=old.angle*Math.PI/180;
+    let changed=false;
+    el.setPointerCapture(e.pointerId);
+    el.onpointermove=ev=>{
+      const dx=(ev.clientX-e.clientX),dy=(ev.clientY-e.clientY);
+      changed=true;
+      if(!grip){
+        t.x=clamp(old.x+100*dx/rect.width,-200,300);
+        t.y=clamp(old.y+100*dy/rect.height,-200,300);
+      }else if(grip==='rotate'){
+        t.angle=Math.atan2(ev.clientY-cy,ev.clientX-cx)*180/Math.PI+90;
+      }else{
+        const w=old.width+(grip.includes('w')?-1:1)*200*(dx*Math.cos(radians)+dy*Math.sin(radians))/rect.width;
+        const h=old.height+(grip.includes('n')?-1:1)*200*(dy*Math.cos(radians)-dx*Math.sin(radians))/rect.height;
+        if(t.locked) resize(t,'width',Math.abs(w/old.width-1)>Math.abs(h/old.height-1)?w:h*old.width/old.height);
+        else { resize(t,'width',w); resize(t,'height',h); }
+      }
+      positionImage(el,t);
+      for(const k of ['x','y','angle','width','height']) $('layerPanel').querySelector('[data-field="'+k+'"]').value=+t[k].toFixed(3);
+    };
+    el.onpointerup=el.onpointercancel=ev=>{
+      el.onpointerup=el.onpointercancel=el.onpointermove=null;
+      if(ev.type==='pointercancel') {Object.assign(t,old);positionImage(el,t);panel();}
+      else if(changed) save();
+    };
+  }
+  function preview(c,node,col){
+    if(currentNode!==node) clearFilm($('tsStage'));
+    currentNode=node;
+    drawMedia($('tsStage'),c,col,node,{asset:id=>url(activeStoryWork.id,id),edit:true});
+    decorate();
+  }
+  return {restore,restoreChapter,order,library,select,preview,insertAfter,insertAt,commitInsert,removeNode,url,focus:id=>selected=id,
+    inserting:()=>!!pending,cancelInsert:()=>pending=null};
+})();

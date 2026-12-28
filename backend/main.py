@@ -9,6 +9,7 @@ from .frontend import ROOT
 app = FastAPI(title="灯屿 · StoryForge")
 app.include_router(reader.api)
 app.include_router(creator.api)
+app.mount("/studio-assets", StaticFiles(directory=ROOT/"creator/studio-assets"))
 app.mount("/assets", StaticFiles(directory=ROOT / "reader/assets"))
 app.mount("/shared", StaticFiles(directory=ROOT / "shared"))
 

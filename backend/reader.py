@@ -6,6 +6,7 @@ from fastapi.responses import FileResponse
 
 from .audio import TYPES, audio_path
 from .database import db
+from .studio_media import serve_asset
 from .frontend import serve
 
 api = APIRouter()
@@ -27,6 +28,7 @@ def detail(work_id: int):
         raise HTTPException(404, "作品未发布或已下架")
     story = json.loads(row[1])
     story.pop("_audio", None)
+    story.pop("_media", None)
     return {**json.loads(row[0]), **story}
 
 
@@ -40,6 +42,14 @@ def audio(work_id: int, token: str):
         raise HTTPException(404, "音频未发布或已失效")
     return FileResponse(path, media_type=TYPES[path.suffix],
                         headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"})
+
+
+@api.get("/api/reader/works/{work_id}/media/{token}")
+def published_media(work_id: int, token: str):
+    with db() as conn:
+        row = conn.execute("SELECT json_extract(story, '$._media') FROM publications WHERE id=?",
+                           (work_id,)).fetchone()
+    return serve_asset(work_id, json.loads(row[0]).get(token) if row and row[0] else None)
 
 
 app.include_router(api)

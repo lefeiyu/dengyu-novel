@@ -23,6 +23,7 @@ function art(parent, url, title, cls = "cover") {
   img.alt = title;
 }
 async function load(path = "") {
+  clearFilm(main.querySelector(".stage"));
   main.querySelector(".stage")?.sound?.close();
   if (!libraryHeader.isConnected) main.before(libraryHeader);
   const token = ++view;
@@ -516,7 +517,12 @@ function play(book, chapter, index, incoming, restoring = null) {
   add(dialogue, "p", n.text || n.title);
   const controls = add(box, "div", "", "actions");
   const choices = (n.choices || []).filter(c => meetsConditions(c, flags));
-  const next = nextVisible(ch.nodes, index + 1, flags);
+  const next = nextVisible(ch.nodes, followingIndex(ch.nodes, index), flags);
+  drawMedia(stage, ch, timelineBeat(n,index), n, {
+    finish: () => {
+      if (!choices.length && n.type !== "end") play(book, chapter, next, flags);
+    }
+  });
   if (choices.length) {
     controls.classList.add("choices");
     for (const c of choices)
@@ -528,7 +534,7 @@ function play(book, chapter, index, incoming, restoring = null) {
     button(controls, "继续 →", advance, "advance");
     stage.classList.add("linear");
     stage.onclick = (event) => {
-      if (event.target.closest("button, nav") || !window.getSelection().isCollapsed) return;
+      if (stage.querySelector(".cg-video") || event.target.closest("button, nav, video") || !window.getSelection().isCollapsed) return;
       if (box.scrollTop + box.clientHeight < box.scrollHeight - 1) {
         box.scrollBy(0, box.clientHeight * 0.8);
         return;

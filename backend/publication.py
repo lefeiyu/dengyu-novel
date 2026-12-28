@@ -8,6 +8,7 @@ from uuid import uuid4
 from fastapi import HTTPException
 
 from .audio import publish_audio
+from .studio_media import publish_media
 
 
 def image(url, folder):
@@ -62,6 +63,11 @@ def apply_effects(item, flags):
 def reachable(nodes):
     # A loop can revisit a choice with different options after a flag changes.
     indices = {n["id"]: i for i, n in enumerate(nodes)}
+    def linear(i):
+        i += 1
+        while i < len(nodes) and nodes[i].get("branchOnly"):
+            i += 1
+        return i
     pending = [(0, frozenset())]
     visited, visible, choices = set(), set(), set()
     budget = 500000
@@ -75,7 +81,7 @@ def reachable(nodes):
             raise HTTPException(400, "章节条件组合过多，无法验证所有分支，请拆分章节")
         visited.add((i, flags))
         if not allowed(n, flags):
-            pending.append((i + 1, flags))
+            pending.append((linear(i), flags))
             continue
         visible.add(i)
         flags = apply_effects(n, flags)
@@ -90,9 +96,10 @@ def reachable(nodes):
                     pending.append((indices[c["targetId"]], apply_effects(c, flags)))
             if available:
                 continue
-        pending.append((i + 1, flags))
+        pending.append((indices[n["nextId"]] if n.get("nextId") else linear(i), flags))
     # Keep jump destinations for skipped nodes, but never their draft text.
     targets = {nodes[i]["choices"][j]["targetId"] for i, j in choices}
+    targets.update(nodes[i]["nextId"] for i in visible if nodes[i].get("nextId"))
     for i, n in enumerate(nodes):
         if i not in visible:
             nodes[i] = {"id": n["id"]} if n["id"] in targets else {}
@@ -106,7 +113,7 @@ def chapter(data):
     ids = set()
     timeline = any(n.get("timelineCol") is not None for n in data["nodes"])
     for index, raw in enumerate(data["nodes"]):
-        n = pick(raw, "id type speaker text title sceneId lane order")
+        n = pick(raw, "id type speaker text title sceneId lane order nextId branchOnly videoId")
         n.update(flag_rules(raw))
         if timeline:
             col = raw.get("timelineCol")
@@ -125,6 +132,8 @@ def chapter(data):
                 raise ValueError
         nodes.append(n)
     for n in nodes:
+        if n.get("nextId") and n["nextId"] not in ids:
+            raise ValueError
         for c in n.get("choices", []):
             if not c["text"].strip() or c["targetId"] not in ids:
                 raise ValueError
@@ -132,7 +141,7 @@ def chapter(data):
         nodes.sort(key=lambda n: n["timelineCol"])  # stable within a beat
     seen = reachable(nodes)
     if not any(nodes[i]["type"] in ("dialogue", "narration", "end")
-               and nodes[i].get("text", "").strip() for i in seen):
+               and (nodes[i].get("text", "").strip() or nodes[i].get("videoId")) for i in seen):
         raise ValueError
     result = pick(data, "id title timelineColumnCount")
     # Preserve timeline indices without copying disconnected draft content.
@@ -154,11 +163,12 @@ def snapshot(conn, work):
     row = conn.execute("SELECT story_json FROM work_stories WHERE work_id=?", (work["id"],)).fetchone()
     try:
         data = json.loads(row[0]) if row else {}
-        chapters, files = [], {}
+        chapters, files, media = [], {}, {}
         for raw in data["chapters"]:
             if raw.get("nodes"):
                 published = chapter(raw)
                 publish_audio(raw, published, work["id"], files)
+                publish_media(raw, published, work["id"], media)
                 chapters.append(published)
         if not chapters:
             raise ValueError
@@ -192,6 +202,8 @@ def snapshot(conn, work):
     summary = dict(pick(work, "id title description"), tags=work["tags"],
                    cover=image(work["cover_url"] or "", "covers"), version=uuid4().hex)
     story = dict(chapters=chapters, characters=cast, scenes=scenes)
+    if media:
+        story["_media"] = {v: k for k, v in media.items()}
     if files:
         story["_audio"] = {token: name for name, token in files.items()}
     conn.execute("INSERT OR REPLACE INTO publications VALUES(?,?,?)",

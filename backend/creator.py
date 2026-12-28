@@ -1,5 +1,5 @@
 from .story_integrity import normalize_story, audit_story
-from . import image_engine
+from . import image_engine, studio_media
 from .publication import snapshot
 from .database import BASE, DB, db
 from .frontend import serve
@@ -82,6 +82,23 @@ async def save_upload(file: UploadFile, destination: Path, allowed: set[str], ma
     return path, name
 
 serve(app, "creator")
+app.mount("/studio-assets", StaticFiles(directory=BASE.parent/"frontend/creator/studio-assets"))
+
+@api.get("/api/works/{work_id}/media")
+def media_list(work_id: int):
+    paths = studio_media.folder(work_id).glob("*.json")
+    return [json.loads(p.read_text()) for p in sorted(paths, key=lambda p: -p.stat().st_mtime)]
+
+
+@api.post("/api/works/{work_id}/media", status_code=201)
+async def import_media(work_id: int, file: UploadFile = File(...)):
+    return await studio_media.upload(work_id, file)
+
+
+@api.get("/api/works/{work_id}/media/{key}")
+def media_file(work_id: int, key: str):
+    return studio_media.serve_asset(work_id, key)
+
 
 @api.get("/api/health")
 def health():
@@ -271,6 +288,7 @@ def start_ai_generation(work_id: int, background_tasks: BackgroundTasks, options
             raise HTTPException(404, "作品不存在")
         if not work["source_path"]:
             raise HTTPException(400, "请先为作品导入小说文件")
+        studio_media.protect_draft(conn, work_id)
         active = conn.execute("SELECT id FROM ai_jobs WHERE work_id=? AND status IN ('queued','running')", (work_id,)).fetchone()
         if active:
             raise HTTPException(409, "这部作品已有 AI 制作任务正在运行")

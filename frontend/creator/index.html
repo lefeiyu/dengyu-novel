@@ -228,7 +228,11 @@ body[data-unified] .back-reader{display:inline-flex;align-items:center;padding:9
 </div>
 <div class="toast" id="toastbox"></div>
 
+<link rel="stylesheet" href="../shared/media.css">
+<link rel="stylesheet" href="studio-assets/editor.css">
 <script src="../shared/playback.js"></script>
+<script src="../shared/media.js"></script>
+<script defer src="studio-assets/editor.js"></script>
 <script>
 const API_BASE=(window.STORYFORGE_API_BASE||'').replace(/\/$/,'');
 const API=path=>`${API_BASE}${path}`;
@@ -487,15 +491,20 @@ const makeId=prefix=>prefix+'_'+Date.now().toString(36)+'_'+Math.random().toStri
 function defaultStory(){const id=makeId('chapter');return {version:1,chapters:[{id,title:'第一章',nodes:[]}],updated_at:new Date().toISOString()};}
 function localStoryKey(workId){return STORY_LOCAL_PREFIX+String(workId);}
 async function getStory(workId){if(LOCAL_MODE){try{return JSON.parse(localStorage.getItem(localStoryKey(workId))||'null')||defaultStory();}catch(_){return defaultStory();}}const r=await apiFetch('/api/works/'+encodeURIComponent(workId)+'/story');return r.story||defaultStory();}
-async function persistStory(showToast=true){if(!activeStoryWork||!storyData)return;storyData.updated_at=new Date().toISOString();if(LOCAL_MODE){localStorage.setItem(localStoryKey(activeStoryWork.id),JSON.stringify(storyData));}else{await apiFetch('/api/works/'+encodeURIComponent(activeStoryWork.id)+'/story',{method:'PUT',body:JSON.stringify({story:storyData})});}if(showToast)toast('故事结构已保存');}
+// Serialize draft writes, otherwise a slow earlier drag can overwrite a later edit.
+let storyWrite=Promise.resolve();
+async function persistStory(showToast=true){if(!activeStoryWork||!storyData)return;storyData.updated_at=new Date().toISOString();if(LOCAL_MODE){localStorage.setItem(localStoryKey(activeStoryWork.id),JSON.stringify(storyData));}else{const path='/api/works/'+encodeURIComponent(activeStoryWork.id)+'/story';
+const body=JSON.stringify({story:storyData});
+storyWrite=storyWrite.catch(()=>{}).then(()=>apiFetch(path,{method:'PUT',body}));
+await storyWrite;}if(showToast)toast('故事结构已保存');}
 async function openStoryChooser(){try{document.querySelector('#storyChooserBackdrop .modal-head h2').textContent='选择要编辑的作品';document.querySelector('#storyChooserBackdrop .modal-head p').textContent='每部作品都有独立的章节、时间线和互动分支。';await loadWorks();const list=document.getElementById('storyWorkList');if(!allWorks.length){list.innerHTML='<div class="story-no-works">你还没有创建作品。<br>先创建作品，再开始编排故事。<br><button class="primary" onclick="closeStoryChooser();openWorkModal(\'create\')">＋ 创建第一部作品</button></div>';}else{list.innerHTML=allWorks.map(w=>`<button class="story-work-option" data-story-work="${safe(w.id)}"><img src="${safe(w.cover_url||'')}" onerror="this.style.visibility='hidden'" alt=""><span style="flex:1;min-width:0"><strong>${safe(w.title||'未命名作品')}</strong><small>${safe((w.tags||[]).join(' · ')||'未设置标签')} · ${w.status==='published'?'已发布':'草稿'}</small><small>${safe(w.description||'暂无简介')}</small></span><span style="color:var(--b);font-size:11px">进入 →</span></button>`).join('');list.querySelectorAll('[data-story-work]').forEach(b=>b.addEventListener('click',()=>enterStoryEditor(b.dataset.storyWork)));}document.getElementById('storyChooserBackdrop').classList.add('show');}catch(e){toast('读取作品失败：'+e.message);}}
 function closeStoryChooser(){document.getElementById('storyChooserBackdrop').classList.remove('show');}
-async function enterStoryEditor(workId){const work=allWorks.find(w=>String(w.id)===String(workId));if(!work)return;closeStoryChooser();activeStoryWork=work;try{storyData=await getStory(workId);if(!storyData.chapters?.length)storyData=defaultStory();storyData.chapters.forEach(ensureChapterTracks);activeChapterId=storyData.chapters[0].id;await loadStoryScenes();storyData.chapters.forEach(detachScenes);document.getElementById('storyWorkName').textContent=work.title;document.getElementById('storyWorkMeta').textContent=(work.tags||[]).join(' · ')||'互动视觉小说项目';const cover=document.getElementById('storyWorkCover');cover.src=work.cover_url||'';cover.style.visibility=work.cover_url?'visible':'hidden';renderStoryEditor();page('故事编辑器');}catch(e){toast('打开故事失败：'+e.message);}}
+async function enterStoryEditor(workId){const work=allWorks.find(w=>String(w.id)===String(workId));if(!work)return;closeStoryChooser();activeStoryWork=work;try{storyData=await getStory(workId);if(!storyData.chapters?.length)storyData=defaultStory();storyData.chapters.forEach(ensureChapterTracks);activeChapterId=storyData.chapters[0].id;await loadStoryScenes();storyData.chapters.forEach(c=>{detachScenes(c);Studio.order(c);});Studio.restoreChapter();document.getElementById('storyWorkName').textContent=work.title;document.getElementById('storyWorkMeta').textContent=(work.tags||[]).join(' · ')||'互动视觉小说项目';const cover=document.getElementById('storyWorkCover');cover.src=work.cover_url||'';cover.style.visibility=work.cover_url?'visible':'hidden';renderStoryEditor();page('故事编辑器');}catch(e){toast('打开故事失败：'+e.message);}}
 async function loadStoryScenes(){try{storyScenes=LOCAL_MODE?await localSceneRequest('readonly'):await apiFetch('/api/scenes');}catch(_){storyScenes=[];}}
 function activeChapter(){return storyData?.chapters?.find(c=>c.id===activeChapterId)||storyData?.chapters?.[0];}
 function nodeTypeName(t){return ({scene:'场景切换',narration:'旁白',dialogue:'角色对话',choice:'互动选项',end:'结局',ending:'结局'})[t]||'剧情节点';}
 // 旧作品按节点关联场景。只在打开编辑器时转换，预览不回写作品。
-const visualTracks = {background:'backgroundTracks', character:'characterTracks'};
+const visualTracks = {background:'backgroundTracks', character:'characterTracks',image:'imageTracks'};
 function detachScenes(ch){
   const groups = new Map();
   (ch.nodes||[]).forEach((node,i)=>{
@@ -523,25 +532,30 @@ function detachScenes(ch){
   }
 }
 function ensureChapterTracks(ch){if(!Array.isArray(ch.backgroundTracks))ch.backgroundTracks=[];if(!Array.isArray(ch.characterTracks))ch.characterTracks=[];if(!Array.isArray(ch.bgmTracks))ch.bgmTracks=[];if(!Array.isArray(ch.sfxTracks))ch.sfxTracks=[];
+  ch.imageTracks ||= [];
   for(const key of Object.values(visualTracks)){
     for(const t of ch[key]) if(t.id==null || t.id==='') t.id=makeId('track');
   }
 }
-function renderStoryEditor(){if(!storyData||!activeStoryWork)return;storyData.chapters.forEach(ensureChapterTracks);const chapters=document.getElementById('chapterList');chapters.innerHTML=storyData.chapters.map(c=>`<button class="chapter-item ${c.id===activeChapterId?'active':''}" data-chapter="${safe(c.id)}">▤ ${safe(c.title)}<small>${c.nodes.length}</small></button>`).join('');chapters.querySelectorAll('[data-chapter]').forEach(b=>b.addEventListener('click',()=>{activeChapterId=b.dataset.chapter;renderStoryEditor();}));const ch=activeChapter();document.getElementById('activeChapterTitle').textContent=ch.title;document.getElementById('chapterNodeCount').textContent=ch.nodes.length+' 个剧情节点 · 按顺序推进';const timeline=document.getElementById('storyTimeline');renderAdaptationReport(ch);if(!ch.nodes.length){timeline.innerHTML='<div class="timeline-empty"><div style="font-size:26px;margin-bottom:9px">⌁</div><b style="display:block;color:var(--ink);margin-bottom:7px">这一章还没有剧情节点</b>从上方选择「添加场景」「旁白」「角色对话」或「互动选项」，开始搭建故事时间线。</div>';return;}timeline.innerHTML=ch.nodes.map((n,i)=>{const choices=n.type==='choice'?`<div class="branch-list">${(n.choices||[]).map(o=>{const target=ch.nodes.find(x=>x.id===o.targetId);return `<div class="branch-item"><span>↳ ${safe(o.text||'未命名选项')}</span><span class="branch-target">${target?'连接到：'+safe(target.title||nodeTypeName(target.type)):'尚未连接目标节点'}</span></div>`;}).join('')}</div>`:'';const excerpt=(n.text||'').trim();return `<article class="timeline-node ${n.type==='choice'?'choice':n.type==='end'?'end':''}"><div class="node-top"><span class="node-index">${String(i+1).padStart(2,'0')}</span><span class="node-type ${n.type==='choice'?'choice':n.type==='end'?'end':''}">${nodeTypeName(n.type)}</span><span class="node-title">${safe(n.title||nodeTypeName(n.type))}</span><div class="node-actions"><button data-edit-node="${safe(n.id)}">编辑</button><button class="node-remove" data-remove-node="${safe(n.id)}">删除</button></div></div>${n.speaker?`<div style="font-size:10px;color:var(--b);font-weight:700;margin-bottom:5px">${safe(n.speaker)}</div>`:''}<div class="node-copy">${safe(excerpt||'尚未填写剧情内容')}</div>${n.source_type?`<div class="node-source">${safe(({ORIGINAL:'原著保留',EXPANDED:'原著改编/扩写',INVENTED:'AI新增互动',AUTHOR_EDITED:'作者修改',novel:'原著保留',adaptation:'原著改编/扩写',ai_interaction:'AI新增互动',author_edited:'作者修改'})[n.provenance||n.source_type]||n.source_type)}${n.source_quote?` · 依据：${safe(n.source_quote)}`:''}</div>`:''}${choices}</article>`;}).join('');timeline.querySelectorAll('[data-edit-node]').forEach(b=>b.addEventListener('click',()=>editStoryNode(b.dataset.editNode)));timeline.querySelectorAll('[data-remove-node]').forEach(b=>b.addEventListener('click',()=>removeStoryNode(b.dataset.removeNode)));renderMediaTracks(ch);}
+function renderStoryEditor(){if(!storyData||!activeStoryWork)return;storyData.chapters.forEach(ensureChapterTracks);const chapters=document.getElementById('chapterList');chapters.innerHTML=storyData.chapters.map(c=>`<button class="chapter-item ${c.id===activeChapterId?'active':''}" data-chapter="${safe(c.id)}">▤ ${safe(c.title)}<small>${c.nodes.length}</small></button>`).join('');chapters.querySelectorAll('[data-chapter]').forEach(b=>b.addEventListener('click',()=>{activeChapterId=b.dataset.chapter;renderStoryEditor();}));const ch=activeChapter();document.getElementById('activeChapterTitle').textContent=ch.title;document.getElementById('chapterNodeCount').textContent=ch.nodes.length+' 个剧情节点 · 按顺序推进';const timeline=document.getElementById('storyTimeline');renderAdaptationReport(ch);if(!ch.nodes.length){timeline.innerHTML='<div class="timeline-empty"><div style="font-size:26px;margin-bottom:9px">⌁</div><b style="display:block;color:var(--ink);margin-bottom:7px">这一章还没有剧情节点</b>从上方选择「添加场景」「旁白」「角色对话」或「互动选项」，开始搭建故事时间线。</div>';return;}timeline.innerHTML=ch.nodes.map((n,i)=>{const choices=n.type==='choice'?`<div class="branch-list">${(n.choices||[]).map(o=>{const target=ch.nodes.find(x=>x.id===o.targetId);return `<div class="branch-item"><span>↳ ${safe(o.text||'未命名选项')}</span><span class="branch-target">${target?'连接到：'+safe(target.title||nodeTypeName(target.type)):'尚未连接目标节点'}</span></div>`;}).join('')}</div>`:'';const excerpt=(n.text||'').trim();return `<article class="timeline-node ${n.type==='choice'?'choice':n.type==='end'?'end':''}"><div class="node-top"><span class="node-index">${String(i+1).padStart(2,'0')}</span><span class="node-type ${n.type==='choice'?'choice':n.type==='end'?'end':''}">${nodeTypeName(n.type)}</span><span class="node-title">${safe(n.title||nodeTypeName(n.type))}</span><div class="node-actions"><button data-edit-node="${safe(n.id)}">编辑</button><button class="node-remove" data-remove-node="${safe(n.id)}">删除</button></div></div>${n.speaker?`<div style="font-size:10px;color:var(--b);font-weight:700;margin-bottom:5px">${safe(n.speaker)}</div>`:''}<div class="node-copy">${safe(excerpt||'尚未填写剧情内容')}</div>${n.source_type?`<div class="node-source">${safe(({ORIGINAL:'原著保留',EXPANDED:'原著改编/扩写',INVENTED:'AI新增互动',AUTHOR_EDITED:'作者修改',novel:'原著保留',adaptation:'原著改编/扩写',ai_interaction:'AI新增互动',author_edited:'作者修改'})[n.provenance||n.source_type]||n.source_type)}${n.source_quote?` · 依据：${safe(n.source_quote)}`:''}</div>`:''}${choices}</article><button class="insert-shot" onclick="Studio.insertAfter(${i})">＋ ${i===ch.nodes.length-1?'追加':'插入'}分镜</button>`;}).join('');timeline.querySelectorAll('[data-edit-node]').forEach(b=>b.addEventListener('click',()=>editStoryNode(b.dataset.editNode)));timeline.querySelectorAll('[data-remove-node]').forEach(b=>b.addEventListener('click',()=>removeStoryNode(b.dataset.removeNode)));renderMediaTracks(ch);}
 function renderAdaptationReport(ch){const panel=document.getElementById('adaptationReportPanel');if(!panel)return;const report=storyData?.adaptationReport?.chapters?.find(x=>x.chapter===ch.title)||{};const issues=report.issues||[];const longOnes=report.long_narrations||[];const integrity=storyData?.integrity;const integrityIssues=(integrity?.issues||[]).filter(x=>!x.chapter||x.chapter===ch.title);const modelIssues=(integrity?.model_review?.issues||[]).filter(x=>!x.chapter||x.chapter===ch.title);if(!integrity&&!Object.keys(report).length){panel.style.display='none';panel.innerHTML='';return;}panel.style.display='block';panel.innerHTML=`<h4>剧情质量与完整性检查 · ${safe(ch.title)}</h4>${integrity?`<div class="adaptation-report-stats"><span>完整性状态 ${safe(integrity.status||'待检查')}</span><span>错误 ${Number(integrity.summary?.errors)||0}</span><span>警告 ${Number(integrity.summary?.warnings)||0}</span><span>原文引证核验 ${Number(integrity.summary?.source_quotes_verified)||0}</span></div>${integrityIssues.slice(0,20).map(x=>`<div class="adaptation-report-issue">[${safe(x.severity)}] ${safe(x.node_id||'')} · ${safe(x.message||'')}${x.suggestion?`<div class="form-help">建议：${safe(x.suggestion)}</div>`:''}</div>`).join('')}${modelIssues.slice(0,12).map(x=>`<div class="adaptation-report-issue">[AI审核/${safe(x.layer||'待分类')}] ${safe(x.node_id||'')} · ${safe(x.message||'')}${x.suggestion?`<div class="form-help">建议：${safe(x.suggestion)}</div>`:''}</div>`).join('')}`:'<div class="form-help">尚未运行剧情完整性检查。点击上方「运行完整性检查」开始检查。</div>'}${Object.keys(report).length?`<div class="adaptation-report-stats"><span>剧情事件 ${Number(report.event_count)||0}</span><span>场景 ${Number(report.scene_count)||0}</span><span>节点 ${Number(report.node_count)||0}</span><span>旁白 ${Number(report.narration_count)||0}</span><span>对白 ${Number(report.dialogue_count)||0}</span><span>互动 ${Number(report.choice_count)||0}</span></div>${longOnes.map(x=>`<div class="adaptation-report-issue">旁白偏长：${safe(x.title||x.node_id)}（${Number(x.length)||0}字）</div>`).join('')}${issues.map(x=>`<div class="adaptation-report-issue">${safe(x.message||'需要检查的剧本问题')}</div>`).join('')}<details style="margin-top:9px"><summary style="cursor:pointer;font-size:10px;color:#315b96">查看剧情骨架与分场计划</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:9px;line-height:1.55;color:#58677e;max-height:260px;overflow:auto">${safe(JSON.stringify({plotOutline:ch.plotOutline||{},scenePlan:ch.scenePlan||[]},null,2))}</pre></details>`:''}<div style="font-size:9px;color:#8793a6;margin-top:7px">自动检查用于发现风险，不代表 AI 可以证明全部原著事实；最终仍需作者审核。</div>`;}
 
 function addStoryNode(type){pendingNodeType=type;editingNodeId=null;const node={id:makeId('node'),type,title:nodeTypeName(type),speaker:'',text:'',choices:type==='choice'?[{id:makeId('option'),text:'选项一',targetId:''},{id:makeId('option'),text:'选项二',targetId:''}]:[]};openNodeModal(node);}
 function editStoryNode(id){const node=activeChapter().nodes.find(n=>n.id===id);if(!node)return;editingNodeId=id;pendingNodeType=node.type;openNodeModal(JSON.parse(JSON.stringify(node)));}
-function openNodeModal(node){document.getElementById('nodeModalBadge').textContent=nodeTypeName(node.type);document.getElementById('nodeModalTitle').textContent=editingNodeId?'编辑剧情节点':'添加'+nodeTypeName(node.type);document.getElementById('nodeTitleInput').value=node.title||'';document.getElementById('nodeSpeakerInput').value=node.speaker||'';document.getElementById('storyCharacterNames').innerHTML=charactersOfWork().map(c=>`<option value="${safe(c.name)}">`).join('');document.getElementById('nodeTextInput').value=node.text||'';document.getElementById('nodeSpeakerField').style.display=node.type==='dialogue'?'block':'none';document.getElementById('nodeTextField').style.display=node.type==='end'?'none':'block';document.getElementById('nodeChoicesField').style.display=node.type==='choice'?'block':'none';renderChoiceEditor(node.choices||[]);document.getElementById('nodeModalError').style.display='none';document.getElementById('storyNodeBackdrop').dataset.node=JSON.stringify(node);document.getElementById('storyNodeBackdrop').classList.add('show');}
+function openNodeModal(node){document.getElementById('nodeModalBadge').textContent=nodeTypeName(node.type);document.getElementById('nodeModalTitle').textContent=editingNodeId?'编辑剧情节点':'添加'+nodeTypeName(node.type);document.getElementById('nodeTitleInput').value=node.title||'';document.getElementById('nodeSpeakerInput').value=node.speaker||'';document.getElementById('storyCharacterNames').innerHTML=charactersOfWork().map(c=>`<option value="${safe(c.name)}">`).join('');document.getElementById('nodeTextInput').value=node.text||'';document.getElementById('nodeSpeakerField').style.display=node.type==='dialogue'?'block':'none';document.getElementById('nodeTextField').style.display='block';document.getElementById('nodeChoicesField').style.display=node.type==='choice'?'block':'none';renderChoiceEditor(node.choices||[]);document.getElementById('nodeModalError').style.display='none';document.getElementById('storyNodeBackdrop').dataset.node=JSON.stringify(node);document.getElementById('storyNodeBackdrop').classList.add('show');}
 function renderChoiceEditor(choices){const wrap=document.getElementById('nodeChoicesEditor');const nodes=activeChapter().nodes;wrap.innerHTML=choices.map((o,i)=>{const cond=o.conditions||{},eff=o.effects||{};return `<div class="choice-editor-row" data-choice-row="${i}"><input data-choice-text value="${safe(o.text||'')}" placeholder="选项内容"><select data-choice-target><option value="">稍后连接 / 不指定</option>${nodes.filter(n=>n.id!==editingNodeId).map(n=>`<option value="${safe(n.id)}" ${n.id===o.targetId?'selected':''}>${safe(n.title||nodeTypeName(n.type))}</option>`).join('')}</select><input data-choice-requires value="${safe((cond.requiresFlags||[]).join(','))}" placeholder="需要 Flag"><input data-choice-forbidden value="${safe((cond.forbiddenFlags||[]).join(','))}" placeholder="禁止 Flag"><input data-choice-sets value="${safe((eff.setFlags||[]).join(','))}" placeholder="设置 Flag"><input data-choice-clears value="${safe((eff.clearFlags||[]).join(','))}" placeholder="清除 Flag"><button type="button" data-remove-choice="${i}">×</button></div>`;}).join('');wrap.querySelectorAll('[data-remove-choice]').forEach(b=>b.addEventListener('click',()=>{const updated=readChoiceEditor();updated.splice(Number(b.dataset.removeChoice),1);renderChoiceEditor(updated);}));}
 function splitFlagInput(value){return (value||'').split(/[,，]/).map(x=>x.trim()).filter(Boolean);}
 function readChoiceEditor(){return [...document.querySelectorAll('#nodeChoicesEditor .choice-editor-row')].map(row=>({id:makeId('option'),text:row.querySelector('[data-choice-text]').value.trim(),targetId:row.querySelector('[data-choice-target]').value,conditions:{requiresFlags:splitFlagInput(row.querySelector('[data-choice-requires]').value),forbiddenFlags:splitFlagInput(row.querySelector('[data-choice-forbidden]').value)},effects:{setFlags:splitFlagInput(row.querySelector('[data-choice-sets]').value),clearFlags:splitFlagInput(row.querySelector('[data-choice-clears]').value)}})).filter(x=>x.text);}
-function closeNodeModal(){window.__tsInsertAt=window.__tsInsertLane=null;document.getElementById('storyNodeBackdrop').classList.remove('show');}
-async function saveStoryNode(){const backdrop=document.getElementById('storyNodeBackdrop');const node=JSON.parse(backdrop.dataset.node||'{}');node.title=document.getElementById('nodeTitleInput').value.trim()||nodeTypeName(node.type);node.speaker=document.getElementById('nodeSpeakerInput').value.trim();node.text=document.getElementById('nodeTextInput').value.trim();node.choices=node.type==='choice'?readChoiceEditor():[];if(node.type==='choice'&&node.choices.length<2){const e=document.getElementById('nodeModalError');e.textContent='互动选项至少需要设置两个选项。';e.style.display='block';return;}const ch=activeChapter();if(editingNodeId){const idx=ch.nodes.findIndex(n=>n.id===editingNodeId);if(idx>=0)ch.nodes[idx]=node;}else{if(Number.isInteger(window.__tsInsertAt)){const targetCol=Math.max(0,Number(window.__tsInsertAt)||0);const at=Math.max(0,Math.min(ch.nodes.length,targetCol));if(window.__tsInsertLane!==undefined&&window.__tsInsertLane!==null)node.lane=Number(window.__tsInsertLane);node.timelineCol=targetCol;ch.timelineColumnCount=Math.max(Number(ch.timelineColumnCount)||0,targetCol+1);ch.nodes.splice(at,0,node);window.__tsInsertAt=null;window.__tsInsertLane=null;}else {
+function closeNodeModal(){Studio.cancelInsert();window.__tsInsertAt=window.__tsInsertLane=null;document.getElementById('storyNodeBackdrop').classList.remove('show');}
+async function saveStoryNode(){const backdrop=document.getElementById('storyNodeBackdrop');const node=JSON.parse(backdrop.dataset.node||'{}');node.title=document.getElementById('nodeTitleInput').value.trim()||nodeTypeName(node.type);node.speaker=document.getElementById('nodeSpeakerInput').value.trim();node.text=document.getElementById('nodeTextInput').value.trim();node.choices=node.type==='choice'?readChoiceEditor():[];if(node.type==='choice'&&node.choices.length<2){const e=document.getElementById('nodeModalError');e.textContent='互动选项至少需要设置两个选项。';e.style.display='block';return;}const ch=activeChapter();
+node.source_type='author_edited';
+storyData.manualEdits=true;
+if(Studio.inserting()) Studio.commitInsert(node);
+else if(editingNodeId){const idx=ch.nodes.findIndex(n=>n.id===editingNodeId);if(idx>=0)ch.nodes[idx]=node;}else{if(Number.isInteger(window.__tsInsertAt)){const targetCol=Math.max(0,Number(window.__tsInsertAt)||0);const at=Math.max(0,Math.min(ch.nodes.length,targetCol));if(window.__tsInsertLane!==undefined&&window.__tsInsertLane!==null)node.lane=Number(window.__tsInsertLane);node.timelineCol=targetCol;ch.timelineColumnCount=Math.max(Number(ch.timelineColumnCount)||0,targetCol+1);ch.nodes.splice(at,0,node);window.__tsInsertAt=null;window.__tsInsertLane=null;}else {
   if(ch.nodes.some(n=>n.timelineCol!=null)) node.timelineCol=ch.nodes.reduce((end,n,i)=>Math.max(end,timelineBeat(n,i)+1),0);
   ch.nodes.push(node);
 }}closeNodeModal();renderStoryEditor();try{await persistStory(false);}catch(e){toast('节点已在界面更新，但保存失败：'+e.message);}}
-async function removeStoryNode(id){if(!confirm('确定删除这个剧情节点吗？'))return;const ch=activeChapter();if(ch.backgroundTracks.length||ch.characterTracks.length)ch.nodes.forEach((n,i)=>n.timelineCol=timelineBeat(n,i));ch.nodes=ch.nodes.filter(n=>n.id!==id);ch.nodes.forEach(n=>{if(n.type==='choice')n.choices=(n.choices||[]).map(o=>({...o,targetId:o.targetId===id?'':o.targetId}));});renderStoryEditor();try{await persistStory(false);toast('剧情节点已删除');}catch(e){toast('保存失败：'+e.message);}}
+async function removeStoryNode(id){if(!confirm('确定删除这个剧情节点吗？'))return;if(!Studio.removeNode(id))return;renderStoryEditor();try{await persistStory(false);toast('剧情节点已删除');}catch(e){toast('保存失败：'+e.message);}}
 async function addStoryChapter(){const name=prompt('请输入章节名称',`第${storyData.chapters.length+1}章`);if(!name?.trim())return;const chapter={id:makeId('chapter'),title:name.trim().slice(0,80),nodes:[]};storyData.chapters.push(chapter);activeChapterId=chapter.id;renderStoryEditor();try{await persistStory(false);toast('章节已添加');}catch(e){toast('章节添加后保存失败：'+e.message);}}
 async function renameStoryChapter(){const ch=activeChapter();const name=prompt('修改章节名称',ch.title);if(!name?.trim())return;ch.title=name.trim().slice(0,80);renderStoryEditor();try{await persistStory(false);}catch(e){toast('保存失败：'+e.message);}}
 document.querySelectorAll('[data-add-node]').forEach(b=>b.addEventListener('click',()=>addStoryNode(b.dataset.addNode)));
@@ -561,6 +575,7 @@ function syncRange(event){
 for(const input of [rangeStart,rangeEnd,rangeLength]) input.addEventListener('input',syncRange);
 
 function openMediaTrackModal(type,id=null,col=0,lane){
+  if(type==='image') return Studio.select(id);
   const chapter=activeChapter(), count=window.__tsCount(chapter);
   const item=id==null?null:chapter[visualTracks[type]].find(t=>String(t.id)===String(id));
   if(id!=null && !item) return;
@@ -613,13 +628,14 @@ async function saveMediaTrack(){
     if(slot) track.slot=slot;
     else delete track.slot;
   }
+  storyData.manualEdits=true;
   if(!item) chapter[visualTracks[type]].push(track);
   closeMediaTrackModal();
   renderStoryEditor();
   try{await persistStory(false);}catch(e){toast('素材保存失败：'+e.message);}
 }
 function renderMediaTracks(ch){const root=document.getElementById('mediaTracks');if(!root)return;ensureChapterTracks(ch);const count=window.__tsCount(ch);const renderLane=(items,type)=>{const label=type==='background'?'背景图片':'人物图片';const cls=type==='character'?'character':'';const assets=type==='background'?storyScenes:charactersOfWork();if(!items.length)return `<div class="media-lane"><div class="media-lane-label">${label}</div><div class="media-lane-grid" style="--node-count:${count}"><div class="track-empty">暂无${label}节点</div></div></div>`;const cells=items.map(it=>{const asset=assets.find(x=>String(x.id)===String(it.assetId));const name=asset?.name||'素材已丢失';const start=Math.max(0,Math.min(count-1,Number(it.startIndex)||0));const span=Math.max(1,Math.min(count-start,Number(it.duration)||1));return `<div class="media-track-item ${cls}" style="grid-column:${start+1}/span ${span}"><button title="删除轨道节点" onclick="removeMediaTrack('${type}','${safe(it.id)}')">×</button><b>${safe(name)}</b><small><button class="edit-range" data-media-type="${type}" data-id="${safe(it.id)}" onclick="openMediaTrackModal(this.dataset.mediaType,this.dataset.id)">第 ${start+1}–${start+span} 幕 ✎</button></small></div>`;}).join('');return `<div class="media-lane"><div class="media-lane-label">${label}</div><div class="media-lane-grid" style="--node-count:${count}">${cells}</div></div>`;};root.innerHTML=renderLane(ch.backgroundTracks,'background')+renderLane(ch.characterTracks,'character');renderAudioTracks(ch);}
-async function removeMediaTrack(type,id){const ch=activeChapter();ensureChapterTracks(ch);if(type==='background')ch.backgroundTracks=ch.backgroundTracks.filter(x=>x.id!==id);else ch.characterTracks=ch.characterTracks.filter(x=>x.id!==id);renderStoryEditor();try{await persistStory(false);}catch(e){toast('删除后保存失败：'+e.message);}}
+async function removeMediaTrack(type,id){storyData.manualEdits=true;const ch=activeChapter();ensureChapterTracks(ch);if(type==='background')ch.backgroundTracks=ch.backgroundTracks.filter(x=>x.id!==id);else ch.characterTracks=ch.characterTracks.filter(x=>x.id!==id);renderStoryEditor();try{await persistStory(false);}catch(e){toast('删除后保存失败：'+e.message);}}
 
 // BGM and SFX event tracks. Each event is anchored to a story node index.
 let audioTrackType='bgm';
@@ -642,7 +658,7 @@ let playerWork=null,playerStory=null,playerChapter=null,playerIndex=0,playerVisi
 async function openPreviewChooser(){try{await loadWorks();if(!allWorks.length){toast('还没有作品，请先创建作品');return;}const list=document.getElementById('storyWorkList');list.innerHTML=allWorks.map(w=>`<button class="story-work-option" data-preview-work="${safe(w.id)}"><img src="${safe(w.cover_url||'')}" onerror="this.style.visibility='hidden'" alt=""><span style="flex:1;min-width:0"><strong>${safe(w.title||'未命名作品')}</strong><small>${w.status==='published'?'已发布':'草稿 · 仅自己预览'}</small><small>${safe(w.description||'点击开始游玩')}</small></span><span style="color:var(--b);font-size:11px">开始 →</span></button>`).join('');list.querySelectorAll('[data-preview-work]').forEach(b=>b.addEventListener('click',()=>startPreviewForWork(b.dataset.previewWork)));document.querySelector('#storyChooserBackdrop .modal-head h2').textContent='选择要预览的作品';document.querySelector('#storyChooserBackdrop .modal-head p').textContent='选择作品后进入全屏互动小说播放器。';document.getElementById('storyChooserBackdrop').classList.add('show');}catch(e){toast('读取作品失败：'+e.message);}}
 async function launchCurrentPreview(){if(!activeStoryWork||!storyData){toast('请先打开一部作品');return;}try{await persistStory(false);await startPlayer(activeStoryWork,storyData,activeChapterId);}catch(e){toast('启动预览失败：'+e.message);}}
 async function startPreviewForWork(id){const work=allWorks.find(w=>String(w.id)===String(id));if(!work)return;closeStoryChooser();try{const story=await getStory(id);await loadStoryScenes();await startPlayer(work,story,story.chapters?.[0]?.id);}catch(e){toast('读取作品失败：'+e.message);}}
-async function startPlayer(work,story,chapterId,startAt){resetCollage();playerWork=work;playerStory=story||defaultStory();playerChapter=playerStory.chapters?.find(c=>c.id===chapterId)||playerStory.chapters?.[0];if(!playerChapter){toast('这部作品还没有章节');return;}ensureChapterTracks(playerChapter);playerIndex=Math.max(0,Math.min((playerChapter.nodes||[]).length-1,Number(startAt)||0));playerVisited=0;playerFlags={};playerLastAudioBeat=-1;stopPlayerBgm(0);await loadStoryScenes();document.getElementById('playerTitle').textContent=work.title+' · 游玩预览';document.getElementById('storyPreviewBackdrop').classList.add('show');renderPlayer();}
+async function startPlayer(work,story,chapterId,startAt){clearFilm(document.getElementById("tsStage"));resetCollage();playerWork=work;playerStory=story||defaultStory();playerChapter=playerStory.chapters?.find(c=>c.id===chapterId)||playerStory.chapters?.[0];if(!playerChapter){toast('这部作品还没有章节');return;}ensureChapterTracks(playerChapter);Studio.order(playerChapter);playerIndex=Math.max(0,Math.min((playerChapter.nodes||[]).length-1,Number(startAt)||0));playerVisited=0;playerFlags={};playerLastAudioBeat=-1;stopPlayerBgm(0);await loadStoryScenes();document.getElementById('playerTitle').textContent=work.title+' · 游玩预览';document.getElementById('storyPreviewBackdrop').classList.add('show');renderPlayer();}
 const sceneUrls=new WeakMap();
 function resolveSceneUrl(scene){if(!scene)return '';if(scene.preview_url)return scene.preview_url;if(scene.blob){if(!sceneUrls.has(scene.blob))sceneUrls.set(scene.blob,URL.createObjectURL(scene.blob));return sceneUrls.get(scene.blob);}return '';}
 function flagConditionsMet(conditions){conditions=conditions||{};return (conditions.requiresFlags||[]).every(k=>!!playerFlags[k])&&(conditions.forbiddenFlags||[]).every(k=>!playerFlags[k]);}
@@ -709,16 +725,29 @@ function paintLayers(bg,cast,node,scenes,placed,studio=false){
   }
   remaining.forEach(el=>el.remove());
 }
-function renderPlayer(){if(!playerChapter)return;const nodes=playerChapter.nodes||[];let guard=0;while(playerIndex>=0&&playerIndex<nodes.length&&!flagConditionsMet(nodes[playerIndex].conditions)&&guard++<nodes.length+1)playerIndex++;if(playerIndex<0||playerIndex>=nodes.length){renderPlayerEnd();return;}const node=nodes[playerIndex];applyFlagEffects(node.effects);processPlayerAudio();playerVisited++;const beat=playerBeatIndex(node);document.getElementById('playerProgress').textContent=`${playerChapter.title} · ${beat+1}/${Math.max(nodes.length,Number(playerChapter.timelineColumnCount)||0)}`;
+function renderPlayer(){if(!playerChapter)return;const nodes=playerChapter.nodes||[];let guard=0;while(playerIndex>=0&&playerIndex<nodes.length&&!flagConditionsMet(nodes[playerIndex].conditions)&&guard++<nodes.length+1)playerIndex=linearIndex(nodes,playerIndex);if(playerIndex<0||playerIndex>=nodes.length){renderPlayerEnd();return;}const node=nodes[playerIndex];applyFlagEffects(node.effects);processPlayerAudio();playerVisited++;const beat=playerBeatIndex(node);document.getElementById('playerProgress').textContent=`${playerChapter.title} · ${beat+1}/${Math.max(nodes.length,Number(playerChapter.timelineColumnCount)||0)}`;
 const scenes=backgroundScenes(node,activeTracks(playerChapter.backgroundTracks,beat));
 const chars=activeTracks(playerChapter.characterTracks,beat);
 const placedChars=window.__sfPlaceChars(chars,node,playerStory.characters||[]);
 paintLayers(document.getElementById('playerBackgrounds'),document.getElementById('playerCharacters'),node,scenes,placedChars);
-document.getElementById('playerSpeaker').textContent=node.speaker|| (node.type==='narration'?'旁白':node.type==='scene'?'':'');document.getElementById('playerText').textContent=node.text||node.title||'';const choices=document.getElementById('playerChoices'),controls=document.getElementById('playerControls');choices.style.display='none';choices.innerHTML='';controls.style.display='flex';if(node.type==='choice'){choices.style.display='grid';controls.style.display='none';const available=(node.choices||[]).filter(choice=>flagConditionsMet(choice.conditions));available.forEach((choice,i)=>{const btn=document.createElement('button');btn.className='player-choice';btn.textContent=choice.text||`选项 ${i+1}`;btn.onclick=()=>{applyFlagEffects(choice.effects);const target=nodes.findIndex(n=>n.id===choice.targetId);if(target>=0){playerIndex=target;renderPlayer();}else{playerIndex++;renderPlayer();}};choices.appendChild(btn);});if(!available.length){const msg=document.createElement('div');msg.textContent='当前状态下没有可用选项，请继续推进。';choices.appendChild(msg);const skip=document.createElement('button');skip.className='player-choice';skip.textContent='继续';skip.onclick=()=>{playerIndex++;renderPlayer();};choices.appendChild(skip);}}else if(node.type==='end'||node.type==='ending'){controls.innerHTML='<button onclick="renderPlayerEnd()">查看结局</button>';}else{controls.innerHTML='<button onclick="advancePlayer()">继续　→</button><span class="player-tap-hint">或点击画面任意处继续</span>';}}
-function advancePlayer(){if(!playerChapter)return;playerIndex++;renderPlayer();}
-function renderPlayerEnd(){resetCollage();stopPlayerBgm(500);document.getElementById('playerBackgrounds').innerHTML='';document.getElementById('playerCharacters').innerHTML='';document.getElementById('playerSpeaker').textContent='';document.getElementById('playerText').textContent='';document.getElementById('playerChoices').style.display='none';document.getElementById('playerControls').innerHTML='<button onclick="restartPlayerChapter()">重新开始本章</button><button onclick="closeStoryPreview()">返回创作中心</button>';document.getElementById('playerProgress').textContent='本章结束';}
+drawMedia(document.querySelector('.player-stage'),playerChapter,beat,node,{
+  asset:id=>Studio.url(playerWork.id,id),
+  finish:()=>{if(!['choice','ending','end'].includes(node.type)) advancePlayer();}
+});
+document.getElementById('playerSpeaker').textContent=node.speaker|| (node.type==='narration'?'旁白':node.type==='scene'?'':'');document.getElementById('playerText').textContent=node.text||node.title||'';const choices=document.getElementById('playerChoices'),controls=document.getElementById('playerControls');choices.style.display='none';choices.innerHTML='';controls.style.display='flex';if(node.type==='choice'){choices.style.display='grid';controls.style.display='none';const available=(node.choices||[]).filter(choice=>flagConditionsMet(choice.conditions));available.forEach((choice,i)=>{const btn=document.createElement('button');btn.className='player-choice';btn.textContent=choice.text||`选项 ${i+1}`;btn.onclick=()=>{applyFlagEffects(choice.effects);const target=nodes.findIndex(n=>n.id===choice.targetId);if(target>=0){playerIndex=target;renderPlayer();}else{playerIndex++;renderPlayer();}};choices.appendChild(btn);});if(!available.length){const msg=document.createElement('div');msg.textContent='当前状态下没有可用选项，请继续推进。';choices.appendChild(msg);const skip=document.createElement('button');skip.className='player-choice';skip.textContent='继续';skip.onclick=advancePlayer;choices.appendChild(skip);}}else if(node.type==='end'||node.type==='ending'){controls.innerHTML='<button onclick="renderPlayerEnd()">查看结局</button>';}else{controls.innerHTML='<button onclick="advancePlayer()">继续　→</button><span class="player-tap-hint">或点击画面任意处继续</span>';}}
+function advancePlayer(){
+  if(!playerChapter)return;
+  playerIndex=followingIndex(playerChapter.nodes,playerIndex);
+  renderPlayer();
+}
+function renderPlayerEnd(){clearPreviewMedia();resetCollage();stopPlayerBgm(500);document.getElementById('playerBackgrounds').innerHTML='';document.getElementById('playerCharacters').innerHTML='';document.getElementById('playerSpeaker').textContent='';document.getElementById('playerText').textContent='';document.getElementById('playerChoices').style.display='none';document.getElementById('playerControls').innerHTML='<button onclick="restartPlayerChapter()">重新开始本章</button><button onclick="closeStoryPreview()">返回创作中心</button>';document.getElementById('playerProgress').textContent='本章结束';}
+function clearPreviewMedia(){
+  const stage=document.querySelector('.player-stage');
+  clearFilm(stage);
+  stage.querySelectorAll('.image-stack').forEach(el=>el.remove());
+}
 function restartPlayerChapter(){playerIndex=0;playerVisited=0;playerFlags={};playerLastAudioBeat=-1;stopPlayerBgm(0);renderPlayer();}
-function closeStoryPreview(){stopPlayerBgm(250);document.getElementById('storyPreviewBackdrop').classList.remove('show');}
+function closeStoryPreview(){clearPreviewMedia();stopPlayerBgm(250);document.getElementById('storyPreviewBackdrop').classList.remove('show');}
 
 // Character studio: characters are stored inside each work's story document, so local and API modes share one data model.
 let editingCharacterId=null, characterDraftPortrait='', characterDraftExpressions=[];
@@ -755,6 +784,7 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
   window.__tsStudioInstalled = true;
 
   var KIND_META = {
+    image: {name:'图片',icon:'▧',cls:'picture',lane:3},
     node: { name: '台词节点', icon: '💬', cls: 'node', lane: 0 },
     background: { name: '背景节点', icon: '🖼', cls: 'bg', lane: 1 },
     character: { name: '人物节点', icon: '👤', cls: 'ch', lane: 2 },
@@ -1042,7 +1072,7 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
       '<div class="ts-title">时间线剪辑台<small id="tsTitleMeta"></small></div>' +
       '<select id="tsChSel" class="ts-chapter-sel" title="切换章节"></select>' +
       '<div class="ts-top-actions">' +
-      '<button type="button" class="primary" data-ts="addnode">＋ 添加节点</button>' +
+      '<button class="primary" id="openLibrary">＋ 素材库</button><button type="button" class="primary" data-ts="addnode">＋ 添加节点</button>' +
       '<button type="button" data-addlane="1">＋ 添加轨道</button>' +
       '<button type="button" data-addcol="1">＋ 添加幕</button>' +
       '<button type="button" data-ts="first">⏮ 第一幕</button>' +
@@ -1055,7 +1085,7 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
       '<div class="ts-body">' +
       '<div class="ts-left"><div class="ts-stage" id="tsStage"></div>' +
       '<div class="ts-meta"><span id="tsBeatLabel"></span><button type="button" data-ts="edit">✎ 编辑这一幕的节点</button></div></div>' +
-      '<aside class="ts-side"><h3>这一幕的构成</h3><dl id="tsSideBody"></dl></aside>' +
+      '<aside class="ts-side"><div id="layerPanel"></div><h3>这一幕的构成</h3><dl id="tsSideBody"></dl></aside>' +
       '</div>' +
       '<div class="ts-tracks-head"><b>轨道</b><span id="tsTrackMeta"></span><span class="hint">点击图片块编辑属性 · 拖两端调整范围 · 拖中间移动素材</span></div>' +
       '<div class="ts-scroll" id="tsScroll"><div class="ts-grid" id="tsGrid"></div></div>' +
@@ -1066,6 +1096,9 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
     document.body.appendChild(wrap);
 
     wrap.addEventListener('click', function (e) {
+      if(e.target.closest('#openLibrary')) return Studio.library();
+      const insert=e.target.closest('[data-insert-col]');
+      if(insert) return Studio.insertAt(Number(insert.dataset.insertCol));
       var cb = e.target.closest('#tsCtx button');
       if (cb) {
         e.stopPropagation();
@@ -1180,8 +1213,10 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
         cells.forEach(cell=>cell.classList.remove('in-range'));
         meta.textContent=old;
         if(e.type!=='pointerup'||chapter!==ch()||(first===start && last===end)) return;
+        storyData.manualEdits=true;
         clip.ref.startIndex=start;
         clip.ref.duration=end-start+1;
+        if(kind==='image') Studio.focus(clip.ref.id);
         renderStoryEditor();
         persistStory(false).catch(err=>toast('范围保存失败：'+err.message));
       }
@@ -1436,7 +1471,7 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
       if (v === col) x.timelineCol = target;
       else if (v > col) x.timelineCol = v - 1;
     });
-    ['backgroundTracks','characterTracks','bgmTracks','sfxTracks'].forEach(function (k) {
+    [...Object.values(visualTracks),'cgTracks','effectTracks','bgmTracks','sfxTracks'].forEach(function (k) {
       (c[k] || []).forEach(function (x) {
         var v = Number(x.startIndex) || 0;
         var dur = Math.max(1, Number(x.duration) || 1);
@@ -1448,6 +1483,7 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
         else if (v < col && v + dur > col) x.duration = Math.max(1, dur - 1);
       });
     });
+    storyData.manualEdits=true;
     c.timelineColumnCount = Math.max(1, n - 1);
     sortNodesByTimeline(c);
     tsSel = Math.max(0, Math.min(c.timelineColumnCount - 1, target));
@@ -1594,10 +1630,12 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
     } else {
       var item = arrOf(kind).find(function (x) { return String(x.id) === String(id); });
       if (!item) return;
+      if(kind==='image') Studio.focus(item.id);
       item.startIndex = col;
       item.lane = lane;
       c.timelineColumnCount = Math.max(columnCount(c, collectClips(c)), col + Math.max(1, Number(item.duration) || 1));
     }
+    storyData.manualEdits=true;
     tsSel = col;
     refresh();
     try { window.persistStory(false); } catch (e) { }
@@ -1613,6 +1651,7 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
     var arr = arrOf(kind);
     var idx = arr.findIndex(function (x) { return String(x.id) === String(id); });
     if (idx < 0) return;
+    storyData.manualEdits=true;
     arr.splice(idx, 1);
     renderStoryEditor();
     try { window.persistStory(false); } catch (e) { }
@@ -1626,12 +1665,14 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
     document.querySelector('.story-main') && document.querySelector('.story-main').classList.add('ts-focus');
     var btn = document.getElementById('tsToggleBtn');
     if (btn) btn.textContent = '✕ 退出时间线视图';
+    tsSel=Studio.restore();
     refresh();
   }
   function close() {
     var el = document.getElementById('tsStudio');
     if (el) el.classList.remove('on');
     stopPlay();
+    clearFilm(document.getElementById('tsStage'));
     renderMediaTracks(ch());
     document.querySelector('.story-main') && document.querySelector('.story-main').classList.remove('ts-focus');
     var btn = document.getElementById('tsToggleBtn');
@@ -1655,7 +1696,7 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
       if (!selCh.__bound) {
         selCh.__bound = 1;
         selCh.addEventListener('change', function () {
-          tsSel = 0;
+          tsSel = Studio.restore(this.value);
           if (window.__sf && window.__sf.setChapter) window.__sf.setChapter(this.value);
           setTimeout(refresh, 30);
         });
@@ -1689,7 +1730,7 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
     for (var i = 0; i < N; i++) {
       var colNodes = nodes.filter(function (n, ni) { var v = (n.timelineCol === 0 || n.timelineCol) ? Number(n.timelineCol) : ni; return v === i; });
       var colLabel = colNodes.length ? nodeTypeName(colNodes[0].type) + (colNodes.length > 1 ? ' +' + (colNodes.length - 1) : '') : '空白幕';
-      html += '<div class="ts-cell ts-headcell" data-col="' + i + '"><b>' + String(i + 1).padStart(2, '0') + '</b><span>' + esc(colLabel) + '</span><button type="button" data-col-delete="' + i + '" title="删除这一幕" style="position:absolute;right:3px;top:2px;border:0;background:transparent;color:#9aa8bb;cursor:pointer">×</button></div>';
+      html += '<div class="ts-cell ts-headcell" data-col="' + i + '"><b>' + String(i + 1).padStart(2, '0') + '</b><span>' + esc(colLabel) + '</span><button class="insert-beat" title="在此幕后插入分镜" data-insert-col="' + i + '">＋</button><button type="button" data-col-delete="' + i + '" title="删除这一幕" style="position:absolute;right:3px;top:2px;border:0;background:transparent;color:#9aa8bb;cursor:pointer">×</button></div>';
     }
     html += '</div>';
 
@@ -1717,14 +1758,16 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
       var body = '', btns = '';
       if (x.kind === 'node') {
         var n = x.ref;
-        var speaker = n.speaker || nodeTypeName(n.type);
+        var speaker = (n.videoId?'▶ CG · ':'')+(n.speaker || nodeTypeName(n.type));
         var text = (n.text || n.title || '').replace(/\s+/g, ' ');
         body = '<i class="k">' + meta.icon + '</i><b>' + esc(speaker) + '</b><span class="tx">' + esc(text.slice(0, 30)) + '</span>';
         btns = '<button type="button" class="ed" data-node="' + esc(n.id) + '" title="编辑节点">✎</button>' +
           '<button type="button" class="x" data-kill="node|' + esc(n.id) + '">×</button>';
         return '<div class="clip node ' + esc(n.type || '') + '" draggable="false" data-clip="node|' + esc(n.id) + '">' + body + btns + '</div>';
       }
-      if (x.kind === 'background') {
+      if (x.kind === 'image') {
+        body='<img draggable="false" src="'+esc(Studio.url(activeStoryWork.id,x.ref.assetId))+'"><b>'+esc(x.ref.hidden?'已隐藏':x.ref.name||'图片')+'</b>';
+      } else if (x.kind === 'background') {
         var sc = sceneOf(x.ref.assetId);
         var url = sceneUrl(sc);
         if (!isStart) {
@@ -1815,6 +1858,7 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
 
     stage.querySelector('.ts-dialogue').outerHTML = dlg;
     stage.dataset.col = tsSel;
+    Studio.preview(c,node,tsSel);
 
     if (side) {
       var names = laid.placed.map(function (p) {
@@ -1840,20 +1884,35 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
     if (!c || !(c.nodes || []).length) return;
     var btn = document.querySelector('[data-ts="play"]');
     if (btn) btn.textContent = '⏸ 暂停';
-    tsTimer = setInterval(function () {
-      var cc = ch();
-      var N = cc ? columnCount(cc, collectClips(cc)) : 0;
-      if (tsSel >= N - 1) { stopPlay(); return; }
-      select(tsSel + 1, true);
-    }, 1500);
+    function advanceBeat(){
+      const current = ch();
+      if(!current || tsSel+1>=columnCount(current,collectClips(current))) return stopPlay();
+      select(tsSel+1,true);
+      schedule();
+    }
+    function schedule(){
+      const film=document.querySelector('#tsStage video');
+      if(!film){
+        tsTimer=setTimeout(advanceBeat,1500);
+        return;
+      }
+      tsTimer='film';
+      film.onended=advanceBeat;
+      film.play().catch(stopPlay);
+    }
+    schedule();
   }
   function stopPlay() {
-    if (tsTimer) clearInterval(tsTimer);
+    if(tsTimer==='film'){
+      const film=document.querySelector('#tsStage video');
+      if(film){film.onended=null;film.pause();}
+    }else clearTimeout(tsTimer);
     tsTimer = null;
     var btn = document.querySelector('[data-ts="play"]');
     if (btn) btn.textContent = '▶ 播放';
   }
   function tryFromHere() {
+    stopPlay();
     var c = ch();
     var story = window.__sf && window.__sf.story();
     var work = window.__sf && window.__sf.work();
@@ -1870,7 +1929,7 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
   document.addEventListener('click', function (e) {
     var stage = e.target.closest && e.target.closest('.player-stage');
     if (!stage) return;
-    if (e.target.closest('button')) return;
+    if (stage.querySelector('.cg-video') || e.target.closest('button,video')) return;
     var controls = document.getElementById('playerControls');
     if (!controls || controls.style.display === 'none') return;
     var btn = [].slice.call(controls.querySelectorAll('button')).filter(function (b) {
@@ -1881,6 +1940,7 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
 
   installStyle();
 
+  window.timelineUI={select,stopPlay,refresh,selected:()=>tsSel,nextLane:()=>laneCount(collectClips(ch()))};
   window.__tsToggle = toggle;
   window.__tsOpen = open;
   window.__tsClose = close;
