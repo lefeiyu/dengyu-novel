@@ -134,6 +134,8 @@ def check_discovery(page):
         (3, "故城", ["女频", "历史", "重逢"]),
         (4, "旧梦", ["女频", "架空历史"]),
         (5, "古卷", ["历史"]),
+        (6, "航线", ["女频", "星际", "反转", "多结局"]),
+        (7, "旧时光", ["女频", "恋爱"]),
     ]
     catalog = [dict(id=i, title=t, tags=tags, description="") for i, t, tags in books]
     page.route("**/api/reader/works", lambda route: route.fulfill(json=catalog))
@@ -160,6 +162,30 @@ def check_discovery(page):
     assert titles.count() == 0
     assert page.locator(".empty h2").inner_text() == "暂无「古风」作品"
     choose(channels, "男频")
-    assert genres.locator('[aria-pressed="true"]').inner_text() == "全部题材"
+    assert genres.locator('[aria-pressed="true"]').inner_text() == "古风"
+    assert titles.count() == 0
+    choose(genres, "全部题材")
     assert titles.all_text_contents() == ["历史迷案", "渡口"]
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+    assert genres.get_by_role("button").count() == 9
+    choose(channels, "全部分类")
+    sheet = page.get_by_role("dialog", name="全部分类")
+    assert sheet.locator("section").count() == 9  # eight groups plus a legacy tag
+    assert sheet.locator("section:nth-child(-n+9) button").count() == 50
+    assert sheet.get_by_text("多结局").count() == 0
+    assert sheet.get_by_text("反转").count() == 0
+    choose(sheet, "星际")
+    assert titles.count() == 0
+    choose(channels, "女频")
+    assert titles.all_text_contents() == ["航线"]
+    assert genres.locator('[aria-pressed="true"]').inner_text() == "星际"
+    choose(channels, "全部分类")
+    choose(sheet, "恋爱")
+    assert titles.all_text_contents() == ["旧时光"]
+    choose(channels, "全部分类")
+    choose(sheet, "言情")
+    assert titles.count() == 0
+    choose(channels, "全部分类")
+    page.keyboard.press("Escape")
+    assert sheet.count() == 0

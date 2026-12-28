@@ -573,7 +573,7 @@ header button:hover, .library button.card:hover, .library .return:hover, .librar
   gap: 10px;
   font-weight: 600;
 }
-.channels button, .genre-rail button {
+.channels button, .genre-rail button, .genre-options button {
   transition: none;
 }
 .genre-rail {
@@ -585,7 +585,7 @@ header button:hover, .library button.card:hover, .library .return:hover, .librar
   margin: 10px 0 14px;
   padding: 2px 0;
 }
-.genre-rail button {
+.genre-rail button, .genre-options button {
   flex: none;
   padding: 6px 15px;
   border-radius: 24px;
@@ -594,6 +594,8 @@ header button:hover, .library button.card:hover, .library .return:hover, .librar
   font-size: 14px;
   line-height: 1.7;
 }
+.genre-options button:hover,
+.genre-options [aria-pressed="true"],
 .genre-rail button:hover,
 .genre-rail [aria-pressed="true"] {
   color: #a33729;
@@ -610,4 +612,46 @@ header button:hover, .library button.card:hover, .library .return:hover, .librar
   .genre-rail {
     flex-wrap: wrap;
   }
+}
+
+.channels .all-categories {
+  margin-left: auto;
+  padding-inline: 4px;
+  color: var(--accent);
+}
+.all-categories::after {
+  content: "⌄";
+  margin-left: 5px;
+}
+body:has(.category-sheet[open]) { overflow: hidden; }
+.category-sheet {
+  width: min(680px, 100%);
+  max-width: 100%;
+  max-height: 85dvh;
+  overscroll-behavior: contain;
+  margin: auto auto 0;
+  padding: 0 22px calc(24px + env(safe-area-inset-bottom));
+  background: var(--paper);
+  color: var(--ink);
+  border: 0;
+  border-radius: 22px 22px 0 0;
+}
+.category-sheet::backdrop { background: #10193185; }
+.sheet-heading {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--paper);
+  border-bottom: 1px solid #20294212;
+}
+.sheet-heading h2 { margin: 18px 0; }
+.sheet-heading button { width: 42px; height: 42px; font-size: 25px; }
+.category-sheet h3 { margin: 18px 0 9px; font-size: 16px; }
+.genre-options { display: flex; flex-wrap: wrap; gap: 8px; }
+.tags [data-kind="互动玩法"] { color: #ffe4ad; border: 1px solid #ffe4ad80; }
+.tags [data-kind="剧情特点"] { background: #9c504899; }
+@media (min-width: 700px) {
+  .category-sheet { margin: auto; border-radius: 22px; }
 }
