@@ -168,21 +168,42 @@ async function home(tab, restore = false) {
   }
   const bar = add(root, "div", "", "filters");
   for (const name of ["全部", "男频", "女频"]) {
-    button(bar, name, () => {
+    const label = browse && name === "全部" ? "全部频道" : name;
+    button(bar, label, () => {
       filters.channel = name;
       render();
-    });
+    }).value = name;
   }
-  const select = add(bar, "select");
-  select.setAttribute("aria-label", "题材分类");
-  add(select, "option", "全部分类").value = "";
-  for (const tag of new Set(books.flatMap(genres))) add(select, "option", tag);
-  select.value = filters.genre;
-  if (select.selectedIndex < 0) select.value = filters.genre = "";
-  select.onchange = () => {
-    filters.genre = select.value;
-    render();
-  };
+  const tags = [...new Set(books.flatMap(genres).filter(Boolean))];
+  if (!tags.includes(filters.genre)) filters.genre = "";
+  if (browse && tags.length) {
+    bar.classList.add("channels");
+    const rail = add(root, "nav", "", "genre-rail");
+    rail.setAttribute("aria-label", "题材分类");
+    for (const tag of ["", ...tags]) {
+      const item = button(rail, tag || "全部", () => {
+        filters.genre = tag;
+        rail.querySelector('[aria-pressed="true"]').setAttribute("aria-pressed", "false");
+        item.setAttribute("aria-pressed", "true");
+        item.scrollIntoView({ block: "nearest", inline: "nearest" });
+        render();
+      });
+      item.setAttribute("aria-pressed", tag === filters.genre);
+    }
+    if (filters.genre) {
+      rail.querySelector('[aria-pressed="true"]').scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+  } else if (!browse) {
+    const select = add(bar, "select");
+    select.setAttribute("aria-label", "题材分类");
+    add(select, "option", "全部分类").value = "";
+    for (const tag of tags) add(select, "option", tag);
+    select.value = filters.genre;
+    select.onchange = () => {
+      filters.genre = select.value;
+      render();
+    };
+  }
   search.oninput = () => {
     filters.query = search.value;
     render();
@@ -193,7 +214,7 @@ async function home(tab, restore = false) {
     bar
       .querySelectorAll("button")
       .forEach((el) =>
-        el.setAttribute("aria-pressed", el.textContent === filters.channel),
+        el.setAttribute("aria-pressed", el.value === filters.channel),
       );
     const { channel, genre, query, sort } = filters;
     const filtered = books.filter(

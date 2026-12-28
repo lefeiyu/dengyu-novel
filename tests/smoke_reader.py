@@ -85,7 +85,11 @@ def smoke(creator, reader):
                 def click(text):
                     page.get_by_text(text, exact=True).first.click()
                 click("女频")
-                page.locator("select").select_option("奇幻")
+                genres = page.get_by_role("navigation", name="题材分类")
+                assert genres.get_by_text("女频").count() == 0
+                genre = genres.get_by_role("button", name="奇幻")
+                genre.click()
+                assert genre.get_attribute("aria-pressed") == "true"
                 page.locator("input").fill("测试之门")
                 page.locator(".card").first.click()
                 page.get_by_text("守门人阿青").wait_for()

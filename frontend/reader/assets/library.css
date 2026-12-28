@@ -570,3 +570,51 @@ header [aria-current="page"] svg {
 }
 
 header button:hover, .library button.card:hover, .library .return:hover, .library .brand:hover, .tabs button:hover,.contents button:hover,.filters button:not([aria-pressed=true]):hover,.dots button:hover {background: transparent;}
+
+/* Discovery keeps channel and genre independently selectable. */
+.filters.channels {
+  margin-bottom: 5px;
+  gap: 10px;
+  font-weight: 600;
+}
+.genre-rail {
+  display: flex;
+  gap: 0 18px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  margin-bottom: 14px;
+}
+.genre-rail button {
+  position: relative;
+  flex: none;
+  min-height: 42px;
+  padding: 0 3px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.genre-rail button:hover,
+.genre-rail [aria-pressed="true"] {
+  background: transparent;
+  color: var(--accent);
+}
+.genre-rail [aria-pressed="true"] {
+  font-weight: 700;
+}
+.genre-rail [aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 20% 3px;
+  height: 3px;
+  border-radius: 4px;
+  background: currentColor;
+}
+.genre-rail button:focus-visible {
+  outline-offset: -2px;
+}
+@media (min-width: 700px) {
+  .genre-rail {
+    flex-wrap: wrap;
+    gap: 0 24px;
+  }
+}
