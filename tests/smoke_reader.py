@@ -5,6 +5,66 @@ from playwright.sync_api import sync_playwright
 from tests.v127 import check_v127
 from tests.audio import check_audio
 
+def remember(page, *selectors):
+    return [page.locator(selector).element_handle() for selector in selectors]
+
+
+def check_ranges(editor, api, work, old_id, scene_id):
+    def chapter():
+        return api.get(work+"/story").json()["story"]["chapters"][0]
+
+    def drag(kind, edge, steps):
+        handle = editor.locator(f'[data-clip^="{kind}|"] [data-edge="{edge}"]')
+        handle.scroll_into_view_if_needed()
+        box = handle.bounding_box()
+        x, y = box["x"] + box["width"]/2, box["y"] + box["height"]/2
+        step = editor.locator(".ts-headcell").evaluate_all("(c)=>c[1].offsetLeft-c[0].offsetLeft")
+        editor.mouse.move(x, y)
+        editor.mouse.down()
+        editor.mouse.move(x + steps*step, y, steps=8)
+        with editor.expect_response(work+"/story") as saved:
+            editor.mouse.up()
+        assert saved.value.ok
+
+    original = chapter()
+    bg, = original["backgroundTracks"]
+    assert bg["assetId"] == old_id and bg["duration"] == 4
+    assert all("sceneId" not in n for n in original["nodes"])
+    editor.locator('[data-clip^="background|"]').first.click()
+    editor.locator("#mediaAssetSelect").select_option(str(scene_id))
+    editor.locator("#mediaStartSelect").fill("2")
+    editor.locator("#mediaEndInput").fill("1")
+    editor.locator("#mediaTrackBackdrop .modal-submit").click()
+    editor.locator("#mediaModalError").wait_for()
+    editor.locator("#mediaEndInput").fill("4")
+    assert editor.locator("#mediaDurationInput").input_value() == "3"
+    with editor.expect_response(work+"/story") as saved:
+        editor.locator("#mediaTrackBackdrop .modal-submit").click()
+    assert saved.value.ok
+    changed = chapter()
+    assert changed["nodes"] == original["nodes"]
+    assert changed["characterTracks"] == original["characterTracks"]
+    assert str(changed["backgroundTracks"][0]["assetId"]) == str(scene_id)
+    assert changed["backgroundTracks"][0]["startIndex"] == 1
+    drag("background", "start", -1)
+    drag("background", "end", -1)
+    drag("character", "start", 1)
+    assert chapter()["characterTracks"][0]["startIndex"] == 1
+    drag("character", "start", -1)
+    drag("character", "end", -1)
+    result = chapter()
+    for key, length in [("backgroundTracks", 3), ("characterTracks", 2)]:
+        track, = result[key]
+        assert track["startIndex"] == 0 and track["duration"] == length
+    assert result["nodes"] == original["nodes"]
+    editor.locator('.ts-headcell[data-col="0"] b').click()
+    images = remember(editor, "#tsStage .ts-bg img", "#tsStage .ts-char img")
+    for col in (1, 2, 3):
+        editor.locator(f'.ts-headcell[data-col="{col}"]').click()
+        assert [el.evaluate("el=>el.isConnected") for el in images] == [col < 3, col < 2]
+    print("Legacy scenes, independent edits, range handles and timeline OK")
+
+
 def smoke(creator, reader):
     pixel = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII="
     story = dict(characters=[dict(id="a", name="阿青", portrait=pixel, bio="守门人")],
@@ -35,7 +95,11 @@ def smoke(creator, reader):
         scene = api.post(creator+"/api/scenes", multipart={"scene_file": {
             "name":"test.png", "mimeType":"image/png", "buffer":base64.b64decode(pixel.split(",")[1])}})
         scene_id = scene.json()["id"]
-        story["chapters"][0]["backgroundTracks"] = [dict(assetId=scene_id, duration=4)]
+        old = api.post(creator+"/api/scenes", multipart={"scene_file": {
+            "name":"old.png", "mimeType":"image/png", "buffer":base64.b64decode(pixel.split(",")[1])}})
+        old_id = old.json()["id"]
+        for node in story["chapters"][0]["nodes"][:4]:
+            node["sceneId"] = old_id
         try:
             assert api.patch(work, data=publish).status == 400
             assert api.get(public).status == 404
@@ -68,15 +132,21 @@ def smoke(creator, reader):
                 assert saved.value.ok
             timeline = api.get(work+"/story").json()["story"]["chapters"][0]
             assert timeline["timelineColumnCount"] == 6 and timeline["laneCount"] >= 2
+            check_ranges(editor, api, work, old_id, scene_id)
             assert api.post(work+"/integrity-check").ok
             editor.locator('[data-ts="close"]').click()
             editor.locator("[data-page=作品管理]").click()
             editor.locator("[data-work-preview='"+key+"']").click()
             editor.locator("#playerText",has_text="夜深了").wait_for()
+            images = remember(editor, "#playerBackgrounds img", "#playerCharacters img")
             editor.locator("#playerControls button").first.click()
             editor.locator("#playerText",has_text="想去哪？").wait_for()
+            assert all(el.evaluate("el=>el.isConnected") for el in images)
             editor.locator("#playerControls button").first.click()
+            assert editor.locator("#playerCharacters img").count() == 0
+            assert images[0].evaluate("el=>el.isConnected")
             editor.locator("#playerChoices").get_by_text("出门").click()
+            assert not editor.locator("#playerBackgrounds img").count()
             editor.locator("#playerText",has_text="远行").wait_for()
             editor.evaluate("closeStoryPreview()")
             with editor.expect_response(work) as response:
@@ -113,11 +183,16 @@ def smoke(creator, reader):
                 assert page.locator(".bg").evaluate("img=>img.naturalWidth") == 1
                 page.locator(".cast img").wait_for()
                 assert page.locator(".cast img").count()==1
+                images = remember(page, ".bg", ".cast img")
                 click("继续 →")
+                assert all(el.evaluate("el=>el.isConnected") for el in images)
                 click("继续 →")
+                page.locator(".cast img").wait_for(state="detached")
+                assert images[0].evaluate("el=>el.isConnected")
                 click("手动存档")
                 click(choice)
                 page.get_by_text(ending).wait_for()
+                page.locator(".bg").wait_for(state="detached")
                 page.reload()
                 click("书架")
                 page.locator(".card").first.click()
@@ -149,6 +224,7 @@ def smoke(creator, reader):
             assert api.patch(work, data=dict(status="draft")).ok
             assert api.get(public).status == 404
         finally:
+            assert api.delete(creator+"/api/scenes/"+str(old_id)).ok
             assert api.delete(creator+"/api/scenes/"+str(scene_id)).ok
             assert api.delete(work).ok
 
