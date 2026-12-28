@@ -75,5 +75,15 @@ def ensure_schema():
         for name, definition in migrations.items():
             if name not in columns:
                 conn.execute(f"ALTER TABLE works ADD COLUMN {name} {definition}")
+        job_columns = {row["name"] for row in conn.execute("PRAGMA table_info(ai_jobs)")}
+        job_migrations = {
+            "art_pending_json": "TEXT NOT NULL DEFAULT ''",
+            "art_decision_json": "TEXT NOT NULL DEFAULT ''",
+            "art_note": "TEXT NOT NULL DEFAULT ''",
+        }
+        for name, definition in job_migrations.items():
+            if name not in job_columns:
+                conn.execute(f"ALTER TABLE ai_jobs ADD COLUMN {name} {definition}")
+
 
 ensure_schema()

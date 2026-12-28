@@ -1,14 +1,14 @@
+from .story_integrity import normalize_story, audit_story
+from . import image_engine
 from .publication import snapshot
 from .database import BASE, DB, db
 from .frontend import serve
-import base64
 import json
-import os
 import re
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Optional
+from typing import List, Optional
 
 from fastapi import FastAPI, HTTPException, UploadFile, File, Form, BackgroundTasks
 from fastapi.staticfiles import StaticFiles
@@ -18,6 +18,8 @@ UPLOAD_DIR = BASE / "uploads"
 NOVEL_DIR = UPLOAD_DIR / "novels"
 COVER_DIR = UPLOAD_DIR / "covers"
 SCENE_DIR = UPLOAD_DIR / "scenes"
+AUDIO_DIR = UPLOAD_DIR / "audio"
+AUDIO_DIR.mkdir(parents=True, exist_ok=True)
 NOVEL_DIR.mkdir(parents=True, exist_ok=True)
 COVER_DIR.mkdir(parents=True, exist_ok=True)
 SCENE_DIR.mkdir(parents=True, exist_ok=True)
@@ -40,6 +42,12 @@ class CoverPrompt(BaseModel):
     title: str
     description: str = ""
     prompt: str = ""
+    final_prompt: str = ""
+
+class ImageTestRequest(BaseModel):
+    prompt: str = Field(default="", max_length=1200)
+    kind: str = Field(default="character", pattern="^(character|scene|cover)$")
+    transparent: bool = False
 
 class AIGenerationOptions(BaseModel):
     scope: str = Field(default="first", pattern="^(first|all)$")
@@ -76,7 +84,7 @@ serve(app, "creator")
 
 @app.get("/api/health")
 def health():
-    return {"ok": True}
+    return {"ok": True, "image_provider": image_engine.provider(), "image_engine_enabled": image_engine.image_enabled()}
 
 @app.get("/api/works")
 def get_works():
@@ -201,6 +209,10 @@ def save_work_story(work_id: int, payload: StoryPayload):
         node_total += len(chapter.get("nodes", []))
     if node_total > 5000:
         raise HTTPException(413, "单部作品最多保存 5000 个剧情节点")
+    try:
+        normalize_story(story)
+    except (TypeError, AttributeError, KeyError, ValueError):
+        raise HTTPException(400, "故事结构不正确")
     encoded = json.dumps(story, ensure_ascii=False)
     if len(encoded.encode("utf-8")) > 5 * 1024 * 1024:
         raise HTTPException(413, "故事结构数据不能超过 5MB")
@@ -213,6 +225,42 @@ def save_work_story(work_id: int, payload: StoryPayload):
           ON CONFLICT(work_id) DO UPDATE SET story_json=excluded.story_json,updated_at=excluded.updated_at""",
           (work_id, encoded, updated_at))
     return {"ok": True, "updated_at": updated_at}
+
+@app.post("/api/works/{work_id}/integrity-check")
+def check_story_integrity(work_id: int):
+    with db() as conn:
+        row = conn.execute("SELECT story_json FROM work_stories WHERE work_id=?", (work_id,)).fetchone()
+        work_row = conn.execute("SELECT source_path FROM works WHERE id=?", (work_id,)).fetchone()
+        if work_row is None:
+            raise HTTPException(404, "作品不存在")
+    if row is None:
+        raise HTTPException(404, "这部作品还没有故事剧本")
+    try:
+        story = json.loads(row["story_json"])
+    except json.JSONDecodeError:
+        raise HTTPException(422, "故事数据不是有效 JSON")
+    source_chapters = []
+    if work_row and work_row["source_path"]:
+        try:
+            from .ai_pipeline import extract_text, split_chapters
+            source_path = (BASE / work_row["source_path"]).resolve()
+            if source_path.exists():
+                source_chapters = split_chapters(extract_text(source_path))
+        except Exception:
+            source_chapters = []
+    normalize_story(story, source_chapters)
+    report = audit_story(story, source_chapters)
+    model_review = (story.get("qaReport") or {}).get("model_review", {})
+    report["model_review"] = model_review
+    for model_issue in model_review.get("issues", []) if isinstance(model_review, dict) else []:
+        layer = model_issue.get("layer") if isinstance(model_issue, dict) else None
+        if layer in report.get("layers", {}):
+            report["layers"][layer]["model_issues"] = report["layers"][layer].get("model_issues", 0) + 1
+    story["integrity"] = report
+    with db() as conn:
+        conn.execute("UPDATE work_stories SET story_json=?,updated_at=? WHERE work_id=?",
+                     (json.dumps(story, ensure_ascii=False), datetime.now(timezone.utc).isoformat(), work_id))
+    return report
 
 @app.post("/api/works/{work_id}/ai-generate", status_code=202)
 def start_ai_generation(work_id: int, background_tasks: BackgroundTasks, options: AIGenerationOptions):
@@ -243,7 +291,40 @@ def get_ai_job(job_id: str):
     for key in ("options_json", "result_json"):
         try: item[key.replace("_json", "")] = json.loads(item.pop(key) or "{}")
         except json.JSONDecodeError: item[key.replace("_json", "")] = {}
+    try: item["art_pending"] = json.loads(item.pop("art_pending_json", "") or "[]")
+    except json.JSONDecodeError: item["art_pending"] = []
+    try: item["art_decision"] = json.loads(item.pop("art_decision_json", "") or "{}")
+    except json.JSONDecodeError: item["art_decision"] = {}
     return item
+
+
+class ArtDecisionItem(BaseModel):
+    id: str
+    prompt: str = ""
+
+
+class ArtDecision(BaseModel):
+    action: str = "as_is"
+    items: List[ArtDecisionItem] = []
+
+
+@app.post("/api/ai/jobs/{job_id}/art-decision")
+def submit_art_decision(job_id: str, payload: ArtDecision):
+    action = (payload.action or "as_is").strip().lower()
+    if action not in {"as_is", "edited"}:
+        raise HTTPException(400, "action 只能是 as_is 或 edited")
+    items = [{"id": it.id, "prompt": (it.prompt or "").strip()} for it in payload.items if it.id]
+    if action == "edited" and not any(it["prompt"] for it in items):
+        raise HTTPException(400, "选择修改提示词时，至少要有一条提示词不为空")
+    with db() as conn:
+        row = conn.execute("SELECT status FROM ai_jobs WHERE id=?", (job_id,)).fetchone()
+        if row is None:
+            raise HTTPException(404, "AI 制作任务不存在")
+        conn.execute(
+            "UPDATE ai_jobs SET art_decision_json=?, updated_at=? WHERE id=?",
+            (json.dumps({"action": action, "items": items}, ensure_ascii=False), datetime.now(timezone.utc).isoformat(), job_id),
+        )
+    return {"ok": True, "action": action, "count": len(items)}
 
 @app.get("/api/works/{work_id}/characters")
 def get_work_characters(work_id: int):
@@ -258,6 +339,19 @@ def get_work_characters(work_id: int):
         except json.JSONDecodeError: item["character"] = {}
         result.append(item)
     return result
+
+@app.post("/api/audio-assets")
+async def upload_audio_asset(audio_file: UploadFile = File(...)):
+    """Upload a reusable BGM/SFX file for the visual-novel audio tracks."""
+    allowed = {".mp3", ".wav", ".ogg", ".m4a", ".aac", ".webm", ".flac"}
+    saved_path, filename = await save_upload(audio_file, AUDIO_DIR, allowed, 30 * 1024 * 1024)
+    return {
+        "name": Path(audio_file.filename or filename).stem,
+        "file_name": Path(audio_file.filename or filename).name,
+        "url": "/uploads/audio/" + filename,
+        "size": saved_path.stat().st_size,
+        "mime_type": audio_file.content_type or "",
+    }
 
 @app.get("/api/scenes")
 def get_scenes(work_id: Optional[int] = None):
@@ -313,43 +407,68 @@ def stats():
     return {"work_count": row["work_count"], "read_count": row["read_count"],
             "favorite_count": row["favorite_count"], "revenue": 0}
 
+@app.get("/api/images/engine")
+def image_engine_status():
+    """当前图片引擎状态：本地 ComfyUI 是否在线、模型是否就绪。"""
+    return image_engine.describe()
+
+@app.post("/api/images/test")
+def test_image_generation(data: ImageTestRequest):
+    """手动生成一张测试图，验证「提示词 → 图片引擎 → uploads 落盘」闭环。"""
+    if not image_engine.image_enabled():
+        raise HTTPException(503, "图片引擎未启用：请在 .env 设置 IMAGE_PROVIDER=local_comfyui 并重启服务")
+    prompt = (data.prompt or "").strip()
+    if not prompt:
+        prompt = {
+            "character": "1girl, anime style, long black hair, blue eyes, school uniform, full body, standing, plain white background",
+            "scene": "anime background, quiet school library, bookshelves, large windows, afternoon sunlight, no humans",
+            "cover": "anime key visual, dramatic lighting, mysterious figure in dark coat, misty street, poster composition",
+        }[data.kind]
+    try:
+        url = image_engine.generate_image(
+            image_engine.build_prompt(data.kind, prompt),
+            data.kind,
+            transparent=data.transparent,
+            negative_prompt=image_engine.default_negative(data.kind),
+        )
+    except Exception as exc:
+        raise HTTPException(502, f"图片生成失败：{str(exc)[:400]}")
+    return {"image_url": url, "kind": data.kind, "provider": image_engine.provider(), "prompt_used": prompt}
+
+def cover_prompt(title: str, description: str = "", mood: str = "") -> str:
+    """封面提示词：中文引擎走描述式，本地 SD1.5 走英文标签式。"""
+    prompt = (
+        "视觉小说封面插画，无文字、无字母、无水印。主体构图鲜明，具有专业独立游戏封面质感。"
+        f"标题概念：{title}。故事简介：{description}。"
+        f"美术方向：{mood or '电影感、氛围感、精致插画'}。"
+    )
+    if image_engine.provider() == "local_comfyui":
+        prompt = (
+            "anime key visual, vertical poster composition, dramatic cinematic lighting, "
+            "expressive character, detailed background, no text, no letters, no watermark"
+            + (f", mood: {mood}" if mood and mood.isascii() else "")
+        )
+    return prompt
+
+@app.post("/api/covers/preview")
+def preview_cover(data: CoverPrompt):
+    """返回封面即将使用的引擎提示词，供前端确认/修改后再绘制。"""
+    prompt = (data.final_prompt or "").strip() or cover_prompt(data.title, data.description, data.prompt)
+    width, height = image_engine.size_for("cover")
+    return {"prompt": prompt, "category": "作品封面", "name": data.title or "封面", "width": width, "height": height}
+
 @app.post("/api/covers/generate")
 def generate_cover(data: CoverPrompt):
-    # Cover art shares the optional ARK/Seedream image key with character and scene art.
-    # DeepSeek remains the only text-model key; it is not an image-generation API.
-    api_key = os.getenv("ARK_API_KEY")
-    if not api_key:
-        raise HTTPException(503, "尚未配置 ARK_API_KEY；DeepSeek 文字生成不受影响，封面图片生成需要单独的图像服务 Key")
+    # 封面与角色/场景图共用同一个图片引擎（默认本机 ComfyUI，无需云端 Key）。
+    if not image_engine.image_enabled():
+        raise HTTPException(503, "图片引擎未启用：请在 .env 设置 IMAGE_PROVIDER=local_comfyui 并重启服务")
+    prompt = (data.final_prompt or "").strip() or cover_prompt(data.title, data.description, data.prompt)
     try:
-        from openai import OpenAI
-        import urllib.request
-        client = OpenAI(
-            api_key=api_key,
-            base_url=os.getenv("ARK_BASE_URL", "https://ark.cn-beijing.volces.com/api/v3"),
-            timeout=300,
-            max_retries=1,
+        url = image_engine.generate_image(
+            image_engine.build_prompt("cover", prompt),
+            "cover",
+            negative_prompt=image_engine.default_negative("cover"),
         )
-        prompt = (
-            "高质量竖版 2:3 视觉小说封面插画，无文字、无字母、无水印。"
-            "主体构图鲜明，具有专业独立游戏封面质感。"
-            f"标题概念：{data.title}。故事简介：{data.description}。"
-            f"美术方向：{data.prompt or '电影感、氛围感、精致插画'}。"
-        )
-        result = client.images.generate(
-            model=os.getenv("SEEDREAM_MODEL", "doubao-seedream-5-5-261028"),
-            prompt=prompt,
-            size="2K",
-            output_format="png",
-            response_format="url",
-            extra_body={"watermark": False},
-        )
-        image_url = result.data[0].url
-        request = urllib.request.Request(image_url, headers={"User-Agent": "StoryForge/1.0"})
-        image_bytes = urllib.request.urlopen(request, timeout=90).read()
-        filename = f"ai_{uuid.uuid4().hex}.png"
-        (COVER_DIR / filename).write_bytes(image_bytes)
-        return {"cover_url": f"/uploads/covers/{filename}"}
-    except ImportError:
-        raise HTTPException(503, "请先安装 openai：pip install openai")
+        return {"cover_url": url, "provider": image_engine.provider()}
     except Exception as exc:
         raise HTTPException(502, f"AI 封面生成失败：{str(exc)[:240]}")

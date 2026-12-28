@@ -35,7 +35,7 @@ def run(root):
             ],
         })
 
-    with patch.dict(os.environ, ARK_API_KEY=""), patch.object(creator, "BASE", root), \
+    with patch.dict(os.environ, ARK_API_KEY="", ART_REVIEW="0", IMAGE_PROVIDER="none"), patch.object(creator, "BASE", root), \
             patch.object(creator, "NOVEL_DIR", novels), patch.object(ai_pipeline, "BASE", root), \
             patch.object(ai_pipeline, "call_llm", respond):
         source = "小林在码头等了很久，终于看见一艘小船缓缓驶向岸边。"
@@ -45,7 +45,7 @@ def run(root):
         job = client.post(path + "/ai-generate", json={}).json()
         status = client.get("/api/ai/jobs/" + job["job_id"]).json()
         assert status["status"] == "completed", status
-        assert roles == {"story", "writer", "director", "art", "engineer"}
+        assert roles == {"story", "writer", "director", "art", "engineer", "architect"}
         assert client.patch(path, json={"status": "published"}).is_success
         book = public.get(f"/api/reader/works/{work['id']}").json()
         ch = book["chapters"][0]

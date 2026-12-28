@@ -1,8 +1,9 @@
 # 迁移已有 StoryForge 数据
 
-1. 停止两个服务，完整备份原 storyforge_story_editor_v6/storyforge_current 下的数据库、uploads 和本地配置。如启用 SQLite WAL，请用 SQLite 备份功能获取一致副本。
-2. 此次 Git 移动保留了仓库中的数据库和上传文件。若另有本地作品，先核对来源和目标，再把匹配的数据库副本及 uploads 迁到 backend 下，保留 uploads 内的相对路径。不要覆盖已有作品或合并不匹配的库。也可让两个进程通过 STORYFORGE_DB 指向同一外部数据库副本。
-3. 将原 StoryForge 的本地密钥配置迁至 backend/.env。旧根目录 LLM_PROVIDER 等配置仅适用于 backend/compat。不要提交密钥。
-4. 按[启动说明](../README.md)启动。旧库中只有 published 标记而没有发布快照的作品，需要在作品管理点击更新发布。检查作品和素材后再对外开放书房。
+1. 停止服务并备份当前 backend/storyforge.db、backend/uploads 和本地配置。若从 main 的 storyforge_current 迁入，单独备份那里的数据库和 uploads。使用 SQLite backup 获取一致副本。
+2. 整合分支不会自动导入 main 的作品。要单独验证另一套数据，请在隔离的工作副本里使用配套数据库副本和 uploads，保留相对路径。STORYFORGE_DB 只切换数据库。两套库都已有作品时请勿互相覆盖或直接按 ID 拼接。
+3. 两端首次启动会自动补齐缺失的 publications 表和 ai_jobs 的 art_pending_json、art_decision_json、art_note 列。旧作品没有快照时需在作者端核对后点击「更新发布」。不会自动公开草稿。
+4. 将所需本地配置填写到 backend/.env，按[启动说明](../README.md)运行。不要提交数据库、原稿、上传目录或密钥。
+5. 回滚代码前停止服务。若需回到升级前的数据状态，请先另存新增作品，再从配对备份恢复数据库和上传目录。Git 回滚不还原本地数据。
 
 通过 file 协议保存在浏览器中的作品不会自动导入 SQLite。保留原浏览器数据和旧文件路径，确认迁移完成前请勿清理站点数据。

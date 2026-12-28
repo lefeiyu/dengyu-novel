@@ -10,7 +10,8 @@ ROOT = Path(__file__).resolve().parents[1] / "frontend"
 def serve(app: FastAPI, product: str):
     """Expose only this product's assets and the shared player."""
     page = ROOT / product
-    app.mount("/assets", StaticFiles(directory=page / "assets"))
+    if (page / "assets").is_dir():
+        app.mount("/assets", StaticFiles(directory=page / "assets"))
     app.mount("/shared", StaticFiles(directory=ROOT / "shared"))
 
     @app.get("/", include_in_schema=False)

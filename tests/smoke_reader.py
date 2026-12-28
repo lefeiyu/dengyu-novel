@@ -60,6 +60,15 @@ def smoke(creator, reader):
             with editor.expect_response(work+"/story") as saved:
                 editor.locator("#saveNodeBtn").click()
             assert saved.value.ok
+            editor.locator("#tsToggleBtn").click()
+            for selector in ("[data-addcol]", "[data-addlane]"):
+                with editor.expect_response(work+"/story") as saved:
+                    editor.locator(selector).click()
+                assert saved.value.ok
+            timeline = api.get(work+"/story").json()["story"]["chapters"][0]
+            assert timeline["timelineColumnCount"] == 6 and timeline["laneCount"] >= 2
+            assert api.post(work+"/integrity-check").ok
+            editor.locator('[data-ts="close"]').click()
             editor.locator("[data-page=作品管理]").click()
             editor.locator("[data-work-preview='"+key+"']").click()
             editor.locator("#playerText",has_text="夜深了").wait_for()
@@ -72,6 +81,9 @@ def smoke(creator, reader):
             with editor.expect_response(work) as response:
                 editor.locator("tr").filter(has_text="测试之门").first.get_by_text("发布",exact=True).click()
             assert response.value.ok
+            initial = api.get(public).json()
+            assert initial["chapters"][0]["timelineColumnCount"] == 6
+            story = api.get(work+"/story").json()["story"]
             story["chapters"][0]["nodes"][0]["text"]="秘密草稿"
             assert api.put(work+"/story", data=dict(story=story)).ok
             assert "秘密草稿" not in api.get(public).text()
@@ -119,6 +131,15 @@ def smoke(creator, reader):
                 assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
                 check_discovery(page)
                 print(width, ending, "OK")
+            with editor.expect_response(work) as updated:
+                editor.locator("[data-publish]").click()
+            assert updated.value.ok
+            revised = api.get(public).json()
+            assert revised["version"] != initial["version"]
+            assert revised["chapters"][0]["nodes"][0]["text"] == "秘密草稿"
+            with editor.expect_response(work) as removed:
+                editor.locator("[data-unpublish]").click()
+            assert removed.value.ok and api.get(public).status == 404
             check_layers(browser, api, work, public, publish, reader, scene_id, pixel)
             check_v127(browser, api, work, public, reader, scene_id, pixel)
             assert not errors, errors
