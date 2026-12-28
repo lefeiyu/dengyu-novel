@@ -1,0 +1,23 @@
+﻿BG prompts: ['火车车厢', '木英格特车站', '切维厄特雪山庄园', '黑白相间的教堂', '拜姆的密室', '雪山顶峡谷与祭坛', '瀑布后洞穴（圣所）', '覆雪森林']
+CH prompts: ['勒诺尔', '拜姆', '本杰明', '科尔', '泰勒', '格里芬', '达芙妮', '薛帕德', '乔纳森', '伊莎贝拉', '克洛伊']
+comfy online: True
+SCENE OK 火车车厢 /uploads/ai_assets/795b4779354e4ae48b2e31e9c6c88c61.png
+SCENE OK 木英格特车站 /uploads/ai_assets/f5143000ea4e4e759bbc73750f44ef4b.png
+SCENE OK 切维厄特雪山庄园 /uploads/ai_assets/58dc5dcaa0a840f0a025e4d1fe8387cc.png
+SCENE OK 黑白相间的教堂 /uploads/ai_assets/1d618f57404d4f47b658e35c95b64f6c.png
+SCENE OK 拜姆的密室 /uploads/ai_assets/3e4371d860c642efa2998e0cfe992ba1.png
+SCENE OK 雪山顶峡谷与祭坛 /uploads/ai_assets/67b0e8ccb5134af9aeee70d269f52fca.png
+SCENE OK 瀑布后洞穴（圣所） /uploads/ai_assets/4bf1ca202dfa4007850ce7c0d66a4418.png
+SCENE OK 覆雪森林 /uploads/ai_assets/70426af2157f4c35af499af97bc5c2e8.png
+CHAR OK 勒诺尔 /uploads/ai_assets/d8f94c07d4b74b67b43bcc6821ed1355.png
+CHAR OK 拜姆 /uploads/ai_assets/68de0aa2bc164fdea0644c00a7130976.png
+CHAR OK 本杰明 /uploads/ai_assets/69b11a54a45a43e091f31daf6cd102e3.png
+CHAR OK 科尔 /uploads/ai_assets/abb8f5f5aa09400aa88dbb3f32b686c7.png
+CHAR OK 泰勒 /uploads/ai_assets/1805d0b6e30c41f9bd13b513f3f03ef2.png
+CHAR OK 格里芬 /uploads/ai_assets/4470de012ed1401c921562b3c53f6a10.png
+CHAR OK 达芙妮 /uploads/ai_assets/7decc8bdf93046398831d8d313ddc56d.png
+CHAR OK 薛帕德 /uploads/ai_assets/6b0d6c0a71aa446ea7e668bd9414c10f.png
+CHAR OK 乔纳森 /uploads/ai_assets/879dfd128797415b942be4dba3c27cde.png
+CHAR OK 伊莎贝拉 /uploads/ai_assets/3948362916f343b1ae4c9c9b157ecb75.png
+CHAR OK 克洛伊 /uploads/ai_assets/190e4499c7814faab5655a810df10b49.png
+done 19 failed 0

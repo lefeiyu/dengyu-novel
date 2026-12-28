@@ -1,0 +1,18 @@
+﻿BG prompts: ['火车车厢', '木英格特车站', '切维厄特雪山脚下的庄园', '教堂']
+CH prompts: ['勒诺尔', '拜姆', '科尔', '薛帕德', '乔纳森', '格里芬', '达芙妮', '本杰明', '爱德温', '勒诺尔·西福斯']
+comfy online: True
+SCENE OK 火车车厢 /uploads/ai_assets/88aedf15bbb3433097d99a487dee143a.png
+SCENE OK 木英格特车站 /uploads/ai_assets/caca6431f37c4f7fb27c24660e2f91f0.png
+SCENE OK 切维厄特雪山脚下的庄园 /uploads/ai_assets/bdeb8d32ccd34653b96cfe77692951c0.png
+SCENE OK 教堂 /uploads/ai_assets/a4d4b77e143242d4b95daece5652adbd.png
+CHAR OK 勒诺尔 /uploads/ai_assets/f978f09544914027804b2b97af36ff81.png
+CHAR OK 拜姆 /uploads/ai_assets/d3a25246cdf04cb9bf7f2ca95b571dea.png
+CHAR OK 科尔 /uploads/ai_assets/9e66c548d00c4d29bfcab9ac9c973f48.png
+CHAR OK 薛帕德 /uploads/ai_assets/06da9d541b0a467f81d3dcd590eff3c2.png
+CHAR OK 乔纳森 /uploads/ai_assets/0e3493a6959548b19098cb20f10bd0bc.png
+CHAR OK 格里芬 /uploads/ai_assets/f5ed653b921c45638955754da012fdd6.png
+CHAR OK 达芙妮 /uploads/ai_assets/c8cefcb96b8946ec93bc80012ddad5b1.png
+CHAR OK 本杰明 /uploads/ai_assets/7105ca3fa8d84691b5f0d9de42db0d8c.png
+CHAR OK 爱德温 /uploads/ai_assets/90dc81fbb9484e5fb0fb4e1a60ced75f.png
+CHAR OK 勒诺尔·西福斯 /uploads/ai_assets/511755165ad24f25bcd5885e92c84b6e.png
+done 14 failed 0

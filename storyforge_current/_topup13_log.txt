@@ -1,0 +1,18 @@
+﻿BG prompts: ['火车车厢', '木英格特车站', '切维厄特雪山庄园', '教堂', '峡谷祭坛', '洞穴', '拜姆的房间']
+CH prompts: ['勒诺尔', '拜姆', '本杰明', '科尔', '薛帕德', '乔纳森', '泰勒', '格里芬', '达芙妮', '伊莎贝拉', '克洛伊']
+comfy online: True
+SCENE OK 切维厄特雪山庄园 /uploads/ai_assets/0eec6ba1bd6a43a781f1b28639405669.png
+SCENE OK 教堂 /uploads/ai_assets/829b8cc9be604ea39aeddeff215a3ba0.png
+SCENE OK 峡谷祭坛 /uploads/ai_assets/27298abd04ed478a9879c296f65e4d11.png
+SCENE OK 洞穴 /uploads/ai_assets/0ff7a63fc96348dc955054853c7cfa6c.png
+SCENE OK 拜姆的房间 /uploads/ai_assets/4ab475b3f2a54928850e3b278caf6665.png
+CHAR OK 本杰明 /uploads/ai_assets/e308dcd6033e46ad962de81a179f2d22.png
+CHAR OK 科尔 /uploads/ai_assets/e1ae63ee56864eb2a9e9eb0eea8a05e2.png
+CHAR OK 薛帕德 /uploads/ai_assets/da2b50eaa7f64baea7268d00f9aec051.png
+CHAR OK 乔纳森 /uploads/ai_assets/42f22034760c43f9b257d4d73f14cff0.png
+CHAR OK 泰勒 /uploads/ai_assets/36e76686df1a4ba2b979fdd7e279f470.png
+CHAR OK 格里芬 /uploads/ai_assets/e3d51f6d15b246548bd037766ef931d2.png
+CHAR OK 达芙妮 /uploads/ai_assets/2eac9836f5034393afe84e50382acc35.png
+CHAR OK 伊莎贝拉 /uploads/ai_assets/707ba5b80be14d0b8344f04981306114.png
+CHAR OK 克洛伊 /uploads/ai_assets/addbdef2ec944ec08b29593933fb728b.png
+done 14 failed 0
