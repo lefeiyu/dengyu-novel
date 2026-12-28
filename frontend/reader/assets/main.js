@@ -23,6 +23,7 @@ function art(parent, url, title, cls = "cover") {
   img.alt = title;
 }
 async function load(path = "") {
+  main.querySelector(".stage")?.sound?.close();
   if (!libraryHeader.isConnected) main.before(libraryHeader);
   const token = ++view;
   main.textContent = "加载中…";
@@ -419,10 +420,12 @@ function resumePage(book, saved) {
   if (!nodes) return play(book, 0, 0);
   const index = saved.nodeId == null ? saved.index : nodes.findIndex(n => n.id === saved.nodeId);
   if (!nodes[index]?.type && index !== nodes.length) return play(book, saved.chapter, 0);
-  play(book, saved.chapter, index, new Set(saved.flags || []), true);
+  play(book, saved.chapter, index, new Set(saved.flags || []), saved);
 }
 
-function play(book, chapter, index, incoming = new Set(), restoring = false) {
+function play(book, chapter, index, incoming, restoring = null) {
+  const fresh = !incoming || !!restoring;
+  incoming ??= new Set();
   const ch = book.chapters[chapter];
   // Saved flags already include this node's effects, which may disable its own entry.
   if (!restoring) index = nextVisible(ch.nodes, index, incoming);
@@ -430,14 +433,20 @@ function play(book, chapter, index, incoming = new Set(), restoring = false) {
   const flags = restoring ? incoming : applyEffects(n, incoming);
   const progress = { chapter, index, nodeId: n.id, flags: [...flags], version: book.version };
   Object.assign(state(book.id), progress, { time: Date.now() });
-  save();
   libraryHeader.remove();
   let stage = main.querySelector(".stage");
   if (!stage) {
     main.replaceChildren();
     stage = add(main, "section", "", "stage");
     stage.layers = new SceneLayers(stage, book);
+    if (book.chapters.some(c => c.bgmTracks?.length || c.sfxTracks?.length))
+      stage.sound = new StoryAudio();
   }
+  if (stage.sound) {
+    stage.sound.enter(ch, index, state(book.id), fresh, restoring);
+    state(book.id).audio = stage.sound.snapshot();
+  }
+  save();
   stage.onclick = null;
   stage.classList.remove("linear");
   stage.querySelector(".scene-bar")?.remove();
@@ -448,9 +457,10 @@ function play(book, chapter, index, incoming = new Set(), restoring = false) {
   back.title = "返回作品详情";
   add(bar, "span", ch.title || book.title, "chapter");
   const tools = add(bar, "div", "", "tools");
+  stage.sound?.controls(tools);
   button(tools, "重读本章", () => play(book, chapter, 0), "restart").title = "重读本章";
   button(tools, "手动存档", (e) => {
-    state(book.id).slot = progress;
+    state(book.id).slot = { ...progress, audio: stage.sound?.snapshot() };
     save();
     e.currentTarget.textContent = "已存档";
     e.currentTarget.classList.add("saved");

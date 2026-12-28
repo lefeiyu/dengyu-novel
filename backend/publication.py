@@ -7,6 +7,8 @@ from uuid import uuid4
 
 from fastapi import HTTPException
 
+from .audio import publish_audio
+
 
 def image(url, folder):
     if re.fullmatch(r"data:image/(png|jpeg|webp|gif|bmp);base64,[A-Za-z0-9+/=]+", url):
@@ -100,8 +102,6 @@ def reachable(nodes):
 
 
 def chapter(data):
-    if data.get("bgmTracks") or data.get("sfxTracks"):
-        raise HTTPException(400, "读者端暂不支持音乐和音效轨道，草稿已保留，请勿覆盖原作品")
     nodes = []
     ids = set()
     timeline = any(n.get("timelineCol") is not None for n in data["nodes"])
@@ -154,7 +154,12 @@ def snapshot(conn, work):
     row = conn.execute("SELECT story_json FROM work_stories WHERE work_id=?", (work["id"],)).fetchone()
     try:
         data = json.loads(row[0]) if row else {}
-        chapters = [chapter(ch) for ch in data["chapters"] if ch.get("nodes")]
+        chapters, files = [], {}
+        for raw in data["chapters"]:
+            if raw.get("nodes"):
+                published = chapter(raw)
+                publish_audio(raw, published, work["id"], files)
+                chapters.append(published)
         if not chapters:
             raise ValueError
         referenced = {(str(t.get("assetId")), str(t["expressionId"]))
@@ -187,5 +192,7 @@ def snapshot(conn, work):
     summary = dict(pick(work, "id title description"), tags=work["tags"],
                    cover=image(work["cover_url"] or "", "covers"), version=uuid4().hex)
     story = dict(chapters=chapters, characters=cast, scenes=scenes)
+    if files:
+        story["_audio"] = {token: name for name, token in files.items()}
     conn.execute("INSERT OR REPLACE INTO publications VALUES(?,?,?)",
                  (work["id"], json.dumps(summary), json.dumps(story)))

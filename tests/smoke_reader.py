@@ -3,6 +3,7 @@ import base64
 from shutil import which
 from playwright.sync_api import sync_playwright
 from tests.v127 import check_v127
+from tests.audio import check_audio
 
 def smoke(creator, reader):
     pixel = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII="
@@ -142,6 +143,7 @@ def smoke(creator, reader):
             assert removed.value.ok and api.get(public).status == 404
             check_layers(browser, api, work, public, publish, reader, scene_id, pixel)
             check_v127(browser, api, work, public, reader, scene_id, pixel)
+            check_audio(browser, api, creator, reader, work, public, scene_id)
             assert not errors, errors
             browser.close()
             assert api.patch(work, data=dict(status="draft")).ok

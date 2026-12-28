@@ -248,3 +248,25 @@ body:has(.stage) { overflow: hidden; }
   justify-content: flex-end;
   flex-wrap: wrap;
 }
+
+.scene-bar:has(.sound) { grid-template-columns: 44px minmax(0, 1fr) auto; }
+.sound { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 9h4l6-5v16l-6-5H3zM16 8q4 4 0 8M19 5q7 7 0 14' fill='none' stroke='black' stroke-width='1.8'/%3E%3C/svg%3E"); }
+.sound.muted { opacity: .55; }
+.sound[aria-expanded=true] { color: var(--gold); }
+.mixer, .audio-status:not(:empty) {
+  position: absolute;
+  z-index: 3;
+  top: calc(env(safe-area-inset-top) + 60px);
+  right: var(--edge);
+  padding: 10px 18px;
+  background: #191522f5;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  font-size: 15px;
+  color: var(--gold);
+}
+.audio-status { pointer-events: none; }
+.mixer label { display: flex; align-items: center; gap: 18px; min-height: 44px; }
+.mixer input { accent-color: #ffcc94; height: 36px; }
+.mixer .silence { width: 100%; font-size: 15px; border-top: 1px solid #ffffff30; }
+.mixer .silence::before { display: none; }

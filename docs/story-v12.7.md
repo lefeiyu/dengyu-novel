@@ -8,7 +8,14 @@
 - 播放、存档和 targetId 跳转使用节点身份与排序后的下标。素材以当前节点的幕次为准，空幕不产生额外对白。lane、order 仅作为元数据，不能改变播放顺序或遮挡层级。
 - backgroundTracks、characterTracks、cgTracks、effectTracks 均以 startIndex 为起点，duration 为覆盖幕数，右端不含。无背景轨道命中时回退到 node.sceneId。只读取本作品或公共场景，快照内嵌允许的图片。
 - 横坐标优先级为 x、slot、position、自动分配。left、midleft、center、midright、right 分别为 20%、34%、50%、66%、80%。重复 slot 先到先占，其余自动安排。旧 position 仍为 25%、50%、75%。人物缩放、表情和 CG 见 scene-layers.md。
-- 含非空 bgmTracks 或 sfxTracks 的章节暂不支持发布，返回 400，原快照保留。音频资源和播放在后续阶段接入。
+## 音乐与音效
+
+- 使用已获授权的文件，通过创作者端音频上传接口保存。单文件最大 30 MB，扩展名支持 mp3、wav、ogg、m4a、aac、webm、flac，具体解码能力取决于浏览器。
+- bgmTracks 和 sfxTracks 按 startIndex 匹配实际进入的幕次。连续同幕只处理一次，离开再进入会重新触发。跳转跳过的幕次不执行。空幕不触发，无法到达的幕次不发布音频链接。
+- 音乐事件支持 play、stop、loop、volume（0 到 1）和 fadeMs（0 到 10000）。同一文件继续播放并调整音量，换曲交叉淡入淡出。音效按事件播放一次。章节重读、换章和退出阅读会清理上一段声音。若希望结局停乐，请在结局幕添加停止事件。
+- 音量和静音偏好保存在当前浏览器。存档记录当前章节的音乐事件序号和播放秒数，继续阅读、手动读档和页面恢复时仅恢复背景音乐。浏览器拦截时可以手动开启，播放失败不会阻断剧情。
+- 快照保存音频引用。读者只能通过 /api/reader/works/{work_id}/audio/{token} 请求当前发布版本引用的文件，支持 Range。重新发布或下架后旧链接失效，已缓冲的数据无法撤回。不要覆盖或移除 backend/uploads/audio 中仍在引用的文件，迁移时连同数据库一起备份。
+- 测试使用本地生成的 WAV 噪声，无需外部音乐服务。
 
 ## 条件和存档
 
