@@ -1,15 +1,22 @@
 <!doctype html>
 <html lang="zh-CN">
+<head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>折页 · 互动书房</title>
+  <title>灯屿 · 互动小说</title>
   <link rel="stylesheet" href="assets/style.css" />
-  <header>
-    <strong>折页</strong><button onclick="home('推荐')">发现</button
-    ><button onclick="home('书架')">书架</button
-    ><button onclick="home('记录')">记录</button>
-  </header>
-  <main></main>
-  <script src="../shared/playback.js"></script>
-  <script src="assets/main.js"></script>
+  <link rel="stylesheet" href="assets/library.css" />
+</head>
+<body>
+<header>
+  <nav aria-label="书房导航">
+    <button data-tab="推荐"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16 8-2.5 5.5L8 16l2.5-5.5Z"/></svg>发现</button>
+    <button data-tab="书架"><svg viewBox="0 0 24 24"><path d="M3 4h5v16H3zM11 4v16m3-15 4-1 4 15-4 1zM3 15h5"/></svg>书架</button>
+    <button data-tab="记录"><svg viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 1 7M3 4v6h6m3-3v6l4 2"/></svg>记录</button>
+  </nav>
+</header>
+<main></main>
+<script src="../shared/playback.js"></script>
+<script src="assets/main.js"></script>
+</body>
 </html>

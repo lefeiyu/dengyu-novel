@@ -55,58 +55,6 @@ button:hover,
   color: white;
   border-color: transparent;
 }
-.banner {
-  background:
-    radial-gradient(circle at 83% 44%, #ffca88 0 7%, transparent 7.2%),
-    linear-gradient(155deg, transparent 66%, #49766a 66% 77%, #345d56 77%),
-    #193f39;
-  color: #fff7e4;
-  padding: 32px;
-  border-radius: 18px;
-  margin-bottom: 22px;
-}
-.banner button {
-  color: #ffdda8;
-}
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(155px, 42%), 1fr));
-  gap: 24px 16px;
-  margin-top: 26px;
-}
-.card {
-  border: none;
-  border-radius: 10px;
-  text-align: left;
-  padding: 6px;
-  align-self: start;
-}
-.cover {
-  display: grid;
-  place-items: center;
-  aspect-ratio: 3/4;
-  background: linear-gradient(135deg, #244b45, #709488);
-  color: #fff4d5;
-  border-radius: 5px 12px 12px 5px;
-  overflow: hidden;
-  box-shadow:
-    0 7px 14px #223d3724,
-    inset 6px 0 #0002;
-  font: 24px serif;
-  padding: 15px;
-}
-img.cover {
-  width: 100%;
-  object-fit: cover;
-  padding: 0;
-}
-.card:nth-child(even) .cover {
-  background-color: #aa6651;
-  background-image: linear-gradient(145deg, #753e33, #ca926d);
-}
-small {
-  opacity: 0.8;
-}
 p { white-space: pre-wrap; }
 
 /* Reading mode owns the viewport only while a scene is mounted. */
