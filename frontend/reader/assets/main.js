@@ -1,3 +1,4 @@
+const libraryHeader = document.querySelector("header");
 const main = document.querySelector("main");
 const library = JSON.parse(localStorage.getItem("sf.library") || "{}");
 const save = () => localStorage.setItem("sf.library", JSON.stringify(library));
@@ -22,6 +23,7 @@ function art(parent, url, title, cls = "cover") {
   img.alt = title;
 }
 async function load(path = "") {
+  if (!libraryHeader.isConnected) main.before(libraryHeader);
   const token = ++view;
   main.textContent = "加载中…";
   try {
@@ -162,16 +164,21 @@ function play(book, chapter, index) {
   });
   save();
   main.replaceChildren();
-  const row = add(main, "div", "", "row");
-  button(row, "← 详情", () => detail(book.id));
-  add(row, "b", ch.title);
-  button(row, "重读本章", () => play(book, chapter, 0));
-  button(row, "手动存档", (e) => {
+  libraryHeader.remove();
+  const stage = add(main, "section", "", "stage");
+  const bar = add(stage, "nav", "", "scene-bar");
+  const back = button(bar, "← 详情", () => detail(book.id), "back");
+  back.title = "返回作品详情";
+  add(bar, "span", ch.title || book.title, "chapter");
+  const tools = add(bar, "div", "", "tools");
+  button(tools, "重读本章", () => play(book, chapter, 0), "restart").title = "重读本章";
+  button(tools, "手动存档", (e) => {
     state(book.id).slot = { chapter, index, version: book.version };
     save();
     e.currentTarget.textContent = "已存档";
-  });
-  const stage = add(main, "section", "", "stage");
+    e.currentTarget.classList.add("saved");
+  }, "bookmark").title = "手动存档";
+
   for (const t of activeTracks(ch.backgroundTracks, index)) {
     const url = book.scenes[t.assetId];
     if (url) art(stage, url, "", "bg");
@@ -182,6 +189,7 @@ function play(book, chapter, index) {
     if (c?.portrait) art(cast, c.portrait, c.name, "");
   }
   const box = add(stage, "div", "", "box");
+  box.setAttribute("aria-live", "polite");
   add(
     box,
     "b",
@@ -190,17 +198,33 @@ function play(book, chapter, index) {
       "",
   );
   add(box, "p", n.text || n.title);
-  const controls = add(box, "div", "", "row");
+  const controls = add(box, "div", "", "actions");
   if (n.type === "choice") {
+    controls.classList.add("choices");
     for (const c of n.choices)
       button(controls, c.text, () =>
         play(book, chapter, choiceIndex(ch.nodes, c, index)),
       );
   } else if (n.type !== "end" && ch.nodes[index + 1]) {
-    button(controls, "继续 →", () => play(book, chapter, index + 1));
+    const advance = () => play(book, chapter, index + 1);
+    button(controls, "继续 →", advance, "advance");
+    stage.classList.add("linear");
+    stage.onclick = (event) => {
+      if (event.target.closest("button, nav") || !window.getSelection().isCollapsed) return;
+      if (box.scrollTop + box.clientHeight < box.scrollHeight - 1) {
+        box.scrollBy(0, box.clientHeight * 0.8);
+        return;
+      }
+      advance();
+    };
   } else if (book.chapters[chapter + 1]) {
     button(controls, "下一章", () => play(book, chapter + 1, 0));
-  } else button(controls, "全书完 · 返回详情", () => detail(book.id));
-  box.scrollIntoView({ block: "nearest" });
+  } else {
+    controls.classList.add("ending");
+    button(controls, "记录", () => home("记录"));
+    button(controls, "全书完 · 返回详情", () => detail(book.id));
+  }
+  stage.tabIndex = -1;
+  stage.focus({ preventScroll: true });
 }
 home("推荐");
