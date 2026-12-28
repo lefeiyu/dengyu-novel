@@ -64,8 +64,16 @@ def chapter(data):
     result = pick(data, "title")
     # Preserve timeline indices without copying disconnected draft content.
     result["nodes"] = [n if i in seen else {} for i, n in enumerate(nodes)]
-    for key in ("backgroundTracks", "characterTracks"):
-        result[key] = [pick(t, "assetId startIndex duration") for t in data.get(key, [])]
+    fields = {
+        "backgroundTracks": "assetId",
+        "characterTracks": "assetId position x y scale zIndex expressionId",
+        "cgTracks": "assetId",
+        "effectTracks": "kind",
+    }
+    for key, extra in fields.items():
+        tracks = data.get(key)
+        result[key] = [pick(t, "startIndex duration " + extra)
+                       for t in tracks if isinstance(t, dict)] if isinstance(tracks, list) else []
     return result
 
 
@@ -76,13 +84,27 @@ def snapshot(conn, work):
         chapters = [chapter(ch) for ch in data["chapters"] if ch.get("nodes")]
         if not chapters:
             raise ValueError
-        cast = [dict(pick(c, "id name role age bio"), portrait=image(c.get("portrait") or "", "characters"))
-                for c in data.get("characters", [])]
+        referenced = {(str(t.get("assetId")), str(t["expressionId"]))
+                      for ch in chapters for t in ch["characterTracks"] if "expressionId" in t}
+        cast = []
+        for c in data.get("characters", []):
+            actor = pick(c, "id name role age bio")
+            actor["portrait"] = image(c.get("portrait") or "", "characters")
+            expressions = c.get("expressions")
+            if isinstance(expressions, list):
+                for entry in expressions:
+                    if not isinstance(entry, dict) or not isinstance(entry.get("image"), str):
+                        continue
+                    if "id" in entry and (str(c.get("id")), str(entry["id"])) in referenced:
+                        url = image(entry["image"], "characters")
+                        if url:
+                            actor.setdefault("expressions", []).append(dict(id=entry["id"], image=url))
+            cast.append(actor)
     except (KeyError, TypeError, ValueError, AttributeError):
         raise HTTPException(400, "请保存有效剧情，检查节点、选项文字及跳转目标")
     scenes = {}
     for ch in chapters:
-        for track in ch["backgroundTracks"]:
+        for track in ch["backgroundTracks"] + ch["cgTracks"]:
             key = str(track.get("assetId"))
             if key not in scenes:
                 scene = conn.execute("SELECT preview_url FROM scenes WHERE id=? AND (work_id=? OR work_id IS NULL)",

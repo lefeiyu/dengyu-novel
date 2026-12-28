@@ -97,6 +97,7 @@ def smoke(creator, reader):
                 click("开始阅读")
                 page.get_by_text("夜深了").wait_for()
                 assert page.locator(".bg").evaluate("img=>img.naturalWidth") == 1
+                page.locator(".cast img").wait_for()
                 assert page.locator(".cast img").count()==1
                 click("继续 →")
                 click("继续 →")
@@ -117,6 +118,7 @@ def smoke(creator, reader):
                 assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
                 check_discovery(page)
                 print(width, ending, "OK")
+            check_layers(browser, api, work, public, publish, reader, scene_id, pixel)
             assert not errors, errors
             browser.close()
             assert api.patch(work, data=dict(status="draft")).ok
@@ -189,3 +191,79 @@ def check_discovery(page):
     choose(channels, "全部分类")
     page.keyboard.press("Escape")
     assert sheet.count() == 0
+
+
+def check_layers(browser, api, work, public, publish, reader, scene_id, pixel):
+    alternate = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=="
+    chapter = dict(
+        nodes=[dict(id=str(i), type="dialogue", speaker="甲", text=str(i)) for i in range(5)],
+        backgroundTracks=[dict(assetId=scene_id, duration=5)],
+        characterTracks=[
+            dict(assetId="a", duration=5, position="center"),
+            dict(assetId="a", startIndex=1, duration=3, position="left", scale=.8, y=5, zIndex=7),
+            dict(assetId="b", startIndex=1, duration=3, position="right"),
+            dict(assetId="a", startIndex=2, expressionId="smile"),
+            dict(assetId="a", startIndex=4, x=42),
+        ],
+        cgTracks=[dict(assetId=scene_id, startIndex=3)],
+        effectTracks=[dict(kind="mist", startIndex=2)],
+    )
+    story = dict(chapters=[chapter], characters=[
+        dict(id="a", name="甲", portrait=pixel, expressions=[
+            dict(id="smile", image=alternate), dict(id="unused", image=pixel)]),
+        dict(id="b", name="乙", portrait=pixel)])
+    assert api.put(work+"/story", data=dict(story=story)).ok
+    assert api.patch(work, data=publish).ok
+    book = api.get(public).json()
+    assert book["characters"][0]["expressions"] == [dict(id="smile", image=alternate)]
+    # Use a distinct image to observe the cut independently of the scene upload.
+    book["scenes"]["other"] = alternate
+    book["chapters"][0]["backgroundTracks"].append(dict(assetId="other", startIndex=3, duration=2))
+    for width in (390, 1440):
+        page = browser.new_page(viewport=dict(width=width, height=844))
+        page.set_default_timeout(5000)
+        page.goto(reader, wait_until="networkidle")
+        page.evaluate("b=>play(b,0,0)", book)
+        page.locator(".sprite").wait_for()
+        bg = page.locator(".bg").element_handle()
+        actor = page.locator('[data-actor="a"]').element_handle()
+        assert actor.evaluate("a=>a.style.left") == "50%"
+        advance = page.locator(".advance")
+        advance.click()
+        page.locator(".listening .sprite").wait_for()
+        assert actor.evaluate("a=>[a.style.left,a.style.bottom,a.style.zIndex]") == ["25%", "5%", "7"]
+        assert page.locator(".listening").evaluate("a=>a.style.left") == "75%"
+        advance.click()
+        page.locator('.effects.mist').wait_for(state="attached")
+        page.locator('[data-actor=a] .sprite[src^="data:image/gif"]').wait_for()
+        assert actor.evaluate("a=>a.isConnected && a.style.left==='25%' && a.style.transform.includes('0.8')")
+        assert bg.evaluate("b=>b.isConnected")
+        advance.click()
+        page.locator(".cg").wait_for()
+        page.locator('.bg[src^="data:image/gif"]').wait_for()
+        assert not page.locator(".effects.mist").count()
+        advance.click()
+        page.locator(".cg").wait_for(state="detached")
+        page.locator(".listening").wait_for(state="detached")
+        assert actor.evaluate("a=>a.isConnected && a.style.left==='42%'")
+        page.locator('.sprite[src^="data:image/png"]').wait_for()
+        # Delay CG decoding past the next jump. A stale result must not reappear.
+        page.evaluate("""async book => {
+          const original = Image.prototype.decode;
+          let release;
+          const gate = new Promise(resolve => { release = resolve; });
+          Image.prototype.decode = function () {
+            return this.className === 'cg' ? gate : original.call(this);
+          };
+          try {
+            play(book, 0, 3);
+            play(book, 0, 4);
+            release();
+            await gate;
+          } finally {
+            Image.prototype.decode = original;
+          }
+        }""", book)
+        assert not page.locator(".cg").count()
+        page.close()
+        print(width, "layers OK")

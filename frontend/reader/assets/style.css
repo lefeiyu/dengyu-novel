@@ -78,31 +78,53 @@ body:has(.stage) { overflow: hidden; }
   font-family: "Songti SC", "Noto Serif CJK SC", serif;
   outline: none;
 }
-.bg, .cast, .stage::before {
+.backdrop, .cast, .illustration, .effects, .stage::before,
+.bg, .cg-frame, .cg-fill, .cg, .sprite {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   pointer-events: none;
 }
-.bg { object-fit: cover; z-index: -3; }
+.backdrop { z-index: -5; }
+.bg { object-fit: cover; }
 .cast {
-  z-index: -2;
-  display: flex;
-  justify-content: center;
-  align-items: flex-end;
+  z-index: -4;
   height: 91%;
   top: auto;
   mask-image: linear-gradient(black 78%, transparent);
 }
-.cast img {
-  min-width: 0;
+.actor {
+  position: absolute;
+  width: min(100%, 72dvh);
   height: 100%;
-  object-fit: contain;
-  object-position: bottom;
+  transform-origin: bottom center;
 }
-@media (orientation: portrait) {
-  .cast img:only-child { min-width: 100%; flex-shrink: 0; }
+.actor.listening { filter: brightness(.78) saturate(.86); }
+.sprite { object-fit: contain; object-position: bottom; }
+.illustration { z-index: -3; }
+.cg-frame { background: #11101a; }
+.cg-fill { object-fit: cover; filter: blur(24px) brightness(.55); }
+.cg { object-fit: contain; }
+.effects {
+  z-index: -2;
+  background: var(--mist, none), var(--warm, none), var(--vignette, none);
+}
+.effects.mist { --mist: linear-gradient(transparent 38%, #dadfff88); }
+.effects.warm { --warm: radial-gradient(ellipse at 15% 0%, #ffbf6677, transparent 65%); }
+.effects.vignette { --vignette: radial-gradient(transparent 35%, #120d26a8); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .bg, .sprite, .cg-frame { transition: opacity .3s; }
+  .actor { transition: left .36s, bottom .36s, transform .36s, filter .24s, opacity .3s; }
+  @starting-style {
+    .bg, .sprite, .cg-frame { opacity: 0; }
+  }
+  .stage .leaving { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .actor { transition: none; }
+  .stage .leaving { visibility: hidden; }
 }
 .stage::before {
   content: "";

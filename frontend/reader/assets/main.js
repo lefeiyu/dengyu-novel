@@ -424,9 +424,18 @@ function play(book, chapter, index) {
     version: book.version,
   });
   save();
-  main.replaceChildren();
   libraryHeader.remove();
-  const stage = add(main, "section", "", "stage");
+  let stage = main.querySelector(".stage");
+  if (!stage) {
+    main.replaceChildren();
+    stage = add(main, "section", "", "stage");
+    stage.layers = new SceneLayers(stage, book);
+  }
+  stage.onclick = null;
+  stage.classList.remove("linear");
+  stage.querySelector(".scene-bar")?.remove();
+  stage.querySelector(".box")?.remove();
+  stage.layers.render(ch, index);
   const bar = add(stage, "nav", "", "scene-bar");
   const back = button(bar, "← 详情", () => detail(book.id), "back");
   back.title = "返回作品详情";
@@ -440,25 +449,17 @@ function play(book, chapter, index) {
     e.currentTarget.classList.add("saved");
   }, "bookmark").title = "手动存档";
 
-  for (const t of activeTracks(ch.backgroundTracks, index)) {
-    const url = book.scenes[t.assetId];
-    if (url) art(stage, url, "", "bg");
-  }
-  const cast = add(stage, "div", "", "cast");
-  for (const t of activeTracks(ch.characterTracks, index)) {
-    const c = book.characters.find((c) => String(c.id) === String(t.assetId));
-    if (c?.portrait) art(cast, c.portrait, c.name, "");
-  }
   const box = add(stage, "div", "", "box");
-  box.setAttribute("aria-live", "polite");
+  const dialogue = add(box, "div", "", "dialogue");
+  dialogue.setAttribute("aria-live", "polite");
   add(
-    box,
+    dialogue,
     "b",
     n.speaker ||
       { narration: "旁白", end: "结局", choice: "你的选择" }[n.type] ||
       "",
   );
-  add(box, "p", n.text || n.title);
+  add(dialogue, "p", n.text || n.title);
   const controls = add(box, "div", "", "actions");
   if (n.type === "choice") {
     controls.classList.add("choices");
