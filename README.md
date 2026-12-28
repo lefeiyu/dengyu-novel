@@ -1,29 +1,35 @@
 # 灯屿 · StoryForge 互动小说平台
 
-创作者在私有工作台中导入、编辑和发布故事。读者书房只读取已发布的快照。两个服务共享同一 SQLite 文件，各自只提供自己的页面和共用播放器脚本。
+一个网站提供阅读和创作功能。首页进入灯屿书房，点击「创作」打开 StoryForge 创作者中心。两个界面共用同一个 FastAPI 服务、数据库和发布快照。
 
-## 从仓库根目录启动
+## 在仓库根目录启动
 
-建议使用 Python 3.12。在 macOS 或 Linux 中运行以下命令。Windows 可用 .venv/Scripts/python.exe 替换 .venv/bin/python。
+建议使用 Python 3.12。首次运行时创建虚拟环境并安装依赖，已有环境可跳过。Windows 将 .venv/bin/python 换为 .venv/Scripts/python.exe。
 
 ```bash
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python -m uvicorn backend.creator:app --port 8000
 ```
 
-在第二个终端进入同一目录。
+先停止旧的开发服务，然后只启动一个进程。
 
 ```bash
-.venv/bin/python -m uvicorn backend.reader:app --port 8010
+.venv/bin/python -m uvicorn backend.main:app --reload --port 8000
 ```
 
-| 产品端 | 本机入口 | 检查方式 |
-| --- | --- | --- |
-| 创作者中心 | http://127.0.0.1:8000/ | GET /api/health 返回 ok 为 true |
-| 折页书房 | http://127.0.0.1:8010/ | GET /api/reader/works 返回数组，未发布时为空 |
+打开 http://127.0.0.1:8000/ 。如果之前用 http://127.0.0.1:8010/ 阅读，请把上面的端口改为 8010，使用同一浏览器、协议和主机名即可沿用本地书架、阅读记录和手动存档。浏览器会隔离不同端口的存储，localhost 和 127.0.0.1 也分开存储。无需同时运行两个端口。
 
-两端可单独启动。创作者端没有身份鉴权并提供上传目录，仅供本机可信用户使用。只允许对外代理读者端。切勿公开仓库中的数据库或小说文件。
+| 页面 | 地址 |
+| --- | --- |
+| 发现 | / |
+| 创作者中心 | /creator |
+| 我的书架 | /bookshelf |
+| 阅读记录 | /history |
+| 我的 | /profile |
+| 已发布作品详情 | /book/作品数字ID |
+| 继续阅读或开始阅读 | /read/作品数字ID |
+
+**仅限本机可信环境。** 统一入口尚无账号鉴权和作品权限控制。所有能访问该服务的人都能使用创作者 API、读写草稿及管理作品。请勿公开部署或通过公网代理统一服务。旧的 backend.reader:app 仍可单独提供只读网站，backend.creator:app 仍可供独立创作调试。
 
 ### v12.7 创作与发布
 
@@ -35,14 +41,14 @@ python3 -m venv .venv
 
 ### 数据和配置
 
-- 默认使用 backend/storyforge.db 和 backend/uploads/。启动时自动补齐数据库表。已有用户先阅读[迁移说明](docs/MIGRATION_GUIDE.md)。开发时建议复制数据库，在两个终端设置相同的 STORYFORGE_DB 绝对路径。这个变量不会隔离上传文件。
+- 默认使用 backend/storyforge.db 和 backend/uploads/。启动时自动补齐数据库表。已有用户先阅读[迁移说明](docs/MIGRATION_GUIDE.md)。开发时建议复制数据库，启动前设置 STORYFORGE_DB 绝对路径。这个变量不会隔离上传文件。
 - 手工创作和阅读无需密钥。AI 文本生成使用 backend/.env 中的 DEEPSEEK_API_KEY，自动绘图可设置 IMAGE_PROVIDER=local_comfyui 并填写本机模型名，或使用 seedream 和 ARK_API_KEY。可选透明抠图依赖 rembg 及其推理环境。ART_REVIEW=1 开启提示词确认。配置模板为 backend/.env.example。修改后重启创作者服务。
 - 在作品管理中发布已保存的章节。每个非空章节应有可达的剧情正文，选项须连接同章节点。发布会包含人物资料。修改草稿后需要更新发布。取消发布会停止新的读取，已下载的内容无法收回。
 - 男频、女频和题材按作品标签筛选。收藏、历史、自动进度和每部作品的一个手动存档保存在当前浏览器。阅读时点击手动存档，在详情页读取存档。更新发布后原进度和存档对新版失效。
 
 ### 模块
 
-- backend/creator.py 和 backend/reader.py 为两个 ASGI 入口。database.py 管理数据库，publication.py 生成发布快照，frontend.py 挂载页面资源，ai_pipeline.py 执行 v12.7 创作流程。
+- backend/main.py 挂载 creator.py 和 reader.py 提供的两组 API 及站内页面。database.py 管理数据库，publication.py 生成发布快照，frontend.py 挂载页面资源，ai_pipeline.py 执行 v12.7 创作流程。
 - frontend/creator 和 frontend/reader 分别维护各自的 HTML、CSS 和脚本。frontend/shared/playback.js 复用媒体轨道和选项跳转逻辑。无前端构建步骤。
 - backend/compat 保存原项目独立的工作流、模型、素材生成、验证器、许可证及回归测试。没有挂载旧网页，日常运行无需启动它。兼容模块的配置模板仅供原有接口使用。
 - [创作指南](docs/creator.md) · [逐文件清单及回滚](docs/inventory.md)

@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import List, Optional
 
-from fastapi import FastAPI, HTTPException, UploadFile, File, Form, BackgroundTasks
+from fastapi import APIRouter, FastAPI, HTTPException, UploadFile, File, Form, BackgroundTasks
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -24,6 +24,7 @@ NOVEL_DIR.mkdir(parents=True, exist_ok=True)
 COVER_DIR.mkdir(parents=True, exist_ok=True)
 SCENE_DIR.mkdir(parents=True, exist_ok=True)
 
+api = APIRouter()
 app = FastAPI(title="StoryForge Creator API")
 app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
 
@@ -82,17 +83,17 @@ async def save_upload(file: UploadFile, destination: Path, allowed: set[str], ma
 
 serve(app, "creator")
 
-@app.get("/api/health")
+@api.get("/api/health")
 def health():
     return {"ok": True, "image_provider": image_engine.provider(), "image_engine_enabled": image_engine.image_enabled()}
 
-@app.get("/api/works")
+@api.get("/api/works")
 def get_works():
     with db() as conn:
         rows = conn.execute("SELECT * FROM works ORDER BY id DESC").fetchall()
     return [work_dict(row) for row in rows]
 
-@app.post("/api/works", status_code=201)
+@api.post("/api/works", status_code=201)
 async def add_work(
     title: str = Form(...),
     description: str = Form(""),
@@ -146,7 +147,7 @@ async def add_work(
         row = conn.execute("SELECT * FROM works WHERE id=?", (cur.lastrowid,)).fetchone()
     return work_dict(row)
 
-@app.patch("/api/works/{work_id}")
+@api.patch("/api/works/{work_id}")
 def edit_work(work_id: int, data: WorkUpdate):
     fields = data.model_dump(exclude_unset=True)
     if "tags" in fields and fields["tags"] is not None:
@@ -166,7 +167,7 @@ def edit_work(work_id: int, data: WorkUpdate):
             conn.execute("DELETE FROM publications WHERE id=?", (work_id,))
     return work_dict(row)
 
-@app.delete("/api/works/{work_id}", status_code=204)
+@api.delete("/api/works/{work_id}", status_code=204)
 def remove_work(work_id: int):
     with db() as conn:
         row = conn.execute("SELECT source_path,cover_url FROM works WHERE id=?", (work_id,)).fetchone()
@@ -181,7 +182,7 @@ def remove_work(work_id: int):
     # Keep uploaded files on disk for now; later add safe asset cleanup/versioning.
     return None
 
-@app.get("/api/works/{work_id}/story")
+@api.get("/api/works/{work_id}/story")
 def get_work_story(work_id: int):
     with db() as conn:
         work = conn.execute("SELECT id FROM works WHERE id=?", (work_id,)).fetchone()
@@ -196,7 +197,7 @@ def get_work_story(work_id: int):
         story = None
     return {"story": story, "updated_at": row["updated_at"]}
 
-@app.put("/api/works/{work_id}/story")
+@api.put("/api/works/{work_id}/story")
 def save_work_story(work_id: int, payload: StoryPayload):
     story = payload.story
     chapters = story.get("chapters")
@@ -226,7 +227,7 @@ def save_work_story(work_id: int, payload: StoryPayload):
           (work_id, encoded, updated_at))
     return {"ok": True, "updated_at": updated_at}
 
-@app.post("/api/works/{work_id}/integrity-check")
+@api.post("/api/works/{work_id}/integrity-check")
 def check_story_integrity(work_id: int):
     with db() as conn:
         row = conn.execute("SELECT story_json FROM work_stories WHERE work_id=?", (work_id,)).fetchone()
@@ -262,7 +263,7 @@ def check_story_integrity(work_id: int):
                      (json.dumps(story, ensure_ascii=False), datetime.now(timezone.utc).isoformat(), work_id))
     return report
 
-@app.post("/api/works/{work_id}/ai-generate", status_code=202)
+@api.post("/api/works/{work_id}/ai-generate", status_code=202)
 def start_ai_generation(work_id: int, background_tasks: BackgroundTasks, options: AIGenerationOptions):
     with db() as conn:
         work = conn.execute("SELECT id,source_path FROM works WHERE id=?", (work_id,)).fetchone()
@@ -281,7 +282,7 @@ def start_ai_generation(work_id: int, background_tasks: BackgroundTasks, options
     background_tasks.add_task(run_pipeline, DB, job_id, work_id, options.model_dump())
     return {"job_id": job_id, "status": "queued"}
 
-@app.get("/api/ai/jobs/{job_id}")
+@api.get("/api/ai/jobs/{job_id}")
 def get_ai_job(job_id: str):
     with db() as conn:
         row = conn.execute("SELECT * FROM ai_jobs WHERE id=?", (job_id,)).fetchone()
@@ -308,7 +309,7 @@ class ArtDecision(BaseModel):
     items: List[ArtDecisionItem] = []
 
 
-@app.post("/api/ai/jobs/{job_id}/art-decision")
+@api.post("/api/ai/jobs/{job_id}/art-decision")
 def submit_art_decision(job_id: str, payload: ArtDecision):
     action = (payload.action or "as_is").strip().lower()
     if action not in {"as_is", "edited"}:
@@ -326,7 +327,7 @@ def submit_art_decision(job_id: str, payload: ArtDecision):
         )
     return {"ok": True, "action": action, "count": len(items)}
 
-@app.get("/api/works/{work_id}/characters")
+@api.get("/api/works/{work_id}/characters")
 def get_work_characters(work_id: int):
     with db() as conn:
         if conn.execute("SELECT id FROM works WHERE id=?", (work_id,)).fetchone() is None:
@@ -340,7 +341,7 @@ def get_work_characters(work_id: int):
         result.append(item)
     return result
 
-@app.post("/api/audio-assets")
+@api.post("/api/audio-assets")
 async def upload_audio_asset(audio_file: UploadFile = File(...)):
     """Upload a reusable BGM/SFX file for the visual-novel audio tracks."""
     allowed = {".mp3", ".wav", ".ogg", ".m4a", ".aac", ".webm", ".flac"}
@@ -353,7 +354,7 @@ async def upload_audio_asset(audio_file: UploadFile = File(...)):
         "mime_type": audio_file.content_type or "",
     }
 
-@app.get("/api/scenes")
+@api.get("/api/scenes")
 def get_scenes(work_id: Optional[int] = None):
     with db() as conn:
         if work_id is None:
@@ -362,7 +363,7 @@ def get_scenes(work_id: Optional[int] = None):
             rows = conn.execute("SELECT id,work_id,name,category,description,file_name,preview_url,size,mime_type,created_at FROM scenes WHERE work_id=? OR work_id IS NULL ORDER BY id DESC", (work_id,)).fetchall()
     return [dict(row) for row in rows]
 
-@app.post("/api/scenes", status_code=201)
+@api.post("/api/scenes", status_code=201)
 async def add_scene(
     name: str = Form(""),
     category: str = Form("背景场景"),
@@ -383,7 +384,7 @@ async def add_scene(
         row = conn.execute("SELECT id,name,category,description,file_name,preview_url,size,mime_type,created_at FROM scenes WHERE id=?", (cur.lastrowid,)).fetchone()
     return dict(row)
 
-@app.delete("/api/scenes/{scene_id}", status_code=204)
+@api.delete("/api/scenes/{scene_id}", status_code=204)
 def remove_scene(scene_id: int):
     with db() as conn:
         row = conn.execute("SELECT file_path FROM scenes WHERE id=?", (scene_id,)).fetchone()
@@ -398,7 +399,7 @@ def remove_scene(scene_id: int):
         pass
     return None
 
-@app.get("/api/dashboard/stats")
+@api.get("/api/dashboard/stats")
 def stats():
     with db() as conn:
         row = conn.execute("""SELECT COUNT(*) work_count,
@@ -407,12 +408,12 @@ def stats():
     return {"work_count": row["work_count"], "read_count": row["read_count"],
             "favorite_count": row["favorite_count"], "revenue": 0}
 
-@app.get("/api/images/engine")
+@api.get("/api/images/engine")
 def image_engine_status():
     """当前图片引擎状态：本地 ComfyUI 是否在线、模型是否就绪。"""
     return image_engine.describe()
 
-@app.post("/api/images/test")
+@api.post("/api/images/test")
 def test_image_generation(data: ImageTestRequest):
     """手动生成一张测试图，验证「提示词 → 图片引擎 → uploads 落盘」闭环。"""
     if not image_engine.image_enabled():
@@ -450,14 +451,14 @@ def cover_prompt(title: str, description: str = "", mood: str = "") -> str:
         )
     return prompt
 
-@app.post("/api/covers/preview")
+@api.post("/api/covers/preview")
 def preview_cover(data: CoverPrompt):
     """返回封面即将使用的引擎提示词，供前端确认/修改后再绘制。"""
     prompt = (data.final_prompt or "").strip() or cover_prompt(data.title, data.description, data.prompt)
     width, height = image_engine.size_for("cover")
     return {"prompt": prompt, "category": "作品封面", "name": data.title or "封面", "width": width, "height": height}
 
-@app.post("/api/covers/generate")
+@api.post("/api/covers/generate")
 def generate_cover(data: CoverPrompt):
     # 封面与角色/场景图共用同一个图片引擎（默认本机 ComfyUI，无需云端 Key）。
     if not image_engine.image_enabled():
@@ -472,3 +473,6 @@ def generate_cover(data: CoverPrompt):
         return {"cover_url": url, "provider": image_engine.provider()}
     except Exception as exc:
         raise HTTPException(502, f"AI 封面生成失败：{str(exc)[:240]}")
+
+
+app.include_router(api)

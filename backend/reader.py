@@ -1,6 +1,6 @@
 import json
 
-from fastapi import FastAPI, HTTPException
+from fastapi import APIRouter, FastAPI, HTTPException
 
 from fastapi.responses import FileResponse
 
@@ -8,17 +8,18 @@ from .audio import TYPES, audio_path
 from .database import db
 from .frontend import serve
 
+api = APIRouter()
 app = FastAPI(title="StoryForge Reader")
 serve(app, "reader")
 
 
-@app.get("/api/reader/works")
+@api.get("/api/reader/works")
 def catalog():
     with db() as conn:
         return [json.loads(row[0]) for row in conn.execute("SELECT summary FROM publications ORDER BY id DESC")]
 
 
-@app.get("/api/reader/works/{work_id}")
+@api.get("/api/reader/works/{work_id}")
 def detail(work_id: int):
     with db() as conn:
         row = conn.execute("SELECT summary, story FROM publications WHERE id=?", (work_id,)).fetchone()
@@ -29,7 +30,7 @@ def detail(work_id: int):
     return {**json.loads(row[0]), **story}
 
 
-@app.get("/api/reader/works/{work_id}/audio/{token}")
+@api.get("/api/reader/works/{work_id}/audio/{token}")
 def audio(work_id: int, token: str):
     with db() as conn:
         row = conn.execute("SELECT json_extract(story, '$._audio') FROM publications WHERE id=?",
@@ -39,3 +40,6 @@ def audio(work_id: int, token: str):
         raise HTTPException(404, "音频未发布或已失效")
     return FileResponse(path, media_type=TYPES[path.suffix],
                         headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"})
+
+
+app.include_router(api)

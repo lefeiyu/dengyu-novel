@@ -45,3 +45,6 @@ if __name__ == "__main__":
         reader = start(stack, root, "reader", "/api/reader/works")
         creator = start(stack, root, "creator", "/api/health")
         smoke(creator, reader)
+        from tests.unified import check_site
+        site = start(stack, root, "main", "/api/health")
+        check_site(site, reader)

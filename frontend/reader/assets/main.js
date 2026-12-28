@@ -41,7 +41,39 @@ async function load(path = "") {
     if (view === token) main.textContent = "暂时无法读取，作品可能已下架。";
   }
 }
+const unified = document.body.hasAttribute("data-unified");
+const paths = { 推荐: "/", 书架: "/bookshelf", 记录: "/history", 我的: "/profile" };
 let section = "推荐";
+
+function navigate(path) {
+  if (unified && location.pathname !== path)
+    history.pushState({ section }, "", path);
+}
+
+function route() {
+  section = history.state?.section || "推荐";
+  const match = location.pathname.match(/^\/(book|read)\/(\d+)$/);
+  if (match) return detail(Number(match[2]), match[1] === "read", true);
+  const tab = Object.keys(paths).find(key => paths[key] === location.pathname);
+  return home(tab || "推荐", true);
+}
+
+function personal(root, books, recent) {
+  const links = add(root, "div", "", "personal-links");
+  add(links, "h1", "我的灯屿");
+  add(links, "small", "书架和阅读进度保存在此浏览器");
+  for (const [name, tab, total] of [
+    ["我的书架", "书架", books.filter(b => state(b.id).star).length],
+    ["阅读记录", "记录", recent.length],
+  ]) {
+    const item = button(links, name, () => home(tab));
+    add(item, "small", total + " 部  ›");
+  }
+  const studio = add(links, "a", "创作者中心");
+  studio.href = "/creator";
+  add(studio, "span", "管理作品  ›");
+}
+
 const filters = { query: "", channel: "全部", genre: "", sort: "推荐" };
 const nav = libraryHeader.querySelectorAll("[data-tab]");
 nav.forEach((el) => (el.onclick = () => home(el.dataset.tab)));
@@ -177,6 +209,7 @@ async function home(tab, restore = false) {
       sort: "推荐",
     });
   section = tab;
+  navigate(paths[tab]);
   for (const el of nav)
     el.setAttribute("aria-current", el.dataset.tab === tab ? "page" : "false");
   const data = await load();
@@ -193,6 +226,7 @@ async function home(tab, restore = false) {
   const root = add(main, "div", "", "library");
   const head = add(root, "div", "", "mast");
   brand(head);
+  if (tab === "我的") return personal(root, data, recent);
   const search = add(head, "input");
   search.type = "search";
   search.placeholder = "搜索书名、简介或标签";
@@ -348,11 +382,13 @@ async function home(tab, restore = false) {
   }
   render();
 }
-async function detail(id, resumeDirectly = false) {
+async function detail(id, resumeDirectly = false, direct = false) {
   const book = await load("/" + id);
   if (!book) return;
   const s = state(id);
   if (resumeDirectly && s.version === book.version) return resumePage(book, s);
+  if (direct && resumeDirectly) return play(book, 0, 0);
+  navigate("/book/" + book.id);
   const root = add(main, "div", "", "library detail");
   button(
     root,
@@ -426,6 +462,7 @@ function resumePage(book, saved) {
 function play(book, chapter, index, incoming, restoring = null) {
   const fresh = !incoming || !!restoring;
   incoming ??= new Set();
+  navigate("/read/" + book.id);
   const ch = book.chapters[chapter];
   // Saved flags already include this node's effects, which may disable its own entry.
   if (!restoring) index = nextVisible(ch.nodes, index, incoming);
@@ -508,4 +545,10 @@ function play(book, chapter, index, incoming, restoring = null) {
   stage.tabIndex = -1;
   stage.focus({ preventScroll: true });
 }
-home("推荐");
+if (unified) {
+  window.addEventListener("popstate", route);
+  window.addEventListener("pageshow", event => {
+    if (event.persisted) route();
+  });
+  route();
+} else home("推荐");

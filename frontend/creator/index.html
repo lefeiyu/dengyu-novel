@@ -41,11 +41,17 @@
 .player-bg-missing{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:repeating-linear-gradient(135deg,#1b2333,#1b2333 14px,#202a3c 14px,#202a3c 28px);color:#8fa0bd;font-size:12px;letter-spacing:1px;text-align:center;padding:0 24px}.player-backgrounds img{position:relative;flex:1 1 0;width:0;min-width:0;height:100%;object-fit:cover}.player-characters{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;gap:3vw;padding:0 5vw 0;pointer-events:none}.player-character{height:88%;max-width:38%;object-fit:contain;object-position:bottom center;filter:drop-shadow(0 8px 20px #0008)}.player-dialogue{position:absolute;left:50%;bottom:4%;transform:translateX(-50%);width:min(900px,92%);min-height:150px;background:rgba(10,13,20,.88);border:1px solid #ffffff35;border-radius:12px;padding:18px 22px 16px;backdrop-filter:blur(8px)}.player-speaker{font-size:13px;font-weight:750;color:#9fc0ff;margin-bottom:9px}.player-text{font-size:15px;line-height:1.9;white-space:pre-wrap;min-height:54px}.player-controls{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}.player-controls button,.player-choice{border:1px solid #52617a;background:#202b3d;color:#fff;border-radius:7px;padding:9px 15px;font-size:12px}.player-choices{display:grid;gap:9px;margin-top:14px}.player-choice{width:100%;text-align:left;background:#172338;border-color:#4a6590}.player-choice:hover{background:#243a5d;border-color:#8db5ff}.player-progress{font-size:10px;color:#aeb8c8}.player-end{font-size:20px;text-align:center;color:#fff}.media-modal-select{width:100%;border:1px solid #dfe6f0;border-radius:8px;padding:10px;font:inherit;font-size:12px;background:#fff}
 @media(max-width:650px){.media-lane{grid-template-columns:1fr}.media-lane-grid{overflow-x:auto}.player-dialogue{bottom:2%;padding:14px}.player-text{font-size:13px}.player-character{max-width:48%;height:76%}}
 
+
+body[data-unified] .brand .logo{background:url(/assets/island.png) 80% center/auto 100%;color:transparent;border-radius:50% 50% 6px 6px}
+body[data-unified] .sidefoot .user{display:none}
+.back-reader{display:none}
+body[data-unified] .back-reader{display:inline-flex;align-items:center;padding:9px 14px;color:#374eb8;border:1px solid #dae1ff;border-radius:22px;background:#f5f7ff;text-decoration:none;font-size:13px;white-space:nowrap}
+.back-reader:hover{background:#e8edff}
 </style></head><body><div class="app">
 <aside class="side"><div class="brand"><div class="logo">S</div><div><strong>StoryForge</strong><small>CREATOR STUDIO</small></div></div><div class="cap">创作者工作台</div>
 <nav class="nav" id="nav"><button class="active" data-page="创作中心"><span class="ico">✦</span>创作中心</button><button data-page="作品管理"><span class="ico">▤</span>作品管理</button><button data-page="场景管理"><span class="ico">▧</span>场景管理</button><button data-page="故事编辑器" onclick="openStoryChooser()"><span class="ico">⌘</span>故事编辑器</button><button data-page="人物设定" onclick="openCharacterChooser()"><span class="ico">♙</span>人物设定</button><button data-page="创作主页"><span class="ico">⌂</span>创作主页</button><button data-page="收益管理"><span class="ico">￥</span>收益管理</button><button data-page="数据中心"><span class="ico">▥</span>数据中心</button></nav>
 <div class="sidefoot"><div class="cap" style="margin-top:25px">账户</div><nav class="nav"><button data-page="个人中心"><span class="ico">◎</span>个人中心</button></nav><div class="help"><b>需要一些帮助？</b><p>查看创作指南，快速了解如何开始制作你的第一部作品。</p><button onclick="toast('创作指南即将开放')">查看创作指南 ↗</button></div><div class="user"><div class="avatar">B</div><div><b>创作者用户</b><small>普通创作者</small></div></div></div></aside>
-<main class="main"><header class="top"><div>StoryForge　/　<b id="crumb">创作中心</b></div><div class="topright"><span>♧</span><div class="avatar">B</div></div></header>
+<main class="main"><header class="top"><div>StoryForge　/　<b id="crumb">创作中心</b></div><div class="topright"><a class="back-reader" href="/">← 返回阅读</a></div></header>
 <section class="content"><div id="dashboard"><div class="welcome"><div><div class="eyebrow">CREATOR WORKSPACE</div><h1>欢迎回来，开启新的创作</h1><div class="sub">把你的故事，变成值得探索的世界。</div></div><button class="primary" onclick="openWorkModal('create')">＋　新建作品</button></div>
 <div class="stats"><div class="stat"><div class="statlabel">作品总数 <span class="staticon">▤</span></div><div class="num" id="statWorks">0</div><div class="hint">你已创建的作品</div></div><div class="stat"><div class="statlabel">累计阅读 <span class="staticon">◉</span></div><div class="num" id="statReads">0</div><div class="hint"><span class="blue">↑ 12.8%</span> 较上周</div></div><div class="stat"><div class="statlabel">总收藏数 <span class="staticon">♡</span></div><div class="num" id="statFavorites">0</div><div class="hint"><span class="blue">↑ 8.2%</span> 较上周</div></div><div class="stat"><div class="statlabel">累计收益 <span class="staticon">￥</span></div><div class="num" id="statRevenue">¥ 0</div><div class="hint"><span class="red">—</span> 等待更多作品</div></div></div>
 <div class="columns"><div class="panel"><div class="panelhead"><h2>快速开始</h2><button class="link" onclick="toast('更多创作工具将在后续开放')">全部工具 →</button></div><div class="quickgrid">
@@ -213,7 +219,14 @@ function readLocalWorks(){try{return JSON.parse(localStorage.getItem(LOCAL_WORKS
 function writeLocalWorks(items){localStorage.setItem(LOCAL_WORKS_KEY,JSON.stringify(items));}
 function fileAsDataURL(file){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(new Error('读取封面失败'));r.readAsDataURL(file);});}
 function toast(s){const t=document.getElementById('toastbox');t.textContent=s;t.classList.add('show');clearTimeout(window.tt);window.tt=setTimeout(()=>t.classList.remove('show'),2500);}
+const unifiedSite=document.body.hasAttribute('data-unified');
+if(unifiedSite){
+ document.title='灯屿 · 创作者中心';
+ document.querySelector('.brand strong').textContent='灯屿创作者中心';
+ document.querySelector('.brand small').textContent='STORYFORGE';
+}
 function page(p){
+ if(unifiedSite&&p==='个人中心'){location.assign('/profile');return;}
  document.querySelectorAll('[data-page]').forEach(x=>x.classList.toggle('active',x.dataset.page===p));
  document.getElementById('crumb').textContent=p;
  const home=p==='创作中心', works=p==='作品管理', scenes=p==='场景管理', story=p==='故事编辑器', characters=p==='人物设定';
@@ -254,6 +267,7 @@ function render(items){
  body.innerHTML=items.map(w=>`<tr><td><div style="display:flex;align-items:center;gap:10px"><img src="${safe(w.cover_url||'')}" onerror="this.style.display='none'" style="width:38px;height:52px;object-fit:cover;border-radius:5px;background:#f0f4fb"><div><div class="work-title">${safe(w.title||'未命名作品')}</div><div class="work-desc">${safe(w.description||'暂无简介')}</div><div class="work-desc">${(w.tags||[]).map(safe).join(' · ')}</div></div></div></td><td><span class="status ${w.status==='draft'?'draft':''}">${w.status==='published'?'已发布':'草稿'}</span></td><td>${num(w.read_count)}</td><td>${num(w.favorite_count)}</td><td>${dateText(w.created_at)}</td><td><button class="link" data-work-preview="${Number(w.id)}">预览</button>
  ${LOCAL_MODE?'':`<button class="link" data-publish="${Number(w.id)}">${w.status==='published'?'更新发布':'发布'}</button>
  ${w.status==='published'?`<button class="link" data-unpublish="${Number(w.id)}">取消发布</button>`:''}`}
+ ${unifiedSite&&w.status==='published'?`<a class="link" href="/book/${Number(w.id)}">查看作品</a>`:''}
  <button class="danger-link" data-delete="${Number(w.id)}">删除</button></td></tr>`).join('');
  body.querySelectorAll('[data-publish]').forEach(b=>b.onclick=()=>publishWork(b,b.dataset.publish,'published'));
  body.querySelectorAll('[data-unpublish]').forEach(b=>b.onclick=()=>publishWork(b,b.dataset.unpublish,'draft'));
