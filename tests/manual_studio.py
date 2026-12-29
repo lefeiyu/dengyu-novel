@@ -39,10 +39,11 @@ def exercise(root, base, pw):
     page.on('pageerror',lambda e: (errors.append(str(e)), print(e)))
     loc=page.locator
 
-    def open_editor():
+    def open_editor(block=0):
         page.goto(base+'/creator')
         loc('[data-page=故事编辑器]').click()
         loc('[data-story-work]').first.click()
+        loc('#storyMap [data-block]').nth(block).dblclick()
         loc('#tsStudio.on').wait_for()
         assert not loc('#storyPage,#openLibrary,#tsToggleBtn').count()
 
@@ -107,6 +108,8 @@ def exercise(root, base, pw):
     drag('[data-clip^="image|"]',step,0)
     assert chapter()['imageTracks'][0]['startIndex']==1
     drag('[data-clip^="image|"]',-step,0)
+    loc('[data-ts=addnode]').click()
+    click('[data-addcol]')
     drag('[data-clip^="image|"] [data-edge=end]',2*step,0)
     drag('[data-clip^="image|"] [data-edge=start]',step,0)
     field('start',1)
@@ -115,11 +118,8 @@ def exercise(root, base, pw):
     assert image['width']==33 and image['height']==28 and image['name']=='月.webp'
     print('Import, drag, resize, rotate, transform, duplicate, reorder, replace and edges OK')
 
-    def insert(col,text,branch=False):
+    def insert(col,text):
         loc(f'[data-insert-col="{col}"]').click()
-        if branch:
-            loc('#insertPath').select_option('0')
-        loc('#insertContinue').click()
         loc('#nodeTextInput').fill(text)
         click('#saveNodeBtn')
 
@@ -128,12 +128,28 @@ def exercise(root, base, pw):
     loc('[data-clip^="node|"]').nth(1).hover()
     saved(loc('[data-kill^="node|"]').nth(1).click)
     assert chapter()['imageTracks']==[image]
-    insert(1,'北岸的风',True)
+    # Add the lead-in inside the north timeline. Only the north entry changes.
+    loc('[data-ts=close]').click()
+    loc('[data-block]').nth(2).dblclick()
+    loc('[data-ts=addnode]').click()
+    loc('[data-add-kind=text]').click()
+    loc('#nodeTextInput').fill('北岸的风')
+    click('#saveNodeBtn')
     ch=chapter()
-    assert ch['nodes'][1]['choices'][0]['targetId']==ch['nodes'][2]['id']
-    assert ch['nodes'][2]['nextId']=='north' and ch['nodes'][1]['choices'][1]['targetId']=='south'
-    assert ch['imageTracks'][0]['duration']==4
-    loc('.ts-headcell[data-col="2"] b').click()
+    assert ch['nodes'][1]['choices'][0]['targetId']==ch['nodes'][3]['id']
+    assert ch['nodes'][4]['id']=='north' and ch['nodes'][1]['choices'][1]['targetId']=='south'
+    assert ch['imageTracks'][0]==image
+    loc('[data-ts=addnode]').click()
+    loc('[data-add-kind=image]').click()
+    choose('月.webp')
+    field('opacity',70)
+    loc('[data-ts=addnode]').click()
+    click('[data-addcol]')
+    loc('[data-clip="node|north"]').first.hover()
+    page.mouse.down()
+    loc('[data-lane="0"][data-col="1"]').hover()
+    saved(page.mouse.up)
+    loc('.ts-headcell[data-col="0"] b').click()
     loc('[data-ts=addnode]').click()
     loc('[data-add-kind=video]').click()
     loc('#importAsset').set_input_files([root/'风.webm',root/'雨.mp4'])
@@ -147,22 +163,22 @@ def exercise(root, base, pw):
     before=chapter()
     assert api.post(work+'/ai-generate',data=dict(scope='first')).status==409
     assert chapter()==before
-    open_editor()
-    loc('#tsStage[data-col="2"] video').wait_for()
+    open_editor(2)
+    loc('#tsStage[data-col="0"] video').wait_for()
     assert loc('[data-field=opacity]').input_value()=='70'
     assert chapter()==before
     print('Insertion, deletion, branch isolation, AI protection, video replacement and reopen OK')
     loc('[data-ts=play]').click()
-    loc('#tsStage[data-col="3"]').wait_for()
+    loc('#tsStage[data-col="1"]').wait_for()
     loc('[data-ts=play]').click()
-    loc('.ts-headcell[data-col="2"] b').click()
+    loc('.ts-headcell[data-col="0"] b').click()
     loc('[data-ts=try]').click()
     loc('#playerText',has_text='抵达北岸').wait_for()
     page.evaluate('closeStoryPreview()')
     assert api.post(work+'/integrity-check').ok
     assert api.patch(work,data=dict(status='published')).ok
     published=api.get(public).json()
-    film=published['chapters'][0]['nodes'][2]['videoUrl']
+    film=published['chapters'][0]['nodes'][3]['videoUrl']
     assert '_media' not in published and api.get(base+film, headers={'Range':'bytes=0-9'}).status==206
     editor=page
     for width,choice,ending in [(1300,'向北','抵达北岸'),(390,'向北','抵达北岸'),(390,'向南','抵达南岸')]:
@@ -191,18 +207,17 @@ def exercise(root, base, pw):
     assert api.get(base+film).status==404
     page=editor
     loc=page.locator
-    loc('[data-clip^="node|"]').nth(2).hover()
-    saved(loc('[data-kill^="node|"]').nth(2).click)
+    entry=chapter()['nodes'][1]['choices'][0]['targetId']
+    loc(f'[data-clip="node|{entry}"]').hover()
+    saved(loc(f'[data-kill="node|{entry}"]').click)
     assert chapter()['nodes'][1]['choices'][0]['targetId']=='north'
     assert chapter()['imageTracks'][0]['duration']==3
     loc('[data-insert-col]').last.click()
-    loc('#insertType').select_option('dialogue')
-    loc('#insertContinue').click()
     loc('#nodeSpeakerInput').fill('船夫')
     loc('#nodeTextInput').fill('明天见。')
     click('#saveNodeBtn')
     assert chapter()['nodes'][-1]['text']=='明天见。'
-    assert chapter()['nodes'][-2]['type']=='narration'
+    assert chapter()['nodes'][-2]['type']=='narration' and chapter()['nodes'][-1]['type']=='end'
     print('Branch removal and chapter append OK')
     assert not errors, errors
     browser.close()

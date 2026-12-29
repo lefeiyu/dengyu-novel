@@ -43,6 +43,7 @@ def exercise(root, base, pw):
         page.goto(base+'/creator')
         loc('[data-page=故事编辑器]').click()
         loc('[data-story-work]').first.click()
+        loc('#storyMap [data-block]').first.dblclick()
         loc('#tsStudio.on').wait_for()
         assert not loc('#storyPage,#openLibrary,#tsToggleBtn').count()
 
@@ -144,14 +145,18 @@ def exercise(root, base, pw):
     loc('.player-stage .image-layer').first.wait_for()
     compare(bound,layout('.player-stage'))
     page.evaluate('closeStoryPreview()')
-    loc('#tsChSel').select_option('next')
+    loc('[data-ts=close]').click()
+    loc('#mapChapter').select_option('next')
+    loc('[data-block]').first.dblclick()
     assert not loc('#tsStage .image-layer').count()
     loc('#snObject').select_option(hero)
     action('在本幕复用')
     assert loc('#tsStage .image-layer').count()==1
     latest=api.get(work+'/story').json()['story']
     assert latest['chapters'][1]['imageTracks'][0]['sceneNodeId']==hero
-    loc('#tsChSel').select_option('c')
+    loc('[data-ts=close]').click()
+    loc('#mapChapter').select_option('c')
+    loc('[data-block]').first.dblclick()
     compare(bound,layout())
     published=api.patch(work,data=dict(status='published'))
     assert published.ok,published.text()

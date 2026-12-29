@@ -8,8 +8,11 @@ const SceneNodes = (() => {
   const graphs=new WeakMap();
   const identity=()=>({x:50,y:50,scaleX:1,scaleY:1,angle:0,flipX:false,flipY:false,shear:0});
   const imageFields=['x','y','width','height','angle','flipX','flipY','opacity','zIndex','hidden','locked','underCast','assetId'];
+  function timelines(story) {
+    return story.chapters.flatMap(c=>c.flow?c.flow.blocks.map(b=>b.timeline):[c]);
+  }
   function prepare(story) {
-    for(const c of story.chapters) {
+    for(const c of timelines(story)) {
       if(c.id==null||c.id==='') c.id=uid();
       for(const key in kinds) for(const t of c[key]||[]) if(t.id==null||t.id==='') t.id=uid();
     }
@@ -51,7 +54,7 @@ const SceneNodes = (() => {
       this.links=new Map();
       this.refs=new WeakMap();
       for(const n of story.sceneNodes||[]) this.nodes.set(n.nodeId,n);
-      for(const c of story.chapters) {
+      for(const c of timelines(story)) {
         graphs.set(c,this);
         for(const key in kinds) for(const t of c[key]||[]) {
           const d=describe(c,key,t);
@@ -111,11 +114,11 @@ const SceneNodes = (() => {
     }
     owner(n) {
       if(n.scope==='Global') return null;
-      return this.story.chapters.find(c=>n.scope==='Chapter'?c.id===n.scopeId:
+      return timelines(this.story).find(c=>n.scope==='Chapter'?c.id===n.scopeId:
         c.nodes?.some(t=>t.id===n.scopeId && (!n.sceneChapter || c.id===n.sceneChapter)));
     }
     covers(n,c,scene) {
-      return n.scope==='Global'||(this.owner(n)===c && (n.scope!=='Scene'||scene?.id===n.scopeId));
+      return n.scope==='Global'||(this.owner(n)?.id===c.id && (n.scope!=='Scene'||scene?.id===n.scopeId));
     }
     state(n,c,scene) {
       const chain=this.ancestors(n);
@@ -126,7 +129,7 @@ const SceneNodes = (() => {
     changeScope(n,scope,c,scene) {
       if(!['Global','Chapter','Scene'].includes(scope)) throw Error('未知范围');
       if(scope==='Scene' && !scene?.id) throw Error('请选择有剧情的分镜');
-      if(scope!=='Global' && this.links.get(n.nodeId)?.some(link=>link.c!==c))
+      if(scope!=='Global' && this.links.get(n.nodeId)?.some(link=>link.c.id!==c.id))
         throw Error('已有跨章片段，请先移除其他章节的片段');
       n.scope=scope;
       n.scopeId=scope==='Scene'?scene.id:scope==='Chapter'?c.id:this.story.sceneId;
@@ -135,13 +138,13 @@ const SceneNodes = (() => {
     }
     canBind(n,p) {
       if(this.ancestors(p).includes(n)) return false;
-      return p.scope==='Global'||(n.scope!=='Global' && this.owner(n)===this.owner(p) &&
+      return p.scope==='Global'||(n.scope!=='Global' && this.owner(n)?.id===this.owner(p)?.id &&
         (p.scope==='Chapter'||(n.scope==='Scene'&&n.scopeId===p.scopeId)));
     }
     addClip(n,c,start,place) {
       const source=this.links.get(n.nodeId)?.[0];
       if(!source||source.key==='nodes') throw Error('请选择素材对象');
-      if(n.scope!=='Global' && this.owner(n)!==c) throw Error('跨章使用需设为全局');
+      if(n.scope!=='Global' && this.owner(n)?.id!==c.id) throw Error('跨章使用需设为全局');
       const links=this.links.get(n.nodeId);
       if(links.some(l=>l.c===c && +l.t.startIndex<=start && start<+l.t.startIndex+Number(l.t.duration||1)))
         throw Error('本幕已有该对象');

@@ -64,6 +64,8 @@ def reachable(nodes):
     # A loop can revisit a choice with different options after a flag changes.
     indices = {n["id"]: i for i, n in enumerate(nodes)}
     def linear(i):
+        if nodes[i].get('flowStop'):
+            return indices.get(nodes[i].get('flowSkipId'), len(nodes))
         i += 1
         while i < len(nodes) and nodes[i].get("branchOnly"):
             i += 1
@@ -96,24 +98,33 @@ def reachable(nodes):
                     pending.append((indices[c["targetId"]], apply_effects(c, flags)))
             if available:
                 continue
-        pending.append((indices[n["nextId"]] if n.get("nextId") else linear(i), flags))
+        if n.get("nextId") or not n.get("flowStop"):
+            pending.append((indices[n["nextId"]] if n.get("nextId") else linear(i), flags))
     # Keep jump destinations for skipped nodes, but never their draft text.
     targets = {nodes[i]["choices"][j]["targetId"] for i, j in choices}
+    targets.update(n["flowSkipId"] for n in nodes if n.get("flowSkipId"))
     targets.update(nodes[i]["nextId"] for i in visible if nodes[i].get("nextId"))
     for i, n in enumerate(nodes):
         if i not in visible:
-            nodes[i] = {"id": n["id"]} if n["id"] in targets else {}
+            nodes[i] = {k:n[k] for k in ('flowStop','flowSkipId') if k in n}
+            if n['id'] in targets:
+                nodes[i]['id']=n['id']
         elif n["type"] == "choice":
             n["choices"] = [c for j, c in enumerate(n["choices"]) if (i, j) in choices]
     return visible
 
 
 def chapter(data):
+    graph = data.get('storyGraph')
+    if graph:
+        start = next((b for b in graph['blocks'] if b['id']==graph['startId']), None)
+        if not start or not start['ids'] or data['nodes'][0]['id'] != start['ids'][0]:
+            raise ValueError
     nodes = []
     ids = set()
     timeline = any(n.get("timelineCol") is not None for n in data["nodes"])
     for index, raw in enumerate(data["nodes"]):
-        n = pick(raw, "id type speaker text title sceneId sceneNodeId lane order nextId branchOnly videoId")
+        n = pick(raw, "id type speaker text title sceneId sceneNodeId lane order nextId branchOnly videoId flowStop flowSkipId")
         n.update(flag_rules(raw))
         if timeline:
             col = raw.get("timelineCol")

@@ -24,7 +24,7 @@ const NodePanel=(()=>{
     try {
       timelineUI.stopPlay();
       const {draft,result}=SceneNodes.Graph.edit(storyData,g=>{
-        const c=g.story.chapters.find(x=>x.id===activeChapterId);
+        const c=StoryMap.timeline(g.story);
         return command(g,g.get(selected),c,scene(c));
       });
       storyData=draft;
@@ -42,7 +42,7 @@ const NodePanel=(()=>{
     if(chapterId!==c.id) {reset();chapterId=c.id;}
     panel.ontoggle=()=>{if(panel.open) render();};
     if(!panel.open) return;
-    const nodes=[...g.nodes.values()].filter(n=>n.scope==='Global'||g.owner(n)===c);
+    const nodes=[...g.nodes.values()].filter(n=>n.scope==='Global'||g.owner(n)?.id===c.id);
     const n=nodes.find(x=>x.nodeId===selected)||g.refs.get(scene(c))||nodes[0];
     root.replaceChildren();
     if(!n) {root.textContent='请先添加内容';return;}

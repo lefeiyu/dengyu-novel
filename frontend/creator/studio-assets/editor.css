@@ -51,7 +51,6 @@
 #tsStudio .ts-top [data-ts=addnode]{background:#275dd6;color:white;border-color:#275dd6}
 #tsStudio .ts-top [data-ts=close]{border:0;color:#60718b}
 #tsStudio .ts-top [data-ts=close]:after{content:"";border-right:1px solid #e2e7ef;margin-left:18px}
-#tsStudio .ts-chapter-sel{max-width:22vw;border:0;background:#f1f5fa}
 #tsStudio .ts-transport{display:flex;gap:3px}
 #tsStudio .ts-meta .ts-transport button{background:transparent;border:0;padding:5px 10px}
 #tsStudio .ts-meta .ts-transport button:hover{background:#e0eaff}

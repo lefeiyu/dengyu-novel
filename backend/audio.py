@@ -36,6 +36,9 @@ def publish_audio(data, chapter, work_id, files):
         if not isinstance(tracks, list):
             raise HTTPException(400, "音轨格式不正确")
         for track in tracks:
+            # Split clips reserve lanes across blocks without restarting audio.
+            if isinstance(track, dict) and track.get("flowContinuation") is True:
+                continue
             try:
                 start = number(track.get("startIndex", 0), 2**31 - 1)
                 action = track.get("action", "play")

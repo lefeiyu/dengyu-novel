@@ -35,6 +35,7 @@ def exercise(base, pw):
         page.goto(base+'/creator')
         loc('[data-page=故事编辑器]').click()
         loc('[data-story-work]').first.click()
+        loc('#storyMap [data-block]').first.dblclick()
         loc('#tsStudio.on').wait_for()
 
     def saved(action):
@@ -50,7 +51,7 @@ def exercise(base, pw):
     assert box['width'] >= 150 and box['height'] >= 44
     loc('.ts-headcell[data-col="1"] b').click()
     loc('[data-ts=addnode]').click()
-    loc('[data-add-kind=narration]').click()
+    loc('[data-add-kind=text]').click()
     loc('#nodeTextInput').fill('汽笛响了')
     c = saved(loc('#saveNodeBtn').click)
     assert c['nodes'][0]['lane'] == 2 and c['laneCount'] == 3, c
@@ -77,13 +78,13 @@ def exercise(base, pw):
     loc('[data-lane="1"][data-col="1"] [data-clip="node|last"]').wait_for()
     assert chapter() == c and not errors
     loc('[data-lane-add="0"]').click()
-    loc('[data-add-kind=narration]').click()
+    loc('[data-add-kind=text]').click()
     loc('[data-lane="0"][data-col="0"]').click()
     loc('#nodeTextInput').fill('站台')
     c = saved(loc('#saveNodeBtn').click)
     assert c['nodes'][0]['lane'] == 0
     loc('[data-lane-add="0"]').click()
-    loc('[data-add-kind=narration]').click()
+    loc('[data-add-kind=text]').click()
     loc('[data-lane="0"][data-col="0"] .clip').click()
     loc('#nodeTextInput').fill('月台')
     c = saved(loc('#saveNodeBtn').click)

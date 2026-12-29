@@ -1,6 +1,7 @@
 """Exercise the real five-agent orchestration offline, in an isolated database."""
 import json
 import os
+import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -46,6 +47,13 @@ def run(root):
         status = client.get("/api/ai/jobs/" + job["job_id"]).json()
         assert status["status"] == "completed", status
         assert roles == {"story", "writer", "director", "art", "engineer", "architect"}
+        original = client.get(path + "/story").json()["story"]
+        converted = json.loads(subprocess.run(
+            ["node", "tests/story_flow.cjs", "--roundtrip"], text=True,
+            input=json.dumps(original), capture_output=True, check=True).stdout)
+        assert len(converted["chapters"][0]["storyGraph"]["blocks"]) >= 3
+        assert converted["characters"] == original["characters"]
+        assert client.put(path + "/story", json={"story":converted}).is_success
         assert client.patch(path, json={"status": "published"}).is_success
         book = public.get(f"/api/reader/works/{work['id']}").json()
         ch = book["chapters"][0]

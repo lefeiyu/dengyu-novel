@@ -13,7 +13,6 @@ const Studio = (() => {
   const frameFor = t => [...$('tsStage').querySelectorAll('.image-layer')].find(el => el.dataset.key === String(t.id));
   const trackKeys = [...Object.values(visualTracks),'cgTracks','effectTracks','bgmTracks','sfxTracks'];
   const label = n => n ? (n.title || nodeTypeName(n.type)) + ' · ' + (n.text || '').slice(0,24) : '未连接';
-  const flagEnd = n => ['end','ending'].includes(n.type);
   function show(title, body) {
     timelineUI.stopPlay();
     dialog.innerHTML = `<header><strong>${title}</strong><button id="studioClose">关闭</button></header>${body}<p id="studioError" role="alert"></p>`;
@@ -28,20 +27,15 @@ const Studio = (() => {
   }
 
   // Selection belongs to this browser. Never include it in a publication.
-  const viewKey=()=> 'sf.studio.view.'+activeStoryWork.id;
+  const viewKey=()=> 'sf.studio.view.'+activeStoryWork.id+'.'+StoryMap.current().id;
   function readView() {
     try { return JSON.parse(localStorage.getItem(viewKey())) || {}; }
     catch { return {}; }
   }
-  function restoreChapter() {
-    const view=readView();
-    const c=storyData.chapters.find(c=>c.id===view.chapter);
-    if(c) activeChapterId=c.id;
-  }
   function restore(id=activeChapterId) {
     const view=readView();
     selected=view.chapter===id?view.selected:null;
-    const nodes=storyData.chapters.find(c=>c.id===id)?.nodes||[];
+    const nodes=chapter().nodes;
     const index=nodes.findIndex(n=>n.id===view.scene);
     if(view.chapter===id && index>=0) return timelineBeat(nodes[index],index);
     return view.chapter===id && Number.isInteger(view.col)?view.col:0;
@@ -71,37 +65,15 @@ const Studio = (() => {
     });
   }
   function insertAfter(index) {
-    const {nodes} = chapter(), source = nodes[index];
-    const branch = source.type === 'choice';
-    const next = nodes[followingIndex(nodes,index)];
-    show('插入分镜', `<p>插在「${safe(label(source))}」之后</p>
-      ${branch ? '<label>仅修改这条分支<select id="insertPath"><option value="">请选择选项和目标</option></select></label>'
-        : flagEnd(source) ? '<p>追加将把此结局改为旁白，保留文字并继续剧情。</p>'
-        : '<p>顺序播放 → '+safe(next ? label(next) : '章节末尾')+'</p>'}
-      <label>节点类型<select id="insertType"><option value="narration">旁白</option><option value="dialogue">角色对话</option>
-      <option value="choice">互动选项</option><option value="end">结局</option></select></label>
-      <p>保存后在当前画面点 ＋ 叠加图片，或从「添加」选择 CG 视频。</p>
-      <button class="accent" id="insertContinue">编辑新节点</button>`);
-    if (branch) source.choices.forEach((o,i) => {
-      const target = nodes.find(n => n.id === o.targetId);
-      $('insertPath').add(new Option(o.text+' → '+label(target), i));
-    });
-    $('insertContinue').onclick = () => {
-      if (branch && !$('insertPath').value) return $('studioError').textContent = '请选择要插入的分支';
-      const edge = branch ? source.choices[+$('insertPath').value] : null;
-      if (edge && !nodes.some(n => n.id === edge.targetId)) return $('studioError').textContent='请先连接该选项的原目标';
-      pending = {source,edge};
-      dialog.close();
-      addStoryNode($('insertType').value);
-      const first=document.querySelector('[data-choice-target]');
-      if($('insertType').value==='choice' && first) first.value=edge?.targetId||next?.id||'';
-    };
+    pending={source:chapter().nodes[index]};
+    dialog.close();
+    addStoryNode();
   }
 
   // Splitting a beat keeps its original media on both halves. Otherwise
   // expand only clips spanning the insertion and shift later clips intact.
   function commitInsert(node) {
-    const c = chapter(), {source,edge} = pending;
+    const c = chapter(), {source} = pending;
     const index = c.nodes.indexOf(source);
     const count = window.__tsCount(c);
     c.nodes.forEach((n,i) => n.timelineCol = timelineBeat(n,i));
@@ -118,16 +90,6 @@ const Studio = (() => {
     c.timelineColumnCount = count + amount;
     node.timelineCol = col;
     node.lane = source.lane ?? 0;
-    if (flagEnd(source)) {
-      source.type = 'narration';
-      source.source_type='author_edited';
-    }
-    if (edge || source.nextId) {
-      node.nextId = edge ? edge.targetId : source.nextId;
-      node.branchOnly = true;
-      if (edge) edge.targetId = node.id;
-      else source.nextId = node.id;
-    }
     c.nodes.splice(index+1,0,node);
     selected = null;
     if ($('tsStudio')?.classList.contains('on')) timelineUI.select(col);
@@ -136,16 +98,6 @@ const Studio = (() => {
   function removeNode(id) {
     const c = chapter(), index = c.nodes.findIndex(n => n.id===id);
     if (index < 0) return false;
-    const target = c.nodes[followingIndex(c.nodes,index)]?.id;
-    const links = c.nodes.flatMap(n => [n,...(n.choices||[])]);
-    if (!target && links.some(o => o.nextId===id || o.targetId===id)) {
-      toast('该节点仍有分支指向，请先更改目标');
-      return false;
-    }
-    for (const link of links) {
-      if (link.targetId===id) link.targetId=target;
-      if (link.nextId===id) link.nextId=target;
-    }
     const count = window.__tsCount(c);
     c.nodes.forEach((n,i) => n.timelineCol = timelineBeat(n,i));
     const col = c.nodes.splice(index,1)[0].timelineCol;
@@ -507,6 +459,6 @@ const Studio = (() => {
     drawMedia($('tsStage'),c,col,node,{asset:id=>url(activeStoryWork.id,id),edit:true});
     decorate();
   }
-  return {restore,restoreChapter,order,sceneItems,addImage,video,select,preview,insertAfter,insertAt,commitInsert,removeNode,url,focus:id=>selected=id,
+  return {restore,order,sceneItems,addImage,video,select,preview,insertAfter,insertAt,commitInsert,removeNode,url,focus:id=>selected=id,
     inserting:()=>!!pending,cancelInsert:()=>pending=null};
 })();

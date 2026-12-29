@@ -30,7 +30,9 @@ function applyEffects(item, flags) {
 }
 
 function nextVisible(nodes, index, flags) {
+  let remaining=nodes.length;
   while (index < nodes.length) {
+    if(!remaining--) return nodes.length;
     if (nodes[index].type && meetsConditions(nodes[index], flags)) break;
     index = linearIndex(nodes, index);
   }
@@ -39,11 +41,16 @@ function nextVisible(nodes, index, flags) {
 
 // Explicit branch entries are reached by ID only, never by falling through.
 function linearIndex(nodes, index) {
+  if(nodes[index]?.flowStop) {
+    const skip=nodes[index].flowSkipId;
+    const i=skip?nodes.findIndex(n=>n.id===skip):-1;
+    return i<0?nodes.length:i;
+  }
   do { index++; } while (nodes[index]?.branchOnly);
   return index;
 }
 function followingIndex(nodes, index) {
   const id = nodes[index]?.nextId;
   const target = id ? nodes.findIndex(n => n.id === id) : -1;
-  return target < 0 ? linearIndex(nodes, index) : target;
+  return target < 0 ? (nodes[index]?.flowStop ? nodes.length : linearIndex(nodes,index)) : target;
 }

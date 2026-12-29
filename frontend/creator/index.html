@@ -25,7 +25,7 @@
 
 .node-source{font-size:9px;line-height:1.55;color:#8390a4;margin-top:7px;padding-top:6px;border-top:1px dashed #e6ebf2}
 .adaptation-report-panel{border:1px solid #dce7f7;background:#f7faff;border-radius:10px;padding:13px 15px;margin:0 0 15px;color:#40516b}.adaptation-report-panel h4{font-size:12px;margin:0 0 8px;color:#1e3558}.adaptation-report-stats{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}.adaptation-report-stats span{font-size:10px;padding:5px 8px;border-radius:6px;background:#fff;border:1px solid #e2e9f3}.adaptation-report-issue{font-size:10px;line-height:1.6;padding:5px 0;border-top:1px solid #e7edf6;color:#7b4a22}.adaptation-report-good{font-size:10px;color:#16845b}
-.story-modal-list{display:grid;gap:9px}.story-work-option{display:flex;gap:12px;align-items:center;padding:11px;border:1px solid var(--line);border-radius:9px;background:white;text-align:left;width:100%}.story-work-option:hover{border-color:#a9c3ff;background:#fbfdff}.story-work-option img{width:48px;height:64px;object-fit:cover;border-radius:5px;background:#eef2f8}.story-work-option strong{display:block;font-size:12px}.story-work-option small{display:block;color:var(--muted);font-size:10px;margin-top:5px}.story-editor-modal .form-field select{width:100%;border:1px solid #dfe6f0;border-radius:8px;padding:10px;font:inherit;font-size:12px;background:white}.choice-editor-row{display:grid;grid-template-columns:1.2fr 1fr 1fr 1fr 1fr 1fr auto;gap:7px;margin:7px 0}.choice-editor-row input,.choice-editor-row select{min-width:0;border:1px solid #dfe6f0;border-radius:7px;padding:9px;font:inherit;font-size:11px}.choice-editor-row button{border:0;background:#fff0f0;color:var(--r);border-radius:7px;padding:0 9px}.story-no-works{padding:28px;text-align:center;color:var(--muted);font-size:11px}.story-no-works button{margin-top:12px}@media(max-width:600px){.choice-editor-row{grid-template-columns:1fr}}
+.story-modal-list{display:grid;gap:9px}.story-work-option{display:flex;gap:12px;align-items:center;padding:11px;border:1px solid var(--line);border-radius:9px;background:white;text-align:left;width:100%}.story-work-option:hover{border-color:#a9c3ff;background:#fbfdff}.story-work-option img{width:48px;height:64px;object-fit:cover;border-radius:5px;background:#eef2f8}.story-work-option strong{display:block;font-size:12px}.story-work-option small{display:block;color:var(--muted);font-size:10px;margin-top:5px}.story-editor-modal .form-field select{width:100%;border:1px solid #dfe6f0;border-radius:8px;padding:10px;font:inherit;font-size:12px;background:white}.story-no-works{padding:28px;text-align:center;color:var(--muted);font-size:11px}.story-no-works button{margin-top:12px}@media(max-width:600px){}
 
 
 /* Character studio */
@@ -95,17 +95,18 @@ body[data-unified] .back-reader{display:inline-flex;align-items:center;padding:9
  <div id="sceneGrid" class="scene-grid"></div>
  <div class="scene-tip">提示：像素风图片会保留原始像素尺寸，不会自动放大或压缩。Aseprite 源文件会作为素材保存；如需在剧情中直接预览和使用，建议同时导出 PNG 图片。</div>
 </div>
-<dialog id="reportDialog">
-<header><strong>剧情质量与完整性</strong><button class="outline" onclick="this.closest('dialog').close()">关闭</button></header>
-<div id="adaptationReportPanel" class="adaptation-report-panel"></div>
-<button class="primary" id="runIntegrityCheckBtn">运行完整性检查</button>
-</dialog>
+
 
 <div class="character-page" id="characterPage">
  <div class="character-head"><div><div class="eyebrow">CHARACTER LIBRARY</div><h1>人物设定</h1><div class="sub">为这部作品建立角色档案、人物立绘、表情资源与专属对话样式。</div><div class="character-workline"><img id="characterWorkCover" alt=""><span id="characterWorkMeta">尚未选择作品</span><button class="link" onclick="openCharacterChooser()">切换作品</button></div></div><button class="primary" onclick="createCharacter()">＋ 创建角色</button></div>
  <div id="characterGrid" class="character-grid"></div>
 </div>
 </section></main></div>
+<dialog id="reportDialog">
+<header><strong>剧情质量与完整性</strong><button class="outline" onclick="this.closest('dialog').close()">关闭</button></header>
+<div id="adaptationReportPanel" class="adaptation-report-panel"></div>
+<button class="primary" id="runIntegrityCheckBtn">运行完整性检查</button>
+</dialog>
 
 <div class="modal-backdrop" id="mediaTrackBackdrop" onclick="if(event.target===this)closeMediaTrackModal()"><section class="modal" role="dialog" aria-modal="true" style="width:min(560px,100%)"><div class="modal-head"><div><span class="mode-badge" id="mediaTrackBadge">背景图片轨道</span><h2 id="mediaTrackTitle">添加背景图片节点</h2><p>选择素材与覆盖范围，起始幕和结束幕均包含在内。</p></div><button class="modal-close" onclick="closeMediaTrackModal()">×</button></div><div class="modal-body"><div class="form-field"><label>图片素材</label><select class="media-modal-select" id="mediaAssetSelect"></select></div>
 <div class="range-fields">
@@ -129,7 +130,7 @@ body[data-unified] .back-reader{display:inline-flex;align-items:center;padding:9
  </div><footer class="character-editor-foot"><small>保存后，角色会出现在当前作品的人物列表中。</small><div class="character-editor-actions"><button class="modal-secondary" onclick="closeCharacterEditor()">取消</button><button class="modal-submit" id="saveCharacterBtn" onclick="saveCharacter()">保存角色</button></div></footer></section></div>
 
 <div class="modal-backdrop" id="storyChooserBackdrop" onclick="if(event.target===this)closeStoryChooser()"><section class="modal" role="dialog" aria-modal="true" style="width:min(600px,100%)"><div class="modal-head"><div><span class="mode-badge">STORY PROJECT</span><h2>选择要编辑的作品</h2><p>每部作品都有独立的章节、时间线和互动分支。</p></div><button class="modal-close" onclick="closeStoryChooser()">×</button></div><div class="modal-body"><div class="story-modal-list" id="storyWorkList"></div></div><div class="modal-foot"><span class="modal-note">还没有作品？先创建一部作品。</span><button class="modal-secondary" onclick="closeStoryChooser()">关闭</button><button class="modal-submit" onclick="closeStoryChooser();openWorkModal('create')">＋ 新建作品</button></div></section></div>
-<div class="modal-backdrop" id="storyNodeBackdrop" onclick="if(event.target===this)closeNodeModal()"><section class="modal story-editor-modal" role="dialog" aria-modal="true" style="width:min(650px,100%)"><div class="modal-head"><div><span class="mode-badge" id="nodeModalBadge">剧情节点</span><h2 id="nodeModalTitle">编辑节点</h2><p>编辑文字与互动选项。背景和立绘请在素材轨道中设置。</p></div><button class="modal-close" onclick="closeNodeModal()">×</button></div><div class="modal-body"><div class="form-field"><label>节点标题</label><input id="nodeTitleInput" maxlength="100" placeholder="例如：主角抵达魔法学院"></div><div class="form-field" id="nodeSpeakerField"><label>说话角色</label><input id="nodeSpeakerInput" maxlength="60" list="storyCharacterNames" placeholder="例如：艾琳 / 旁白"><datalist id="storyCharacterNames"></datalist></div><div class="form-field" id="nodeTextField"><label>剧情内容</label><textarea id="nodeTextInput" maxlength="5000" placeholder="写下这一段发生的事情或角色说的话……"></textarea></div><div class="form-field" id="nodeChoicesField" style="display:none"><label>玩家可以选择的选项</label><div class="form-help">每个选项可设置状态条件与 Flag 效果。示例：设置 trust_baimu；后续节点即可按该状态显示不同内容。</div><div id="nodeChoicesEditor"></div><button type="button" class="outline" id="addChoiceOptionBtn">＋ 添加选项</button><div class="form-help">每个选项可以连接到本章节中的某个剧情节点；目标节点可稍后创建。</div></div><div class="form-help" id="nodeModalError" style="display:none;color:var(--r)"></div></div><div class="modal-foot"><button class="modal-secondary" onclick="closeNodeModal()">取消</button><button class="modal-submit" id="saveNodeBtn">保存节点</button></div></section></div>
+<div class="modal-backdrop" id="storyNodeBackdrop" onclick="if(event.target===this)closeNodeModal()"><section class="modal story-editor-modal" role="dialog" aria-modal="true" style="width:min(650px,100%)"><div class="modal-head"><div><span class="mode-badge" id="nodeModalBadge">剧情节点</span><h2 id="nodeModalTitle">编辑节点</h2><p>说话人可留空。分支与结局在剧情导图中设置。</p></div><button class="modal-close" onclick="closeNodeModal()">×</button></div><div class="modal-body"><div class="form-field"><label>文本标题（可选）</label><input id="nodeTitleInput" maxlength="100" placeholder="例如：主角抵达魔法学院"></div><div class="form-field" id="nodeSpeakerField"><label>说话角色</label><input id="nodeSpeakerInput" maxlength="60" list="storyCharacterNames" placeholder="例如：艾琳 / 旁白"><datalist id="storyCharacterNames"></datalist></div><div class="form-field" id="nodeTextField"><label>剧情内容</label><textarea id="nodeTextInput" maxlength="5000" placeholder="写下这一段发生的事情或角色说的话……"></textarea></div><div class="form-help" id="nodeModalError" style="display:none;color:var(--r)"></div></div><div class="modal-foot"><button class="modal-secondary" onclick="closeNodeModal()">取消</button><button class="modal-submit" id="saveNodeBtn">保存文本</button></div></section></div>
 <div class="modal-backdrop" id="workModalBackdrop" onclick="if(event.target===this)closeWorkModal()">
  <section class="modal" role="dialog" aria-modal="true" aria-labelledby="workModalTitle">
   <div class="modal-head"><div><span class="mode-badge" id="workModeBadge">新建作品</span><h2 id="workModalTitle">创建你的新作品</h2><p>填写作品资料，之后可以在作品管理中继续编辑。</p></div><button class="modal-close" onclick="closeWorkModal()" aria-label="关闭">×</button></div>
@@ -231,6 +232,9 @@ body[data-unified] .back-reader{display:inline-flex;align-items:center;padding:9
 
 <link rel="stylesheet" href="../shared/media.css">
 <link rel="stylesheet" href="studio-assets/editor.css">
+<link rel="stylesheet" href="studio-assets/story-map.css">
+<script defer src="studio-assets/story-flow.js"></script>
+<script defer src="studio-assets/story-map.js"></script>
 <script src="../shared/playback.js"></script>
 <script src="../shared/nodes.js"></script>
 <script src="../shared/media.js"></script>
@@ -491,22 +495,22 @@ document.getElementById('addSceneBtn').addEventListener('click',openSceneModal);
 
 // Story editor: per-work chapter timeline and branching nodes.
 const STORY_LOCAL_PREFIX='storyforge_story_v1_';
-let activeStoryWork=null, storyData=null, activeChapterId=null, editingNodeId=null, pendingNodeType='narration', storyScenes=[];
+let activeStoryWork=null, storyData=null, activeChapterId=null, editingNodeId=null, storyScenes=[];
 const makeId=prefix=>prefix+'_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,7);
 function defaultStory(){const id=makeId('chapter');return {version:1,chapters:[{id,title:'第一章',nodes:[]}],updated_at:new Date().toISOString()};}
 function localStoryKey(workId){return STORY_LOCAL_PREFIX+String(workId);}
 async function getStory(workId){if(LOCAL_MODE){try{return JSON.parse(localStorage.getItem(localStoryKey(workId))||'null')||defaultStory();}catch(_){return defaultStory();}}const r=await apiFetch('/api/works/'+encodeURIComponent(workId)+'/story');return r.story||defaultStory();}
 // Serialize draft writes, otherwise a slow earlier drag can overwrite a later edit.
 let storyWrite=Promise.resolve();
-async function persistStory(showToast=true){if(!activeStoryWork||!storyData)return;storyData.updated_at=new Date().toISOString();if(LOCAL_MODE){localStorage.setItem(localStoryKey(activeStoryWork.id),JSON.stringify(storyData));}else{const path='/api/works/'+encodeURIComponent(activeStoryWork.id)+'/story';
-const body=JSON.stringify({story:storyData});
+async function persistStory(showToast=true){if(!activeStoryWork||!storyData)return;StoryMap.timelineWrite();storyData.updated_at=new Date().toISOString();const draft=StoryFlow.pack(storyData);if(LOCAL_MODE){localStorage.setItem(localStoryKey(activeStoryWork.id),JSON.stringify(draft));}else{const path='/api/works/'+encodeURIComponent(activeStoryWork.id)+'/story';
+const body=JSON.stringify({story:draft});
 storyWrite=storyWrite.catch(()=>{}).then(()=>apiFetch(path,{method:'PUT',body}));
 await storyWrite;}if(showToast)toast('故事结构已保存');}
 async function openStoryChooser(){try{document.querySelector('#storyChooserBackdrop .modal-head h2').textContent='选择要编辑的作品';document.querySelector('#storyChooserBackdrop .modal-head p').textContent='每部作品都有独立的章节、时间线和互动分支。';await loadWorks();const list=document.getElementById('storyWorkList');if(!allWorks.length){list.innerHTML='<div class="story-no-works">你还没有创建作品。<br>先创建作品，再开始编排故事。<br><button class="primary" onclick="closeStoryChooser();openWorkModal(\'create\')">＋ 创建第一部作品</button></div>';}else{list.innerHTML=allWorks.map(w=>`<button class="story-work-option" data-story-work="${safe(w.id)}"><img src="${safe(w.cover_url||'')}" onerror="this.style.visibility='hidden'" alt=""><span style="flex:1;min-width:0"><strong>${safe(w.title||'未命名作品')}</strong><small>${safe((w.tags||[]).join(' · ')||'未设置标签')} · ${w.status==='published'?'已发布':'草稿'}</small><small>${safe(w.description||'暂无简介')}</small></span><span style="color:var(--b);font-size:11px">进入 →</span></button>`).join('');list.querySelectorAll('[data-story-work]').forEach(b=>b.addEventListener('click',()=>enterStoryEditor(b.dataset.storyWork)));}document.getElementById('storyChooserBackdrop').classList.add('show');}catch(e){toast('读取作品失败：'+e.message);}}
 function closeStoryChooser(){document.getElementById('storyChooserBackdrop').classList.remove('show');}
-async function enterStoryEditor(workId){const work=allWorks.find(w=>String(w.id)===String(workId));if(!work)return;closeStoryChooser();activeStoryWork=work;try{storyData=await getStory(workId);if(!storyData.chapters?.length)storyData=defaultStory();SceneNodes.prepare(storyData);NodePanel.reset();storyData.chapters.forEach(ensureChapterTracks);activeChapterId=storyData.chapters[0].id;await loadStoryScenes();storyData.chapters.forEach(c=>{detachScenes(c);Studio.order(c);TimelineLanes.repair(c);});Studio.restoreChapter();window.__tsOpen();}catch(e){toast('打开故事失败：'+e.message);}}
+async function enterStoryEditor(workId){const work=allWorks.find(w=>String(w.id)===String(workId));if(!work)return;closeStoryChooser();activeStoryWork=work;try{storyData=await getStory(workId);if(!storyData.chapters?.length)storyData=defaultStory();SceneNodes.prepare(storyData);NodePanel.reset();storyData.chapters.forEach(ensureChapterTracks);activeChapterId=storyData.chapters[0].id;await loadStoryScenes();storyData.chapters.forEach(c=>{detachScenes(c);Studio.order(c);TimelineLanes.repair(c);});StoryMap.open();}catch(e){toast('打开故事失败：'+e.message);}}
 async function loadStoryScenes(){try{storyScenes=LOCAL_MODE?await localSceneRequest('readonly'):await apiFetch('/api/scenes');}catch(_){storyScenes=[];}}
-function activeChapter(){return storyData?.chapters?.find(c=>c.id===activeChapterId)||storyData?.chapters?.[0];}
+function activeChapter(){return StoryMap.timeline()||StoryMap.chapter();}
 function nodeTypeName(t){return ({scene:'场景切换',narration:'旁白',dialogue:'角色对话',choice:'互动选项',end:'结局',ending:'结局'})[t]||'剧情节点';}
 // 旧作品按节点关联场景。只在打开编辑器时转换，预览不回写作品。
 const visualTracks = {background:'backgroundTracks', character:'characterTracks',image:'imageTracks'};
@@ -544,20 +548,39 @@ function ensureChapterTracks(ch){if(!Array.isArray(ch.backgroundTracks))ch.backg
 }
 function renderStoryEditor(){
   if(!storyData || !activeStoryWork)return;
-  storyData.chapters.forEach(ensureChapterTracks);
+  ensureChapterTracks(activeChapter());
   if(document.getElementById('tsStudio')?.classList.contains('on')) timelineUI.refresh();
   if(document.getElementById('reportDialog').open) renderAdaptationReport(activeChapter());
 }
 function renderAdaptationReport(ch){const panel=document.getElementById('adaptationReportPanel');if(!panel)return;const report=storyData?.adaptationReport?.chapters?.find(x=>x.chapter===ch.title)||{};const issues=report.issues||[];const longOnes=report.long_narrations||[];const integrity=storyData?.integrity;const integrityIssues=(integrity?.issues||[]).filter(x=>!x.chapter||x.chapter===ch.title);const modelIssues=(integrity?.model_review?.issues||[]).filter(x=>!x.chapter||x.chapter===ch.title);if(!integrity&&!Object.keys(report).length){panel.style.display='none';panel.innerHTML='';return;}panel.style.display='block';panel.innerHTML=`<h4>剧情质量与完整性检查 · ${safe(ch.title)}</h4>${integrity?`<div class="adaptation-report-stats"><span>完整性状态 ${safe(integrity.status||'待检查')}</span><span>错误 ${Number(integrity.summary?.errors)||0}</span><span>警告 ${Number(integrity.summary?.warnings)||0}</span><span>原文引证核验 ${Number(integrity.summary?.source_quotes_verified)||0}</span></div>${integrityIssues.slice(0,20).map(x=>`<div class="adaptation-report-issue">[${safe(x.severity)}] ${safe(x.node_id||'')} · ${safe(x.message||'')}${x.suggestion?`<div class="form-help">建议：${safe(x.suggestion)}</div>`:''}</div>`).join('')}${modelIssues.slice(0,12).map(x=>`<div class="adaptation-report-issue">[AI审核/${safe(x.layer||'待分类')}] ${safe(x.node_id||'')} · ${safe(x.message||'')}${x.suggestion?`<div class="form-help">建议：${safe(x.suggestion)}</div>`:''}</div>`).join('')}`:'<div class="form-help">尚未运行剧情完整性检查。点击上方「运行完整性检查」开始检查。</div>'}${Object.keys(report).length?`<div class="adaptation-report-stats"><span>剧情事件 ${Number(report.event_count)||0}</span><span>场景 ${Number(report.scene_count)||0}</span><span>节点 ${Number(report.node_count)||0}</span><span>旁白 ${Number(report.narration_count)||0}</span><span>对白 ${Number(report.dialogue_count)||0}</span><span>互动 ${Number(report.choice_count)||0}</span></div>${longOnes.map(x=>`<div class="adaptation-report-issue">旁白偏长：${safe(x.title||x.node_id)}（${Number(x.length)||0}字）</div>`).join('')}${issues.map(x=>`<div class="adaptation-report-issue">${safe(x.message||'需要检查的剧本问题')}</div>`).join('')}<details style="margin-top:9px"><summary style="cursor:pointer;font-size:10px;color:#315b96">查看剧情骨架与分场计划</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:9px;line-height:1.55;color:#58677e;max-height:260px;overflow:auto">${safe(JSON.stringify({plotOutline:ch.plotOutline||{},scenePlan:ch.scenePlan||[]},null,2))}</pre></details>`:''}<div style="font-size:9px;color:#8793a6;margin-top:7px">自动检查用于发现风险，不代表 AI 可以证明全部原著事实；最终仍需作者审核。</div>`;}
 
-function addStoryNode(type){pendingNodeType=type;editingNodeId=null;const node={id:makeId('node'),type,title:nodeTypeName(type),speaker:'',text:'',choices:type==='choice'?[{id:makeId('option'),text:'选项一',targetId:''},{id:makeId('option'),text:'选项二',targetId:''}]:[]};openNodeModal(node);}
-function editStoryNode(id){const node=activeChapter().nodes.find(n=>n.id===id);if(!node)return;editingNodeId=id;pendingNodeType=node.type;openNodeModal(JSON.parse(JSON.stringify(node)));}
-function openNodeModal(node){document.getElementById('nodeModalBadge').textContent=nodeTypeName(node.type);document.getElementById('nodeModalTitle').textContent=editingNodeId?'编辑剧情节点':'添加'+nodeTypeName(node.type);document.getElementById('nodeTitleInput').value=node.title||'';document.getElementById('nodeSpeakerInput').value=node.speaker||'';document.getElementById('storyCharacterNames').innerHTML=charactersOfWork().map(c=>`<option value="${safe(c.name)}">`).join('');document.getElementById('nodeTextInput').value=node.text||'';document.getElementById('nodeSpeakerField').style.display=node.type==='dialogue'?'block':'none';document.getElementById('nodeTextField').style.display='block';document.getElementById('nodeChoicesField').style.display=node.type==='choice'?'block':'none';renderChoiceEditor(node.choices||[]);document.getElementById('nodeModalError').style.display='none';document.getElementById('storyNodeBackdrop').dataset.node=JSON.stringify(node);document.getElementById('storyNodeBackdrop').classList.add('show');}
-function renderChoiceEditor(choices){const wrap=document.getElementById('nodeChoicesEditor');const nodes=activeChapter().nodes;wrap.innerHTML=choices.map((o,i)=>{const cond=o.conditions||{},eff=o.effects||{};return `<div class="choice-editor-row" data-choice-row="${i}"><input data-choice-text value="${safe(o.text||'')}" placeholder="选项内容"><select data-choice-target><option value="">稍后连接 / 不指定</option>${nodes.filter(n=>n.id!==editingNodeId).map(n=>`<option value="${safe(n.id)}" ${n.id===o.targetId?'selected':''}>${safe(n.title||nodeTypeName(n.type))}</option>`).join('')}</select><input data-choice-requires value="${safe((cond.requiresFlags||[]).join(','))}" placeholder="需要 Flag"><input data-choice-forbidden value="${safe((cond.forbiddenFlags||[]).join(','))}" placeholder="禁止 Flag"><input data-choice-sets value="${safe((eff.setFlags||[]).join(','))}" placeholder="设置 Flag"><input data-choice-clears value="${safe((eff.clearFlags||[]).join(','))}" placeholder="清除 Flag"><button type="button" data-remove-choice="${i}">×</button></div>`;}).join('');wrap.querySelectorAll('[data-remove-choice]').forEach(b=>b.addEventListener('click',()=>{const updated=readChoiceEditor();updated.splice(Number(b.dataset.removeChoice),1);renderChoiceEditor(updated);}));}
+function addStoryNode(){
+  editingNodeId=null;
+  openNodeModal({id:makeId('node'),type:'narration',title:'',speaker:'',text:''});
+}
+function editStoryNode(id){
+  const node=activeChapter().nodes.find(n=>n.id===id);
+  if(node){editingNodeId=id;openNodeModal(node);}
+}
+function openNodeModal(node){
+  const field=id=>document.getElementById(id);
+  field('nodeModalBadge').textContent='剧情文本';
+  field('nodeModalTitle').textContent=editingNodeId?'编辑剧情文本':'添加剧情文本';
+  field('nodeTitleInput').value=node.title||'';
+  field('nodeSpeakerInput').value=node.speaker||'';
+  field('storyCharacterNames').replaceChildren(...charactersOfWork().map(c=>new Option(c.name,c.name)));
+  field('nodeTextInput').value=node.text||'';
+  field('nodeModalError').style.display='none';
+  field('storyNodeBackdrop').dataset.node=JSON.stringify(node);
+  field('storyNodeBackdrop').classList.add('show');
+}
 function splitFlagInput(value){return (value||'').split(/[,，]/).map(x=>x.trim()).filter(Boolean);}
-function readChoiceEditor(){return [...document.querySelectorAll('#nodeChoicesEditor .choice-editor-row')].map(row=>({id:makeId('option'),text:row.querySelector('[data-choice-text]').value.trim(),targetId:row.querySelector('[data-choice-target]').value,conditions:{requiresFlags:splitFlagInput(row.querySelector('[data-choice-requires]').value),forbiddenFlags:splitFlagInput(row.querySelector('[data-choice-forbidden]').value)},effects:{setFlags:splitFlagInput(row.querySelector('[data-choice-sets]').value),clearFlags:splitFlagInput(row.querySelector('[data-choice-clears]').value)}})).filter(x=>x.text);}
 function closeNodeModal(){Studio.cancelInsert();window.__tsInsertAt=window.__tsInsertLane=null;document.getElementById('storyNodeBackdrop').classList.remove('show');}
-async function saveStoryNode(){const backdrop=document.getElementById('storyNodeBackdrop');const node=JSON.parse(backdrop.dataset.node||'{}');node.title=document.getElementById('nodeTitleInput').value.trim()||nodeTypeName(node.type);node.speaker=document.getElementById('nodeSpeakerInput').value.trim();node.text=document.getElementById('nodeTextInput').value.trim();node.choices=node.type==='choice'?readChoiceEditor():[];if(node.type==='choice'&&node.choices.length<2){const e=document.getElementById('nodeModalError');e.textContent='互动选项至少需要设置两个选项。';e.style.display='block';return;}const ch=activeChapter();
+async function saveStoryNode(){const backdrop=document.getElementById('storyNodeBackdrop');const node=JSON.parse(backdrop.dataset.node||'{}');node.title=document.getElementById('nodeTitleInput').value.trim();
+node.speaker=document.getElementById('nodeSpeakerInput').value.trim();
+node.text=document.getElementById('nodeTextInput').value.trim();
+if(node.type!=='scene'||node.speaker)node.type=node.speaker?'dialogue':'narration';
+const ch=activeChapter();
 node.source_type='author_edited';
 storyData.manualEdits=true;
 if(Studio.inserting()) Studio.commitInsert(node);
@@ -568,11 +591,8 @@ else if(editingNodeId){const idx=ch.nodes.findIndex(n=>n.id===editingNodeId);if(
 TimelineLanes.place(ch,node);
 closeNodeModal();renderStoryEditor();try{await persistStory(false);}catch(e){toast('节点已在界面更新，但保存失败：'+e.message);}}
 async function removeStoryNode(id){if(!confirm('确定删除此剧情？关联子级将解除绑定，原素材保留。'))return;if(!Studio.removeNode(id))return;renderStoryEditor();try{await persistStory(false);toast('剧情节点已删除');}catch(e){toast('保存失败：'+e.message);}}
-async function addStoryChapter(){const name=prompt('请输入章节名称',`第${storyData.chapters.length+1}章`);if(!name?.trim())return;const chapter={id:makeId('chapter'),title:name.trim().slice(0,80),nodes:[]};storyData.chapters.push(chapter);activeChapterId=chapter.id;renderStoryEditor();try{await persistStory(false);toast('章节已添加');}catch(e){toast('章节添加后保存失败：'+e.message);}}
-async function renameStoryChapter(){const ch=activeChapter();const name=prompt('修改章节名称',ch.title);if(!name?.trim())return;ch.title=name.trim().slice(0,80);renderStoryEditor();try{await persistStory(false);}catch(e){toast('保存失败：'+e.message);}}
-
 document.getElementById('runIntegrityCheckBtn').addEventListener('click',async()=>{if(LOCAL_MODE){toast('剧情完整性检查需要启动 Python 后端模式。');return;}try{const btn=document.getElementById('runIntegrityCheckBtn');btn.disabled=true;btn.textContent='检查中…';await storyWrite;const report=await apiFetch('/api/works/'+encodeURIComponent(activeStoryWork.id)+'/integrity-check',{method:'POST'});storyData.integrity=report;renderStoryEditor();toast('完整性检查完成：错误 '+(report.summary?.errors||0)+'，警告 '+(report.summary?.warnings||0));}catch(e){toast('检查失败：'+e.message);}finally{const btn=document.getElementById('runIntegrityCheckBtn');btn.disabled=false;btn.textContent='运行完整性检查';}});
-document.getElementById('saveNodeBtn').addEventListener('click',saveStoryNode);document.getElementById('addChoiceOptionBtn').addEventListener('click',()=>{const choices=readChoiceEditor();choices.push({id:makeId('option'),text:'新选项',targetId:''});renderChoiceEditor(choices);});
+document.getElementById('saveNodeBtn').addEventListener('click',saveStoryNode);
 
 
 
@@ -676,7 +696,7 @@ async function saveAudioTrack(){const err=document.getElementById('audioModalErr
 // Full-screen visual-novel player: dialogue/narration advance linearly; choices jump to target nodes.
 let playerWork=null,playerStory=null,playerChapter=null,playerIndex=0,playerVisited=0,playerFlags={},playerBgm=null,playerLastAudioBeat=-1;
 async function openPreviewChooser(){try{await loadWorks();if(!allWorks.length){toast('还没有作品，请先创建作品');return;}const list=document.getElementById('storyWorkList');list.innerHTML=allWorks.map(w=>`<button class="story-work-option" data-preview-work="${safe(w.id)}"><img src="${safe(w.cover_url||'')}" onerror="this.style.visibility='hidden'" alt=""><span style="flex:1;min-width:0"><strong>${safe(w.title||'未命名作品')}</strong><small>${w.status==='published'?'已发布':'草稿 · 仅自己预览'}</small><small>${safe(w.description||'点击开始游玩')}</small></span><span style="color:var(--b);font-size:11px">开始 →</span></button>`).join('');list.querySelectorAll('[data-preview-work]').forEach(b=>b.addEventListener('click',()=>startPreviewForWork(b.dataset.previewWork)));document.querySelector('#storyChooserBackdrop .modal-head h2').textContent='选择要预览的作品';document.querySelector('#storyChooserBackdrop .modal-head p').textContent='选择作品后进入全屏互动小说播放器。';document.getElementById('storyChooserBackdrop').classList.add('show');}catch(e){toast('读取作品失败：'+e.message);}}
-async function launchCurrentPreview(){if(!activeStoryWork||!storyData){toast('请先打开一部作品');return;}try{await persistStory(false);await startPlayer(activeStoryWork,storyData,activeChapterId);}catch(e){toast('启动预览失败：'+e.message);}}
+async function launchCurrentPreview(){if(!activeStoryWork||!storyData){toast('请先打开一部作品');return;}try{await persistStory(false);await startPlayer(activeStoryWork,StoryFlow.pack(storyData),activeChapterId);}catch(e){toast('启动预览失败：'+e.message);}}
 async function startPreviewForWork(id){const work=allWorks.find(w=>String(w.id)===String(id));if(!work)return;closeStoryChooser();try{const story=await getStory(id);await loadStoryScenes();await startPlayer(work,story,story.chapters?.[0]?.id);}catch(e){toast('读取作品失败：'+e.message);}}
 async function startPlayer(work,story,chapterId,startAt){clearFilm(document.getElementById("tsStage"));resetCollage();playerWork=work;playerStory=story||defaultStory();SceneNodes.init(playerStory);playerChapter=playerStory.chapters?.find(c=>c.id===chapterId)||playerStory.chapters?.[0];if(!playerChapter){toast('这部作品还没有章节');return;}ensureChapterTracks(playerChapter);Studio.order(playerChapter);playerIndex=Math.max(0,Math.min((playerChapter.nodes||[]).length-1,Number(startAt)||0));playerVisited=0;playerFlags={};playerLastAudioBeat=-1;stopPlayerBgm(0);await loadStoryScenes();document.getElementById('playerTitle').textContent=work.title+' · 游玩预览';document.getElementById('storyPreviewBackdrop').classList.add('show');renderPlayer();}
 const sceneUrls=new WeakMap();
@@ -689,7 +709,7 @@ function playPlayerBgm(event){if(!event.url)return;const current=playerBgm;if(cu
 function playPlayerSfx(event){if(!event.url)return;const audio=new Audio(event.url);audio.volume=Math.max(0,Math.min(1,Number(event.volume??0.85)));const promise=audio.play();if(promise?.catch)promise.catch(()=>{});}
 function playerBeatIndex(node){return timelineBeat(node,playerIndex);}function processPlayerAudio(){const node=(playerChapter.nodes||[])[playerIndex];
 if(playerBgm?.cue && !SceneNodes.shown(playerChapter,playerBgm.cue,node))stopPlayerBgm(0);
-const beat=playerBeatIndex(node);if(playerLastAudioBeat===beat)return;playerLastAudioBeat=beat;const bgm=(playerChapter.bgmTracks||[]).filter(x=>Number(x.startIndex)===beat&&SceneNodes.shown(playerChapter,x,node));bgm.forEach(event=>{if(event.action==='stop')stopPlayerBgm(Number(event.fadeMs)||0);else {playPlayerBgm(event);if(playerBgm)playerBgm.cue=event;}});(playerChapter.sfxTracks||[]).filter(x=>Number(x.startIndex)===beat&&SceneNodes.shown(playerChapter,x,node)).forEach(playPlayerSfx);}
+const beat=playerBeatIndex(node);if(playerLastAudioBeat===beat)return;playerLastAudioBeat=beat;const bgm=(playerChapter.bgmTracks||[]).filter(x=>!x.flowContinuation&&Number(x.startIndex)===beat&&SceneNodes.shown(playerChapter,x,node));bgm.forEach(event=>{if(event.action==='stop')stopPlayerBgm(Number(event.fadeMs)||0);else {playPlayerBgm(event);if(playerBgm)playerBgm.cue=event;}});(playerChapter.sfxTracks||[]).filter(x=>!x.flowContinuation&&Number(x.startIndex)===beat&&SceneNodes.shown(playerChapter,x,node)).forEach(playPlayerSfx);}
 // 游玩预览取背景：先按背景轨道，再退回节点自己的 sceneId，都没有就给可见占位，避免整段黑屏看不出原因。
 function backgroundScenes(node,tracks){
   const find=id=>storyScenes.find(sc=>String(sc.id)===String(id));
@@ -819,8 +839,7 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
 
   var KIND_META = {
     image: {name:'图片',icon:'▧',cls:'picture'},
-    narration:{name:'旁白',icon:'✎'},choice:{name:'互动选项',icon:'⑂'},
-    scene: {name:'场景',icon:'▧'},end:{name:'结局',icon:'◇'},
+    text:{name:'剧情文本',icon:'✎'},
     node: { name: '台词节点', icon: '💬', cls: 'node' },
     background: { name: '背景节点', icon: '🖼', cls: 'bg' },
     character: { name: '人物节点', icon: '👤', cls: 'ch' },
@@ -894,12 +913,11 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
     var st = document.createElement('style');
     st.id = 'tsStyle';
     st.textContent = [
-      '.ts-studio{position:fixed;inset:0;z-index:900;background:#eef2f8;display:none;flex-direction:column;font-family:inherit}',
+      '.ts-studio{height:100dvh;position:relative;background:#eef2f8;display:none;flex-direction:column;font-family:inherit}',
       '.ts-studio.on{display:flex}',
       '.ts-top{display:flex;align-items:center;gap:10px;padding:10px 16px;background:#fff;border-bottom:1px solid #e2eaf5;flex-wrap:wrap}',
       '.ts-title{font-size:15px;font-weight:700;color:#1f2a37;letter-spacing:.3px}',
       '.ts-title small{display:block;font-size:11px;font-weight:400;color:#7b8a9c;margin-top:2px;letter-spacing:0}',
-      '.ts-chapter-sel{border:1px solid #d8e2f0;border-radius:8px;padding:6px 8px;font-size:12px;color:#3a4757;background:#fff;max-width:220px}',
       '.ts-top-actions{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}',
       '.ts-top-actions button{border:1px solid #d8e2f0;background:#fff;color:#33445c;border-radius:8px;padding:7px 11px;font-size:12px;cursor:pointer;transition:.15s}',
       '.ts-top-actions button:hover{background:#f2f6fd;border-color:#b9cdea}',
@@ -1016,12 +1034,7 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
     document.head.appendChild(st);
   }
 
-  function ch() {
-    var st = window.__sf && window.__sf.story();
-    var id = window.__sf && window.__sf.chapterId();
-    if (!st || !st.chapters) return null;
-    return st.chapters.find(function (c) { return c.id === id; }) || null;
-  }
+  function ch() { return activeChapter(); }
   function storyScenes() { return (window.__sf && window.__sf.scenes()) || []; }
   function storyCharacters() {
     var st = window.__sf && window.__sf.story();
@@ -1085,9 +1098,9 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
     wrap.className = 'ts-studio';
     wrap.innerHTML =
       '<div class="ts-top">' +
-      `<button data-ts="close" title="退出时间轴">‹ 返回</button>
+      `<button data-ts="close" title="返回剧情导图">‹ 剧情导图</button>
        <div class="ts-title" id="tsTitleMeta"></div>
-       <select id="tsChSel" class="ts-chapter-sel" aria-label="切换章节"></select>
+
        <div class="ts-top-actions">
          <button class="primary" data-ts="addnode" aria-haspopup="true">＋ 添加</button>
          <button data-ts="try">▷ 从此幕试玩</button>
@@ -1206,9 +1219,6 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
       if(button.hasAttribute('data-addcol'))return addColumn();
       if(button.hasAttribute('data-addlane'))return addLane();
       if(!kind)return;
-      if(kind==='chapter')return addStoryChapter();
-      if(kind==='rename')return renameStoryChapter();
-      if(kind==='switch')return openStoryChooser();
       if(kind==='preview')return launchCurrentPreview();
       if(kind==='report'){
         renderAdaptationReport(ch());
@@ -1427,10 +1437,10 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
   function placeNew(kind, lane, col) {
     var c = ch();
     if (!c) return;
-    if (['node','narration','choice','scene','end'].includes(kind)) {
+    if (kind==='text') {
       window.__tsInsertAt = col;
       window.__tsInsertLane = lane;
-      if (typeof window.addStoryNode === 'function') window.addStoryNode(kind === 'node' ? 'dialogue' : kind);
+      if (typeof window.addStoryNode === 'function') window.addStoryNode();
       return;
     }
     if (visualTracks[kind]) {
@@ -1524,7 +1534,7 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
     menu.innerHTML =
       '<button type="button" data-cmd="del|' + raw + '">🗑 删除</button>' +
       '<button type="button" data-cmd="prop|' + raw + '">ⓘ 属性</button>' +
-      '<button type="button" data-cmd="edit|' + raw + '"' + (isNode ? '' : ' class="off"') + '>✎ 编辑节点</button>';
+      '<button type="button" data-cmd="edit|' + raw + '"' + (isNode ? '' : ' class="off"') + '>✎ 编辑文本</button>';
     menu.style.left = Math.min(window.innerWidth - 172, x) + 'px';
     menu.style.top = Math.min(window.innerHeight - 140, y) + 'px';
     menu.classList.add('on');
@@ -1635,10 +1645,9 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
     const group=(title,buttons)=>'<section><small>'+title+'</small>'+Object.entries(buttons)
       .map(([key,name])=>'<button data-add-kind="'+key+'">'+name+'</button>').join('')+'</section>';
     menu.innerHTML=more?
-      group('作品',{switch:'切换作品',preview:'从头试玩',report:'完整性检查'})+
-      group('章节',{chapter:'新建章节',rename:'重命名章节'}):
+      group('作品',{preview:'从头试玩',report:'完整性检查'}):
       group(place?'选择后点击轨道放置':'第 '+(tsSel+1)+' 幕 · 剧情',
-        {narration:'旁白',node:'对话',choice:'互动选项',scene:'场景描述',end:'结局'})+
+        {text:'剧情文本'})+
       group('画面与声音',{background:'背景',character:'人物',...(!place?{image:'图片元素',video:'CG 视频'}:{}),bgm:'音乐',sfx:'音效'})+
       (place?'':'<section><small>时间轴</small>'+
         (compose(ch(),tsSel).node.id?'<button data-add-kind="insert">插入分镜</button>':'')+
@@ -1711,7 +1720,7 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
     document.getElementById('tsMenu').classList.remove('on');
     document.getElementById('tsStudio').classList.remove('on');
     clearFilm(document.getElementById('tsStage'));
-    page('作品管理');
+    StoryMap.back();
   }
 
   function refresh({keepEmpty=false}={}) {
@@ -1720,25 +1729,10 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
     SceneNodes.sync(storyData);
     if(!keepEmpty) TimelineLanes.compact(c);
     sortNodesByTimeline(c);
-    var selCh = document.getElementById('tsChSel');
-    if (selCh) {
-      var all = (window.__sf && window.__sf.story() ? window.__sf.story().chapters : []) || [];
-      selCh.innerHTML = all.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.title) + '</option>'; }).join('');
-      selCh.value = c.id;
-
-      if (!selCh.__bound) {
-        selCh.__bound = 1;
-        selCh.addEventListener('change', function () {
-          tsSel = Studio.restore(this.value);
-          if (window.__sf && window.__sf.setChapter) window.__sf.setChapter(this.value);
-          stopPlay();
-        });
-      }
-    }
     var meta = document.getElementById('tsTitleMeta');
     var totalCols = columnCount(c, collectClips(c));
     c.timelineColumnCount = totalCols;
-    if(meta)meta.textContent=activeStoryWork.title;
+    if(meta)meta.textContent=meta.title=c.title+' / '+StoryMap.current().name;
     build(c);
     select(tsSel, true);
   }
@@ -1788,7 +1782,7 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
         var speaker = (n.videoId?'▶ CG · ':'')+(n.speaker || nodeTypeName(n.type));
         var text = (n.text || n.title || '').replace(/\s+/g, ' ');
         body = '<i class="k">' + meta.icon + '</i><b>' + esc(speaker) + '</b><span class="tx">' + esc(text.slice(0, 30)) + '</span>';
-        btns = '<button type="button" class="ed" data-node="' + esc(n.id) + '" title="编辑节点">✎</button>' +
+        btns = '<button type="button" class="ed" data-node="' + esc(n.id) + '" title="编辑文本">✎</button>' +
           '<button type="button" class="x" data-kill="node|' + esc(n.id) + '">×</button>';
         return '<div class="clip node ' + esc(n.type || '') + '" draggable="false" data-clip="node|' + esc(n.id) + '">' + body + btns + '</div>';
       }
@@ -1878,10 +1872,7 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
 
     var speaker = node.speaker || (node.type === 'narration' ? '旁白' : '');
     var text = node.text || node.title || '';
-    var opts = (node.type === 'choice' && (node.choices || []).length)
-      ? '<div class="opts">' + node.choices.map(function (o) { return '<span>' + esc(o.text || '选项') + '</span>'; }).join('') + '</div>'
-      : '';
-    var dlg = '<div class="ts-dialogue"><b>' + esc(speaker || nodeTypeName(node.type)) + '</b><p>' + esc(text) + '</p>' + opts + '</div>';
+    var dlg = '<div class="ts-dialogue"><b>' + esc(speaker || nodeTypeName(node.type)) + '</b><p>' + esc(text) + '</p></div>';
 
     stage.querySelector('.ts-dialogue').outerHTML = dlg;
     SceneNodes.style(stage.querySelector('.ts-dialogue'),c,node,node);
@@ -1899,8 +1890,7 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
         '<dt>音乐</dt><dd>' + esc(musicText) + '</dd>' +
         '<dt>音效</dt><dd>' + esc(sfxText) + '</dd>' +
         '<dt>正文</dt><dd>' + esc(text || '—') + '</dd>' +
-        (node.source_quote?'<dt>原文依据</dt><dd>'+esc(node.source_quote)+'</dd>':'')+
-        (node.choices||[]).map(o=>'<dt>'+esc(o.text)+'</dt><dd>→ '+esc(c.nodes.find(n=>n.id===o.targetId)?.title||'尚未连接')+'</dd>').join('');
+        (node.source_quote?'<dt>原文依据</dt><dd>'+esc(node.source_quote)+'</dd>':'');
     }
   }
 
@@ -1946,7 +1936,9 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
       if (typeof window.persistStory === 'function') window.persistStory(false);
       var startNodeIndex = (c.nodes || []).findIndex(function (n, i) { var v = (n.timelineCol === 0 || n.timelineCol) ? Number(n.timelineCol) : i; return v >= tsSel; });
       if (startNodeIndex < 0) { if (window.toast) window.toast('当前幕及其后面没有可播放的剧情节点'); return; }
-      if (typeof window.startPlayer === 'function') window.startPlayer(work, story, c.id, startNodeIndex);
+      const packed=StoryFlow.pack(story);
+      const target=packed.chapters.find(x=>x.id===c.id).nodes.findIndex(n=>n.id===c.nodes[startNodeIndex].id);
+      window.startPlayer(work,packed,c.id,target);
     } catch (e) { if (typeof window.toast === 'function') window.toast('无法启动试玩：' + e.message); }
   }
 

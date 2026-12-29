@@ -160,7 +160,7 @@ def audit_story(story: dict[str, Any], source_chapters: list[dict[str, str]] | N
             if typ == "choice":
                 choices = node.get("choices") or []
                 total_choices += len(choices)
-                if len(choices) < 2:
+                if len(choices) < 2 and not chapter.get('storyGraph'):
                     _issue(issues, "error", "CHOICE_TOO_FEW", title, nid, "互动节点少于两个选项。")
                 targets = []
                 for c in choices:
@@ -188,8 +188,9 @@ def audit_story(story: dict[str, Any], source_chapters: list[dict[str, str]] | N
             elif typ not in {"end", "ending"}:
                 # Sequential edge is the default runtime behavior; endings terminate the chapter.
                 i = index.get(nid, -1)
-                successor = node.get("nextId") or next(
-                    (other.get("id") for other in nodes[i+1:] if not other.get("branchOnly")), None)
+                successor = node.get("nextId")
+                if not successor and not node.get("flowStop"):
+                    successor = next((other.get("id") for other in nodes[i+1:] if not other.get("branchOnly")), None)
                 if successor in ids:
                     adjacency[nid].append(successor)
 

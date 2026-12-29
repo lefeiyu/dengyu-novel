@@ -27,8 +27,9 @@ def check_ranges(editor, api, work, old_id, scene_id):
         assert saved.value.ok
 
     original = chapter()
-    bg, = original["backgroundTracks"]
-    assert bg["assetId"] == old_id and bg["duration"] == 4
+    bg, continuation = original["backgroundTracks"]
+    assert continuation["assetId"] == old_id and continuation["duration"] == 1 and continuation["startIndex"] == 4
+    assert bg["assetId"] == old_id and bg["duration"] == 3
     assert all("sceneId" not in n for n in original["nodes"])
     editor.locator('[data-clip^="background|"]').first.click()
     editor.locator("#mediaAssetSelect").select_option(str(scene_id))
@@ -43,6 +44,7 @@ def check_ranges(editor, api, work, old_id, scene_id):
     assert saved.value.ok
     changed = chapter()
     assert changed["nodes"] == original["nodes"]
+    assert changed["backgroundTracks"][1] == continuation
     assert changed["characterTracks"] == original["characterTracks"]
     assert str(changed["backgroundTracks"][0]["assetId"]) == str(scene_id)
     assert changed["backgroundTracks"][0]["startIndex"] == 1
@@ -54,7 +56,7 @@ def check_ranges(editor, api, work, old_id, scene_id):
     drag("character", "end", -1)
     result = chapter()
     for key, length in [("backgroundTracks", 3), ("characterTracks", 2)]:
-        track, = result[key]
+        track = result[key][0]
         assert track["startIndex"] == 0 and track["duration"] == length
     assert result["nodes"] == original["nodes"]
     editor.locator('.ts-headcell[data-col="0"] b').click()
@@ -75,7 +77,7 @@ def check_ranges(editor, api, work, old_id, scene_id):
     editor.locator('#runIntegrityCheckBtn').click()
     editor.locator('#adaptationReportPanel').wait_for()
     editor.keyboard.press("Escape")
-    print("Direct timeline, contextual image actions, reports, range handles and legacy scenes OK")
+    print("Story graph timeline, contextual image actions, reports, range handles and legacy scenes OK")
 
 
 def smoke(creator, reader):
@@ -133,6 +135,7 @@ def smoke(creator, reader):
             assert saved.value.ok
             editor.locator("[data-page=故事编辑器]").click()
             editor.locator(f"[data-story-work='{key}']").click()
+            editor.locator('#storyMap [data-block]').first.dblclick()
             editor.locator('#tsStudio.on').wait_for()
             editor.locator('[data-clip="node|b"]').hover()
             editor.locator('[data-node=b]').click()
@@ -150,7 +153,7 @@ def smoke(creator, reader):
             check_ranges(editor, api, work, old_id, scene_id)
             assert api.post(work+"/integrity-check").ok
             editor.locator('[data-ts="close"]').click()
-            editor.locator("[data-page=作品管理]").click()
+            editor.locator('[data-action=exit]').click()
             editor.locator("[data-work-preview='"+key+"']").click()
             editor.locator("#playerText",has_text="夜深了").wait_for()
             images = remember(editor, "#playerBackgrounds img", "#playerCharacters img")
@@ -207,7 +210,12 @@ def smoke(creator, reader):
                 click("手动存档")
                 click(choice)
                 page.get_by_text(ending).wait_for()
-                page.locator(".bg").wait_for(state="detached")
+                # Editing the opening block must not trim the other block's continuation.
+                if choice=="留下":
+                    page.locator(".bg:not(.leaving)").wait_for()
+                    assert page.locator(".bg:not(.leaving)").evaluate("img=>img.naturalWidth")==1
+                else:
+                    page.locator(".bg").wait_for(state="detached")
                 page.reload()
                 click("书架")
                 page.locator(".card").first.click()
