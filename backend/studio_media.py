@@ -89,6 +89,8 @@ def publish_media(raw, chapter, work_id, files):
         track = {k: item[k] for k in (
             "startIndex duration x y width height angle flipX flipY opacity zIndex locked underCast startTime endTime"
         ).split() if isinstance(item.get(k), (int, float))}
+        if isinstance(item.get('sceneNodeId'), str):
+            track['sceneNodeId'] = item['sceneNodeId']
         track.update(id=uuid4().hex, url=public_url(item["assetId"], False))
         chapter.setdefault("imageTracks", []).append(track)
 

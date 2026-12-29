@@ -232,9 +232,11 @@ body[data-unified] .back-reader{display:inline-flex;align-items:center;padding:9
 <link rel="stylesheet" href="../shared/media.css">
 <link rel="stylesheet" href="studio-assets/editor.css">
 <script src="../shared/playback.js"></script>
+<script src="../shared/nodes.js"></script>
 <script src="../shared/media.js"></script>
 <script defer src="studio-assets/lanes.js"></script>
 <script defer src="studio-assets/editor.js"></script>
+<script defer src="studio-assets/node-panel.js"></script>
 <script>
 const API_BASE=(window.STORYFORGE_API_BASE||'').replace(/\/$/,'');
 const API=path=>`${API_BASE}${path}`;
@@ -502,7 +504,7 @@ storyWrite=storyWrite.catch(()=>{}).then(()=>apiFetch(path,{method:'PUT',body}))
 await storyWrite;}if(showToast)toast('故事结构已保存');}
 async function openStoryChooser(){try{document.querySelector('#storyChooserBackdrop .modal-head h2').textContent='选择要编辑的作品';document.querySelector('#storyChooserBackdrop .modal-head p').textContent='每部作品都有独立的章节、时间线和互动分支。';await loadWorks();const list=document.getElementById('storyWorkList');if(!allWorks.length){list.innerHTML='<div class="story-no-works">你还没有创建作品。<br>先创建作品，再开始编排故事。<br><button class="primary" onclick="closeStoryChooser();openWorkModal(\'create\')">＋ 创建第一部作品</button></div>';}else{list.innerHTML=allWorks.map(w=>`<button class="story-work-option" data-story-work="${safe(w.id)}"><img src="${safe(w.cover_url||'')}" onerror="this.style.visibility='hidden'" alt=""><span style="flex:1;min-width:0"><strong>${safe(w.title||'未命名作品')}</strong><small>${safe((w.tags||[]).join(' · ')||'未设置标签')} · ${w.status==='published'?'已发布':'草稿'}</small><small>${safe(w.description||'暂无简介')}</small></span><span style="color:var(--b);font-size:11px">进入 →</span></button>`).join('');list.querySelectorAll('[data-story-work]').forEach(b=>b.addEventListener('click',()=>enterStoryEditor(b.dataset.storyWork)));}document.getElementById('storyChooserBackdrop').classList.add('show');}catch(e){toast('读取作品失败：'+e.message);}}
 function closeStoryChooser(){document.getElementById('storyChooserBackdrop').classList.remove('show');}
-async function enterStoryEditor(workId){const work=allWorks.find(w=>String(w.id)===String(workId));if(!work)return;closeStoryChooser();activeStoryWork=work;try{storyData=await getStory(workId);if(!storyData.chapters?.length)storyData=defaultStory();storyData.chapters.forEach(ensureChapterTracks);activeChapterId=storyData.chapters[0].id;await loadStoryScenes();storyData.chapters.forEach(c=>{detachScenes(c);Studio.order(c);TimelineLanes.repair(c);});Studio.restoreChapter();window.__tsOpen();}catch(e){toast('打开故事失败：'+e.message);}}
+async function enterStoryEditor(workId){const work=allWorks.find(w=>String(w.id)===String(workId));if(!work)return;closeStoryChooser();activeStoryWork=work;try{storyData=await getStory(workId);if(!storyData.chapters?.length)storyData=defaultStory();SceneNodes.prepare(storyData);NodePanel.reset();storyData.chapters.forEach(ensureChapterTracks);activeChapterId=storyData.chapters[0].id;await loadStoryScenes();storyData.chapters.forEach(c=>{detachScenes(c);Studio.order(c);TimelineLanes.repair(c);});Studio.restoreChapter();window.__tsOpen();}catch(e){toast('打开故事失败：'+e.message);}}
 async function loadStoryScenes(){try{storyScenes=LOCAL_MODE?await localSceneRequest('readonly'):await apiFetch('/api/scenes');}catch(_){storyScenes=[];}}
 function activeChapter(){return storyData?.chapters?.find(c=>c.id===activeChapterId)||storyData?.chapters?.[0];}
 function nodeTypeName(t){return ({scene:'场景切换',narration:'旁白',dialogue:'角色对话',choice:'互动选项',end:'结局',ending:'结局'})[t]||'剧情节点';}
@@ -676,7 +678,7 @@ let playerWork=null,playerStory=null,playerChapter=null,playerIndex=0,playerVisi
 async function openPreviewChooser(){try{await loadWorks();if(!allWorks.length){toast('还没有作品，请先创建作品');return;}const list=document.getElementById('storyWorkList');list.innerHTML=allWorks.map(w=>`<button class="story-work-option" data-preview-work="${safe(w.id)}"><img src="${safe(w.cover_url||'')}" onerror="this.style.visibility='hidden'" alt=""><span style="flex:1;min-width:0"><strong>${safe(w.title||'未命名作品')}</strong><small>${w.status==='published'?'已发布':'草稿 · 仅自己预览'}</small><small>${safe(w.description||'点击开始游玩')}</small></span><span style="color:var(--b);font-size:11px">开始 →</span></button>`).join('');list.querySelectorAll('[data-preview-work]').forEach(b=>b.addEventListener('click',()=>startPreviewForWork(b.dataset.previewWork)));document.querySelector('#storyChooserBackdrop .modal-head h2').textContent='选择要预览的作品';document.querySelector('#storyChooserBackdrop .modal-head p').textContent='选择作品后进入全屏互动小说播放器。';document.getElementById('storyChooserBackdrop').classList.add('show');}catch(e){toast('读取作品失败：'+e.message);}}
 async function launchCurrentPreview(){if(!activeStoryWork||!storyData){toast('请先打开一部作品');return;}try{await persistStory(false);await startPlayer(activeStoryWork,storyData,activeChapterId);}catch(e){toast('启动预览失败：'+e.message);}}
 async function startPreviewForWork(id){const work=allWorks.find(w=>String(w.id)===String(id));if(!work)return;closeStoryChooser();try{const story=await getStory(id);await loadStoryScenes();await startPlayer(work,story,story.chapters?.[0]?.id);}catch(e){toast('读取作品失败：'+e.message);}}
-async function startPlayer(work,story,chapterId,startAt){clearFilm(document.getElementById("tsStage"));resetCollage();playerWork=work;playerStory=story||defaultStory();playerChapter=playerStory.chapters?.find(c=>c.id===chapterId)||playerStory.chapters?.[0];if(!playerChapter){toast('这部作品还没有章节');return;}ensureChapterTracks(playerChapter);Studio.order(playerChapter);playerIndex=Math.max(0,Math.min((playerChapter.nodes||[]).length-1,Number(startAt)||0));playerVisited=0;playerFlags={};playerLastAudioBeat=-1;stopPlayerBgm(0);await loadStoryScenes();document.getElementById('playerTitle').textContent=work.title+' · 游玩预览';document.getElementById('storyPreviewBackdrop').classList.add('show');renderPlayer();}
+async function startPlayer(work,story,chapterId,startAt){clearFilm(document.getElementById("tsStage"));resetCollage();playerWork=work;playerStory=story||defaultStory();SceneNodes.init(playerStory);playerChapter=playerStory.chapters?.find(c=>c.id===chapterId)||playerStory.chapters?.[0];if(!playerChapter){toast('这部作品还没有章节');return;}ensureChapterTracks(playerChapter);Studio.order(playerChapter);playerIndex=Math.max(0,Math.min((playerChapter.nodes||[]).length-1,Number(startAt)||0));playerVisited=0;playerFlags={};playerLastAudioBeat=-1;stopPlayerBgm(0);await loadStoryScenes();document.getElementById('playerTitle').textContent=work.title+' · 游玩预览';document.getElementById('storyPreviewBackdrop').classList.add('show');renderPlayer();}
 const sceneUrls=new WeakMap();
 function resolveSceneUrl(scene){if(!scene)return '';if(scene.preview_url)return scene.preview_url;if(scene.blob){if(!sceneUrls.has(scene.blob))sceneUrls.set(scene.blob,URL.createObjectURL(scene.blob));return sceneUrls.get(scene.blob);}return '';}
 function flagConditionsMet(conditions){conditions=conditions||{};return (conditions.requiresFlags||[]).every(k=>!!playerFlags[k])&&(conditions.forbiddenFlags||[]).every(k=>!playerFlags[k]);}
@@ -685,7 +687,7 @@ function fadeAudioVolume(audio,target,duration,stopAfter=false){if(!audio)return
 function stopPlayerBgm(fadeMs=0){if(playerBgm){fadeAudioVolume(playerBgm,0,fadeMs,true);playerBgm=null;}}
 function playPlayerBgm(event){if(!event.url)return;const current=playerBgm;if(current&&current.dataset.audioUrl===event.url){current.loop=event.loop!==false;fadeAudioVolume(current,Math.max(0,Math.min(1,Number(event.volume??0.7))),Number(event.fadeMs)||0,false);return;}if(current)stopPlayerBgm(Number(event.fadeMs)||0);const audio=new Audio(event.url);audio.dataset.audioUrl=event.url;audio.loop=event.loop!==false;audio.volume=Number(event.fadeMs)>0?0:Math.max(0,Math.min(1,Number(event.volume??0.7)));playerBgm=audio;const promise=audio.play();if(promise?.catch)promise.catch(()=>toast('浏览器未允许自动播放音乐，请先点击一次游玩界面后重试。'));if(Number(event.fadeMs)>0)fadeAudioVolume(audio,Math.max(0,Math.min(1,Number(event.volume??0.7))),Number(event.fadeMs),false);}
 function playPlayerSfx(event){if(!event.url)return;const audio=new Audio(event.url);audio.volume=Math.max(0,Math.min(1,Number(event.volume??0.85)));const promise=audio.play();if(promise?.catch)promise.catch(()=>{});}
-function playerBeatIndex(node){return timelineBeat(node,playerIndex);}function processPlayerAudio(){const node=(playerChapter.nodes||[])[playerIndex];const beat=playerBeatIndex(node);if(playerLastAudioBeat===beat)return;playerLastAudioBeat=beat;const bgm=(playerChapter.bgmTracks||[]).filter(x=>Number(x.startIndex)===beat);bgm.forEach(event=>{if(event.action==='stop')stopPlayerBgm(Number(event.fadeMs)||0);else playPlayerBgm(event);});(playerChapter.sfxTracks||[]).filter(x=>Number(x.startIndex)===beat).forEach(playPlayerSfx);}
+function playerBeatIndex(node){return timelineBeat(node,playerIndex);}function processPlayerAudio(){const node=(playerChapter.nodes||[])[playerIndex];const beat=playerBeatIndex(node);if(playerLastAudioBeat===beat)return;playerLastAudioBeat=beat;const bgm=(playerChapter.bgmTracks||[]).filter(x=>Number(x.startIndex)===beat&&SceneNodes.shown(playerChapter,x,node));bgm.forEach(event=>{if(event.action==='stop')stopPlayerBgm(Number(event.fadeMs)||0);else playPlayerBgm(event);});(playerChapter.sfxTracks||[]).filter(x=>Number(x.startIndex)===beat&&SceneNodes.shown(playerChapter,x,node)).forEach(playPlayerSfx);}
 // 游玩预览取背景：先按背景轨道，再退回节点自己的 sceneId，都没有就给可见占位，避免整段黑屏看不出原因。
 function backgroundScenes(node,tracks){
   const find=id=>storyScenes.find(sc=>String(sc.id)===String(id));
@@ -707,6 +709,10 @@ function playerBackgroundHtml(node,scene){
 function paintLayers(bg,cast,node,scenes,placed,studio=false){
   // 默认与读者端一致，重叠时允许作者单独查看原有拼接效果。
   if(!studio) document.getElementById('collageLabel').hidden=scenes.length<2;
+  const current=studio?activeChapter():playerChapter;
+  const pos=studio?timelineUI.selected():playerBeatIndex(node);
+  bg.style.transform=bg.style.opacity='';
+  SceneNodes.style(bg,current,SceneNodes.active(current,current.backgroundTracks,pos,node).at(-1),node);
   const urls=scenes.map(resolveSceneUrl).filter(Boolean);
   if(!urls.length){
     bg.innerHTML=playerBackgroundHtml(node,scenes[0]);
@@ -736,6 +742,9 @@ function paintLayers(bg,cast,node,scenes,placed,studio=false){
     el.className=studio?'ts-char'+(p.speaking?' talking':''):'player-char-slot'+(p.speaking?' speaking':'');
     el.style.left=p.pct+'%';
     el.style.height=p.height+'%';
+    const chapter=studio?activeChapter():playerChapter;
+    el.style.transform=el.style.opacity='';
+    SceneNodes.style(el,chapter,p.item,node,'translateX(-50%)');
     const img=el.firstElementChild;
     img.className=studio?'':'player-character';
     img.alt=p.name;
@@ -744,14 +753,19 @@ function paintLayers(bg,cast,node,scenes,placed,studio=false){
   remaining.forEach(el=>el.remove());
 }
 function renderPlayer(){if(!playerChapter)return;const nodes=playerChapter.nodes||[];let guard=0;while(playerIndex>=0&&playerIndex<nodes.length&&!flagConditionsMet(nodes[playerIndex].conditions)&&guard++<nodes.length+1)playerIndex=linearIndex(nodes,playerIndex);if(playerIndex<0||playerIndex>=nodes.length){renderPlayerEnd();return;}const node=nodes[playerIndex];applyFlagEffects(node.effects);processPlayerAudio();playerVisited++;const beat=playerBeatIndex(node);document.getElementById('playerProgress').textContent=`${playerChapter.title} · ${beat+1}/${Math.max(nodes.length,Number(playerChapter.timelineColumnCount)||0)}`;
-const scenes=backgroundScenes(node,activeTracks(playerChapter.backgroundTracks,beat));
-const chars=activeTracks(playerChapter.characterTracks,beat);
+const scenes=backgroundScenes(node,SceneNodes.active(playerChapter,playerChapter.backgroundTracks,beat,node));
+const chars=SceneNodes.active(playerChapter,playerChapter.characterTracks,beat,node);
 const placedChars=window.__sfPlaceChars(chars,node,playerStory.characters||[]);
 paintLayers(document.getElementById('playerBackgrounds'),document.getElementById('playerCharacters'),node,scenes,placedChars);
 drawMedia(document.querySelector('.player-stage'),playerChapter,beat,node,{
   asset:id=>Studio.url(playerWork.id,id),
   finish:()=>{if(!['choice','ending','end'].includes(node.type)) advancePlayer();}
 });
+for(const id of ['playerSpeaker','playerText']) {
+  const el=document.getElementById(id);
+  el.style.transform=el.style.opacity='';
+  SceneNodes.style(el,playerChapter,node,node);
+}
 document.getElementById('playerSpeaker').textContent=node.speaker|| (node.type==='narration'?'旁白':node.type==='scene'?'':'');document.getElementById('playerText').textContent=node.text||node.title||'';const choices=document.getElementById('playerChoices'),controls=document.getElementById('playerControls');choices.style.display='none';choices.innerHTML='';controls.style.display='flex';if(node.type==='choice'){choices.style.display='grid';controls.style.display='none';const available=(node.choices||[]).filter(choice=>flagConditionsMet(choice.conditions));available.forEach((choice,i)=>{const btn=document.createElement('button');btn.className='player-choice';btn.textContent=choice.text||`选项 ${i+1}`;btn.onclick=()=>{applyFlagEffects(choice.effects);const target=nodes.findIndex(n=>n.id===choice.targetId);if(target>=0){playerIndex=target;renderPlayer();}else{playerIndex++;renderPlayer();}};choices.appendChild(btn);});if(!available.length){const msg=document.createElement('div');msg.textContent='当前状态下没有可用选项，请继续推进。';choices.appendChild(msg);const skip=document.createElement('button');skip.className='player-choice';skip.textContent='继续';skip.onclick=advancePlayer;choices.appendChild(skip);}}else if(node.type==='end'||node.type==='ending'){controls.innerHTML='<button onclick="renderPlayerEnd()">查看结局</button>';}else{controls.innerHTML='<button onclick="advancePlayer()">继续　→</button><span class="player-tap-hint">或点击画面任意处继续</span>';}}
 function advancePlayer(){
   if(!playerChapter)return;
@@ -1090,7 +1104,7 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
         </div>
         <button data-ts="edit">编辑剧情</button>
        </div></div>
-       <aside class="ts-side"><div id="layerPanel"></div><h3>当前画面</h3><div id="sceneItems"></div>
+       <aside class="ts-side"><details id="nodeSettings"><summary>节点设置</summary><div id="nodeFields"></div></details><div id="layerPanel"></div><h3>当前画面</h3><div id="sceneItems"></div>
        <details><summary>剧情与声音</summary><dl id="tsSideBody"></dl></details></aside>` +
       '</div>' +
       '<div class="ts-tracks-head"><b>轨道</b><span id="tsTrackMeta"></span><span class="hint">点击图片块编辑属性 · 拖两端调整范围 · 拖中间移动素材</span></div>' +
@@ -1100,6 +1114,7 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
       '<div class="ts-ctx" id="tsCtx"></div>' +
       '<div class="ts-prop" id="tsProp"></div>';
     document.body.appendChild(wrap);
+    NodePanel.mount(wrap);
 
     wrap.addEventListener('click', function (e) {
       if(e.target.closest('#tsMore')) return openMenu(e.target.closest('#tsMore'));
@@ -1698,6 +1713,7 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
   function refresh({keepEmpty=false}={}) {
     var c = ch();
     if (!c) return;
+    SceneNodes.sync(storyData);
     if(!keepEmpty) TimelineLanes.compact(c);
     sortNodesByTimeline(c);
     var selCh = document.getElementById('tsChSel');
@@ -1847,8 +1863,8 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
     if (!stage) return;
     var info = compose(c, tsSel);
     var node = info.node || {};
-    var sc = backgroundScenes(node,activeTracks(c.backgroundTracks,tsSel)).at(-1);
-    var laid = placeChars(activeTracks(c.characterTracks,tsSel), node.speaker, charOf);
+    var sc = backgroundScenes(node,SceneNodes.active(c,c.backgroundTracks,tsSel,node)).at(-1);
+    var laid = placeChars(SceneNodes.active(c,c.characterTracks,tsSel,node), node.speaker, charOf);
     if(!stage.querySelector('.ts-bg')){
       stage.innerHTML='<div class="ts-bg"></div><div class="ts-chars"></div><div class="ts-dialogue"></div>';
     }
@@ -1864,6 +1880,7 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
     var dlg = '<div class="ts-dialogue"><b>' + esc(speaker || nodeTypeName(node.type)) + '</b><p>' + esc(text) + '</p>' + opts + '</div>';
 
     stage.querySelector('.ts-dialogue').outerHTML = dlg;
+    SceneNodes.style(stage.querySelector('.ts-dialogue'),c,node,node);
     stage.dataset.col = tsSel;
     Studio.preview(c,node,tsSel);
     Studio.sceneItems(c,tsSel);

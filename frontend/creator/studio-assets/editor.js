@@ -216,6 +216,7 @@ const Studio = (() => {
       const action=actions.get(e.target.closest('.ts-char,.ts-bg img'));
       if(!action)return;
       if(selected)select(null);
+      NodePanel.pick(action.t);
       timelineUI.stopPlay();
       const rect=stage.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top;
       const tools=document.createElement('div');
@@ -403,11 +404,12 @@ const Studio = (() => {
       }else if(action==='duplicate'){
         const clone={...t,id:makeId('layer'),
           x:t.x+3,y:t.y+3,zIndex:Math.max(...tracks().map(x=>x.zIndex))+1};
+        delete clone.sceneNodeId;
         tracks().push(clone);
         TimelineLanes.place(chapter(),clone);
         selected=clone.id;
       }else if(action==='remove'){
-        if(!confirm('从时间轴删除此图层？原图仍可复用。')) return;
+        if(!confirm('删除此片段？若为最后一个片段，子级将解除绑定并保留。原图仍可复用。')) return;
         tracks().splice(tracks().indexOf(t),1);
         selected=null;
       }else if(action==='up'||action==='down'){
@@ -425,6 +427,7 @@ const Studio = (() => {
     selected=id;
     timelineUI.stopPlay();
     const t=current();
+    if(t) NodePanel.pick(t);
     if(t && !activeTracks([t],timelineUI.selected()).length) timelineUI.select(t.startIndex);
     else decorate();
     $('layerPanel').parentElement.scrollTop=0;
@@ -444,6 +447,7 @@ const Studio = (() => {
       }
     });
     panel();
+    NodePanel.render();
   }
   function beginDrag(e) {
     if(e.button!==0 || !e.isPrimary) return;
@@ -452,30 +456,43 @@ const Studio = (() => {
     const el=e.currentTarget, grip=e.target.dataset.grip;
     if(selected!==el.dataset.key) select(el.dataset.key);
     const t=current(), old={...t}, rect=$('tsStage').getBoundingClientRect();
-    const cx=rect.left+old.x*rect.width/100,cy=rect.top+old.y*rect.height/100;
+    const g=SceneNodes.graphs.get(chapter()), n=g.refs.get(t);
+    const parent=n.parentId?g.world(g.get(n.parentId)):[1,0,0,1,0,0];
+    const [a,b,c,d]=SceneNodes.inverse(parent);
+    const world=g.world(n);
+    const cx=rect.left+(50+world[4])*rect.width/100,cy=rect.top+(50+world[5])*rect.height/100;
+    function redraw() {
+      g.readImage(n,t);
+      for(const other of tracks()){
+        const frame=frameFor(other);
+        if(frame) positionImage(frame,other,chapter(),currentNode);
+      }
+    }
     const radians=old.angle*Math.PI/180;
     let changed=false;
     el.setPointerCapture(e.pointerId);
     el.onpointermove=ev=>{
-      const dx=(ev.clientX-e.clientX),dy=(ev.clientY-e.clientY);
+      const sx=ev.clientX-e.clientX, sy=ev.clientY-e.clientY;
+      const dx=a*sx+c*sy, dy=b*sx+d*sy;
       changed=true;
       if(!grip){
-        t.x=clamp(old.x+100*dx/rect.width,-200,300);
-        t.y=clamp(old.y+100*dy/rect.height,-200,300);
+        t.x=clamp(old.x+100*(a*sx/rect.width+c*sy/rect.height),-200,300);
+        t.y=clamp(old.y+100*(b*sx/rect.width+d*sy/rect.height),-200,300);
       }else if(grip==='rotate'){
-        t.angle=Math.atan2(ev.clientY-cy,ev.clientX-cx)*180/Math.PI+90;
+        const x=ev.clientX-cx,y=ev.clientY-cy;
+        t.angle=Math.atan2(b*x+d*y,a*x+c*y)*180/Math.PI+90;
       }else{
         const w=old.width+(grip.includes('w')?-1:1)*200*(dx*Math.cos(radians)+dy*Math.sin(radians))/rect.width;
         const h=old.height+(grip.includes('n')?-1:1)*200*(dy*Math.cos(radians)-dx*Math.sin(radians))/rect.height;
         if(t.locked) resize(t,'width',Math.abs(w/old.width-1)>Math.abs(h/old.height-1)?w:h*old.width/old.height);
         else { resize(t,'width',w); resize(t,'height',h); }
       }
-      positionImage(el,t);
+      redraw();
       for(const k of ['x','y','angle','width','height']) $('layerPanel').querySelector('[data-field="'+k+'"]').value=+t[k].toFixed(3);
     };
     el.onpointerup=el.onpointercancel=ev=>{
       el.onpointerup=el.onpointercancel=el.onpointermove=null;
-      if(ev.type==='pointercancel') {Object.assign(t,old);positionImage(el,t);panel();}
+      if(ev.type==='pointercancel') {Object.assign(t,old);redraw();panel();}
       else if(changed) save();
     };
   }

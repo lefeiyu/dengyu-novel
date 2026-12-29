@@ -476,6 +476,7 @@ function play(book, chapter, index, incoming, restoring = null) {
   if (!stage) {
     main.replaceChildren();
     stage = add(main, "section", "", "stage");
+    SceneNodes.init(book);
     stage.layers = new SceneLayers(stage, book);
     if (book.chapters.some(c => c.bgmTracks?.length || c.sfxTracks?.length))
       stage.sound = new StoryAudio();
@@ -515,6 +516,7 @@ function play(book, chapter, index, incoming, restoring = null) {
       "",
   );
   add(dialogue, "p", n.text || n.title);
+  SceneNodes.style(dialogue,ch,n,n);
   const controls = add(box, "div", "", "actions");
   const choices = (n.choices || []).filter(c => meetsConditions(c, flags));
   const next = nextVisible(ch.nodes, followingIndex(ch.nodes, index), flags);

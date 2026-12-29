@@ -238,6 +238,58 @@ const SceneNodes = (() => {
       return {draft,result};
     }
   }
+  // Keep the flat editor/legacy projections usable without making them a
+  // second parent store. Only the clip edited since the last render wins.
+  const snapshots=new WeakMap();
+  function sync(story) {
+    prepare(story);
+    const g=new Graph(story);
+    if(!story.sceneNodes) return g;
+    for(const n of [...g.nodes.values()]) {
+      const links=g.links.get(n.nodeId)||[];
+      if(!links.length && n.type!=='Group') {
+        g.remove(n);
+        continue;
+      }
+      if(n.scope==='Scene' && !g.owner(n)) {
+        n.scope='Chapter';
+        n.scopeId=n.sceneChapter;
+        delete n.sceneChapter;
+      }
+      const changes=links.filter(({t})=>snapshots.has(t));
+      for(const {key,t} of changes) {
+        if(key!=='imageTracks') continue;
+        const prev=snapshots.get(t);
+        if(imageFields.some(k=>prev[k]!==t[k])) {
+          g.readImage(n,t);
+          for(const {t:other} of links) {
+            other.locked=t.locked;
+            other.underCast=t.underCast;
+          }
+          g.project(n);
+          break;
+        }
+      }
+      for(const {key,t} of links) {
+        t.sceneNodeId=n.nodeId;
+        if(key==='imageTracks') snapshots.set(t,{...t});
+        if(key==='nodes') n.type=describe(links[0].c,key,t).type;
+      }
+    }
+    story.sceneNodes=[...g.nodes.values()];
+    return g;
+  }
+  function active(c,tracks,beat,scene) {
+    return activeTracks(tracks||[],beat).filter(t=>shown(c,t,scene));
+  }
+  function style(el,c,t,scene,base='') {
+    if(!el) return;
+    const state=resolve(c,t,scene);
+    if(!state) return;
+    const [a,b,d,e,x,y]=state.matrix;
+    el.style.opacity=state.visible?state.opacity:0;
+    el.style.transform='translate('+x+'%,'+y+'%) matrix('+[a,b,d,e,0,0]+') '+base;
+  }
   function init(story) {
     if(story?.sceneNodes) return new Graph(story);
   }
@@ -246,6 +298,6 @@ const SceneNodes = (() => {
     if(n) return g.state(n,c,scene);
   }
   function shown(c,t,scene) { return resolve(c,t,scene)?.visible!==false; }
-  return {init,resolve,shown,mul,inverse,local,decompose,Graph,prepare,identity,uid,kinds,graphs,imageFields};
+  return {sync,active,style,init,resolve,shown,mul,inverse,local,decompose,Graph,prepare,identity,uid,kinds,graphs,imageFields};
 })();
 if(typeof module!=='undefined') module.exports=SceneNodes;

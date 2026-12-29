@@ -79,3 +79,11 @@
 #tsStage .on-canvas button{white-space:nowrap;border:none;background:white;color:#344761;cursor:pointer;font-size:12px;border-radius:7px;padding:7px 10px}
 #tsStage .on-canvas button:first-child{max-width:130px;text-overflow:ellipsis;overflow:hidden}
 #tsStage .on-canvas button:last-child{background:#275dd6;color:white}
+
+#nodeSettings{font-size:12px;color:#344661;border-bottom:1px solid #e0e7f2;margin-bottom:8px}
+#nodeFields{padding-bottom:10px;overflow-wrap:anywhere}
+#nodeFields label{display:flex;flex-direction:column;gap:4px;margin:6px 0}
+#nodeFields label:has(input[type=checkbox]){flex-direction:row;justify-content:space-between}
+#nodeFields input:not([type=checkbox]),#nodeFields select{width:100%;min-width:0;border:1px solid #d3dfef;border-radius:6px;padding:6px;background:white;color:inherit}
+#nodeFields button{font-size:12px;background:#edf4ff;color:#295990;cursor:pointer;border:0;border-radius:6px;margin:3px 4px 3px 0;padding:6px}
+@media(max-width:760px){#nodeFields .layer-grid{grid-template-columns:1fr}}

@@ -1,6 +1,17 @@
 // A layer's centre and dimensions are percentages of the stage. Clock offsets
 // are seconds within the current CG, independent of the chapter's beat count.
-function positionImage(frame, t) {
+function positionImage(frame, t, chapter, scene) {
+  const state=SceneNodes.resolve(chapter,t,scene);
+  if(state) {
+    const n=SceneNodes.graphs.get(chapter).refs.get(t);
+    const [a,b,c,d,x,y]=state.matrix;
+    Object.assign(frame.style,{left:(50+x)+'%',top:(50+y)+'%',
+      width:n.properties.baseWidth+'%',height:n.properties.baseHeight+'%',
+      transform:'translate(-50%,-50%) matrix('+[a,b,c,d,0,0]+')',zIndex:state.zIndex});
+    Object.assign(frame.firstElementChild.style,{transform:'none',objectFit:t.locked?'contain':'fill',
+      opacity:state.opacity});
+    return;
+  }
   Object.assign(frame.style, {
     left: (t.x ?? 50) + "%", top: (t.y ?? 50) + "%",
     width: (t.width ?? 30) + "%", height: (t.height ?? 30) + "%",
@@ -25,7 +36,7 @@ function clearFilm(stage) {
 }
 
 function drawMedia(stage, chapter, beat, node, {asset, finish, edit = false} = {}) {
-  const src = node?.videoUrl || (node?.videoId && asset?.(node.videoId));
+  const src = SceneNodes.shown(chapter,node,node) && (node?.videoUrl || (node?.videoId && asset?.(node.videoId)));
   let film = stage.querySelector(".cg-video");
   if (!edit || !src || film?.getAttribute("src") !== src) {
     clearFilm(stage);
@@ -51,6 +62,7 @@ function drawMedia(stage, chapter, beat, node, {asset, finish, edit = false} = {
       film.play().catch(() => {}); // Native play remains available under autoplay restrictions.
     }
   }
+  SceneNodes.style(film,chapter,node,node);
   let root = stage.querySelector(".image-stack:not(.under-cast)");
   if (!root) {
     root = document.createElement("div");
@@ -60,7 +72,7 @@ function drawMedia(stage, chapter, beat, node, {asset, finish, edit = false} = {
   let under = stage.querySelector(".under-cast");
   const unused = new Map([...stage.querySelectorAll(".image-layer")].map(el => [el.dataset.key, el]));
   const timed = [];
-  for (const t of activeTracks(chapter.imageTracks || [], beat)) {
+  for (const t of SceneNodes.active(chapter,chapter.imageTracks,beat,node)) {
     if (t.hidden) continue;
     const key = String(t.id);
     const frame = unused.get(key) || document.createElement("div");
@@ -82,7 +94,7 @@ function drawMedia(stage, chapter, beat, node, {asset, finish, edit = false} = {
     if(frame.parentElement!==parent) parent.append(frame);
     const url = t.url || asset(t.assetId);
     if (frame.firstChild.getAttribute("src") !== url) frame.firstChild.src = url;
-    positionImage(frame, t);
+    positionImage(frame,t,chapter,node);
     timed.push([frame, t]);
   }
   unused.forEach(el => el.remove());

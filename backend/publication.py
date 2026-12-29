@@ -113,7 +113,7 @@ def chapter(data):
     ids = set()
     timeline = any(n.get("timelineCol") is not None for n in data["nodes"])
     for index, raw in enumerate(data["nodes"]):
-        n = pick(raw, "id type speaker text title sceneId lane order nextId branchOnly videoId")
+        n = pick(raw, "id type speaker text title sceneId sceneNodeId lane order nextId branchOnly videoId")
         n.update(flag_rules(raw))
         if timeline:
             col = raw.get("timelineCol")
@@ -154,7 +154,7 @@ def chapter(data):
     }
     for key, extra in fields.items():
         tracks = data.get(key)
-        result[key] = [pick(t, "id lane startIndex duration " + extra)
+        result[key] = [pick(t, "id sceneNodeId lane startIndex duration " + extra)
                        for t in tracks if isinstance(t, dict)] if isinstance(tracks, list) else []
     return result
 
@@ -172,6 +172,8 @@ def snapshot(conn, work):
                 chapters.append(published)
         if not chapters:
             raise ValueError
+        from .scene_nodes import publish_nodes
+        graph = publish_nodes(data, chapters)
         referenced = {(str(t.get("assetId")), str(t["expressionId"]))
                       for ch in chapters for t in ch["characterTracks"] if "expressionId" in t}
         cast = []
@@ -202,6 +204,8 @@ def snapshot(conn, work):
     summary = dict(pick(work, "id title description"), tags=work["tags"],
                    cover=image(work["cover_url"] or "", "covers"), version=uuid4().hex)
     story = dict(chapters=chapters, characters=cast, scenes=scenes)
+    if graph:
+        story['sceneNodes'] = graph
     if media:
         story["_media"] = {v: k for k, v in media.items()}
     if files:

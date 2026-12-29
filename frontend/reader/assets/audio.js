@@ -132,19 +132,21 @@ class StoryAudio {
     this.beat = beat;
     this.notice = "";
     const tracks = ch.bgmTracks || [];
+    const shown=event=>SceneNodes.shown(ch,event,ch.nodes[index]);
+    if(this.music && tracks[this.music.track] && !shown(tracks[this.music.track])) this.reset();
     if (saved) {
       const cue = saved.audio;
-      if (cue && tracks[cue.track]) this.change(tracks[cue.track], cue.track, cue.seconds);
+      if (cue && tracks[cue.track] && shown(tracks[cue.track])) this.change(tracks[cue.track], cue.track, cue.seconds);
       return;
     }
     for (const v of this.active) {
       if (v.blocked && v.kind === "effect") this.remove(v);
     }
     tracks.forEach((event, i) => {
-      if (event.startIndex === beat) this.change(event, i);
+      if (event.startIndex === beat && shown(event)) this.change(event, i);
     });
     for (const event of ch.sfxTracks || []) {
-      if (event.startIndex === beat) this.create(event, "effect");
+      if (event.startIndex === beat && shown(event)) this.create(event, "effect");
     }
   }
 

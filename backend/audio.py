@@ -42,6 +42,8 @@ def publish_audio(data, chapter, work_id, files):
                 if not start.is_integer() or action not in (("play", "stop") if music else ("play",)):
                     raise ValueError
                 event = dict(startIndex=int(start), action=action)
+                if isinstance(track.get('sceneNodeId'), str):
+                    event['sceneNodeId'] = track['sceneNodeId']
                 if music:
                     event.update(fadeMs=number(track.get("fadeMs", 0), 10000),
                                  loop=track.get("loop") is not False)

@@ -93,7 +93,7 @@ class CharacterLayer {
     this.actors = new Map();
   }
 
-  render(tracks, speaker, timeline) {
+  render(tracks, speaker, timeline, chapter, node) {
     // Later overlapping cues override an actor's base cue without duplicating it.
     const visible = new Map();
     for (const track of tracks) {
@@ -131,6 +131,7 @@ class CharacterLayer {
       el.style.bottom = bounded(track.y, -100, 100, 0) + "%";
       el.style.transform = "translateX(-50%) scale(" + bounded(track.scale, .1, 3, 1) + ")";
       el.style.zIndex = Math.round(bounded(track.zIndex, -100, 100, 0));
+      SceneNodes.style(el,chapter,track,node,el.style.transform);
       sprite.show(url, c.portrait);
     }
   }
@@ -148,12 +149,16 @@ class SceneLayers {
   render(chapter, index) {
     const node = chapter.nodes[index];
     const beat = timelineBeat(node, index);
-    const active = tracks => node ? activeTracks(tracks || [], beat) : [];
+    const active = tracks => node ? SceneNodes.active(chapter,tracks,beat,node) : [];
     const scene = tracks => active(tracks).map(t => this.scenes[t.assetId]).filter(Boolean).at(-1);
     this.background.show(scene(chapter.backgroundTracks) || this.scenes[node?.sceneId]);
     this.cast.render(active(chapter.characterTracks), node?.speaker,
-      node?.timelineCol != null || chapter.timelineColumnCount != null);
+      node?.timelineCol != null || chapter.timelineColumnCount != null,chapter,node);
     this.cg.show(scene(chapter.cgTracks));
+    for(const [slot,tracks] of [[this.background,chapter.backgroundTracks],[this.cg,chapter.cgTracks]]) {
+      slot.parent.style.transform=slot.parent.style.opacity='';
+      SceneNodes.style(slot.parent,chapter,active(tracks).at(-1),node);
+    }
     const kinds = active(chapter.effectTracks).map(t => t.kind);
     for (const kind of ["mist", "warm", "vignette"])
       this.effects.classList.toggle(kind, kinds.includes(kind));
