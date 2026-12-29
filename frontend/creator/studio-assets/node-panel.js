@@ -15,12 +15,14 @@ const NodePanel=(()=>{
   }
   function choose(id) {
     selected=id;
-    const link=graph().links.get(id)?.find(l=>l.c===activeChapter()&&l.key==='imageTracks');
+    const images=graph().links.get(id)?.filter(l=>l.c===activeChapter()&&l.key==='imageTracks')||[];
+    const link=images.find(l=>activeTracks([l.t],timelineUI.selected()).length)||images[0];
     Studio.select(link?.t.id??null);
     render();
   }
-  function change(command) {
+  function change(command,layout=false) {
     try {
+      timelineUI.stopPlay();
       const {draft,result}=SceneNodes.Graph.edit(storyData,g=>{
         const c=g.story.chapters.find(x=>x.id===activeChapterId);
         return command(g,g.get(selected),c,scene(c));
@@ -28,7 +30,8 @@ const NodePanel=(()=>{
       storyData=draft;
       selected=result?.nodeId??selected;
       multi.clear();
-      renderStoryEditor();
+      if(layout) renderStoryEditor();
+      else timelineUI.refresh({keepEmpty:true});
       if(selected && graph().nodes.has(selected)) choose(selected);
       persistStory(false).catch(e=>toast('保存失败：'+e.message));
     } catch(e) { toast(e.message); render(); }
@@ -44,7 +47,9 @@ const NodePanel=(()=>{
     root.replaceChildren();
     if(!n) {root.textContent='请先添加内容';return;}
     selected=n.nodeId;
-    const label=x=>x.name+' · '+x.type;
+    const titles={Node:'基础',Group:'组合',Sprite2D:'图片',Character:'人物',Text:'文字',
+      Dialogue:'台词',AudioPlayer:'音频',VideoPlayer:'视频',Choice:'选项'};
+    const label=x=>x.name+' · '+(titles[x.type]||x.type);
     function field(title,input,parent=root) {
       const row=document.createElement('label');
       row.append(title,input);
@@ -93,7 +98,7 @@ const NodePanel=(()=>{
     const image=links.some(l=>l.key==='imageTracks');
     if(!image && n.type!=='AudioPlayer') {
       const grid=document.createElement('div');grid.className='layer-grid';root.append(grid);
-      for(const [key,title] of Object.entries({x:'位置 X %',y:'位置 Y %',scaleX:'缩放 X',scaleY:'缩放 Y',angle:'旋转 °',opacity:'透明度 %'})) {
+      for(const [key,title] of Object.entries({...(n.type==='Group'?{zIndex:'层级偏移'}:{}),x:'位置 X %',y:'位置 Y %',scaleX:'缩放 X',scaleY:'缩放 Y',angle:'旋转 °',opacity:'透明度 %'})) {
         const input=field(title,document.createElement('input'),grid);
         input.type='number';input.step='any';input.dataset.sn=key;
         input.value=+(n.transform[key]??n[key]).toFixed(4);
@@ -101,7 +106,7 @@ const NodePanel=(()=>{
           const v=input.valueAsNumber;
           if(!Number.isFinite(v)|| (key.startsWith('scale') && v<=0) ||
             (key==='opacity'&&(v<0||v>100))) throw Error('请输入有效数值');
-          (key==='opacity'?x:x.transform)[key]=v;
+          (key in x.transform?x.transform:x)[key]=v;
         });
       }
       for(const [key,title] of [['flipX','水平翻转'],['flipY','垂直翻转']])
@@ -119,15 +124,16 @@ const NodePanel=(()=>{
     button('创建组合',()=>change((g,x)=>g.group([...new Set([selected,...multi])].map(id=>g.get(id)))));
     if(n.type==='Group') button('解除组合',()=>change((g,x)=>{const first=g.children(x.nodeId)[0];g.remove(x);return first;}));
     if(links.length && links[0].key!=='nodes')
-      button('在本幕复用',()=>change((g,x,c)=>{g.addClip(x,c,timelineUI.selected(),TimelineLanes.place);}));
-    button('复制含子级',()=>change((g,x)=>g.duplicate(x,TimelineLanes.place)));
+      button('在本幕复用',()=>change((g,x,c)=>{g.addClip(x,c,timelineUI.selected(),TimelineLanes.place);},true));
+    button('复制含子级',()=>change((g,x)=>g.duplicate(x,TimelineLanes.place),true));
     if(n.type!=='Group'&&links[0]?.key!=='nodes') button('删除对象',()=>{
       if(confirm('删除此对象的全部片段？子级将解除绑定并保留，原素材不删除。'))
-        change((g,x)=>{g.remove(x);});
+        change((g,x)=>{g.remove(x);},true);
     });
   }
   function mount(wrap) {
     wrap.addEventListener('click',e=>{
+      if(document.body.classList.contains('ts-placing')) return;
       const clip=e.target.closest('[data-clip]');
       if(!clip||e.target.closest('button')) return;
       const [kind,id]=clip.dataset.clip.split('|');
@@ -137,6 +143,7 @@ const NodePanel=(()=>{
       pick(found.ref,append);
       if(append || ($('nodeSettings').open && kind!=='image')) {
         e.stopPropagation();
+        if(!append) timelineUI.select(Number(clip.closest('[data-col]').dataset.col));
         if(kind!=='image') Studio.select(null);
         $('nodeSettings').open=true;
         render();

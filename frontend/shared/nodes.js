@@ -10,8 +10,8 @@ const SceneNodes = (() => {
   const imageFields=['x','y','width','height','angle','flipX','flipY','opacity','zIndex','hidden','locked','underCast','assetId'];
   function prepare(story) {
     for(const c of story.chapters) {
-      c.id ||= uid();
-      for(const key in kinds) for(const t of c[key]||[]) t.id ||= uid();
+      if(c.id==null||c.id==='') c.id=uid();
+      for(const key in kinds) for(const t of c[key]||[]) if(t.id==null||t.id==='') t.id=uid();
     }
   }
   function describe(c,key,t) {
@@ -121,7 +121,7 @@ const SceneNodes = (() => {
       const chain=this.ancestors(n);
       return {visible:chain.every(a=>a.visible && this.covers(a,c,scene)),
         opacity:chain.reduce((v,a)=>v*a.opacity/100,1),
-        matrix:this.world(n),zIndex:n.zIndex};
+        matrix:this.world(n),zIndex:n.zIndex+chain.slice(1).reduce((z,a)=>z+(a.type==='Group'?a.zIndex:0),0)};
     }
     changeScope(n,scope,c,scene) {
       if(!['Global','Chapter','Scene'].includes(scope)) throw Error('未知范围');
@@ -154,14 +154,17 @@ const SceneNodes = (() => {
     world(n) {
       return this.ancestors(n).reverse().reduce((m,a)=>mul(m,local(a.transform)),[1,0,0,1,0,0]);
     }
-    bind(n,p) {
+    rebase(n,p) {
       if(p && !this.canBind(n,p)) throw Error('无法绑定到自己、子级或其他作用域');
       const world=this.world(n);
       const next=decompose(p?mul(inverse(this.world(p)),world):world);
       if(n.properties.baseWidth && (Math.abs(next.x-50)>250 || Math.abs(next.y-50)>250 ||
          [next.scaleX*n.properties.baseWidth,next.scaleY*n.properties.baseHeight].some(v=>v<.01||v>500)))
         throw Error('变换超出图片面板的可编辑范围，请先调整父级缩放');
-      n.transform=next;
+      return next;
+    }
+    bind(n,p) {
+      n.transform=this.rebase(n,p);
       n.parentId=p?.nodeId??null;
     }
     group(items) {
@@ -184,7 +187,15 @@ const SceneNodes = (() => {
     remove(n) {
       const links=this.links.get(n.nodeId)||[];
       if(links.some(l=>l.key==='nodes')) throw Error('请从时间轴删除剧情，以保留分支连接');
-      for(const child of this.children(n.nodeId)) this.bind(child,n.parentId?this.get(n.parentId):null);
+      const children=this.children(n.nodeId);
+      const parent=n.parentId?this.get(n.parentId):null;
+      // Compute all detached transforms first. If one fails, none are applied.
+      const changes=children.map(child=>this.rebase(child,parent));
+      children.forEach((child,i)=>{
+        child.parentId=parent?.nodeId??null;
+        child.transform=changes[i];
+        this.project(child);
+      });
       for(const {c,key,t} of links) c[key].splice(c[key].indexOf(t),1);
       this.links.delete(n.nodeId);
       this.nodes.delete(n.nodeId);
@@ -248,10 +259,19 @@ const SceneNodes = (() => {
     for(const n of [...g.nodes.values()]) {
       const links=g.links.get(n.nodeId)||[];
       if(!links.length && n.type!=='Group') {
-        g.remove(n);
+        // A legacy delete may remove the last clip of a transformed parent.
+        // Retain a transform-only group if a child cannot be safely detached.
+        try { g.remove(n); }
+        catch(error) {
+          n.type='Group';
+          n.assetId=null;
+          n.properties={};
+          if(typeof toast==='function') toast(error.message+'，已保留组合');
+        }
         continue;
       }
       if(n.scope==='Scene' && !g.owner(n)) {
+        n.visible=false;
         n.scope='Chapter';
         n.scopeId=n.sceneChapter;
         delete n.sceneChapter;
@@ -270,10 +290,20 @@ const SceneNodes = (() => {
           break;
         }
       }
+      if(links.length && links[0].key!=='imageTracks' && links[0].key!=='nodes') {
+        const edited=changes.find(({t})=>snapshots.get(t).assetId!==t.assetId);
+        if(edited) {
+          n.assetId=edited.t.assetId;
+          for(const {t} of links) t.assetId=n.assetId;
+        }
+      }
       for(const {key,t} of links) {
         t.sceneNodeId=n.nodeId;
-        if(key==='imageTracks') snapshots.set(t,{...t});
-        if(key==='nodes') n.type=describe(links[0].c,key,t).type;
+        if(key!=='nodes') snapshots.set(t,{...t});
+        if(key==='nodes') {
+          n.type=describe(links[0].c,key,t).type;
+          n.assetId=t.videoId??null;
+        }
       }
     }
     story.sceneNodes=[...g.nodes.values()];
@@ -287,8 +317,10 @@ const SceneNodes = (() => {
     const state=resolve(c,t,scene);
     if(!state) return;
     const [a,b,d,e,x,y]=state.matrix;
-    el.style.opacity=state.visible?state.opacity:0;
-    el.style.transform='translate('+x+'%,'+y+'%) matrix('+[a,b,d,e,0,0]+') '+base;
+    el.style.opacity=state.visible?(state.opacity===1?'':state.opacity):0;
+    const stage=el.closest('.stage,.ts-stage,.player-stage');
+    const dx=stage?x*stage.clientWidth/100:0, dy=stage?y*stage.clientHeight/100:0;
+    el.style.transform=base+' matrix('+[a,b,d,e,dx,dy]+')';
   }
   function init(story) {
     if(story?.sceneNodes) return new Graph(story);

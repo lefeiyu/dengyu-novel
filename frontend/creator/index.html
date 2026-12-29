@@ -567,7 +567,7 @@ else if(editingNodeId){const idx=ch.nodes.findIndex(n=>n.id===editingNodeId);if(
 }}
 TimelineLanes.place(ch,node);
 closeNodeModal();renderStoryEditor();try{await persistStory(false);}catch(e){toast('节点已在界面更新，但保存失败：'+e.message);}}
-async function removeStoryNode(id){if(!confirm('确定删除这个剧情节点吗？'))return;if(!Studio.removeNode(id))return;renderStoryEditor();try{await persistStory(false);toast('剧情节点已删除');}catch(e){toast('保存失败：'+e.message);}}
+async function removeStoryNode(id){if(!confirm('确定删除此剧情？关联子级将解除绑定，原素材保留。'))return;if(!Studio.removeNode(id))return;renderStoryEditor();try{await persistStory(false);toast('剧情节点已删除');}catch(e){toast('保存失败：'+e.message);}}
 async function addStoryChapter(){const name=prompt('请输入章节名称',`第${storyData.chapters.length+1}章`);if(!name?.trim())return;const chapter={id:makeId('chapter'),title:name.trim().slice(0,80),nodes:[]};storyData.chapters.push(chapter);activeChapterId=chapter.id;renderStoryEditor();try{await persistStory(false);toast('章节已添加');}catch(e){toast('章节添加后保存失败：'+e.message);}}
 async function renameStoryChapter(){const ch=activeChapter();const name=prompt('修改章节名称',ch.title);if(!name?.trim())return;ch.title=name.trim().slice(0,80);renderStoryEditor();try{await persistStory(false);}catch(e){toast('保存失败：'+e.message);}}
 
@@ -687,7 +687,9 @@ function fadeAudioVolume(audio,target,duration,stopAfter=false){if(!audio)return
 function stopPlayerBgm(fadeMs=0){if(playerBgm){fadeAudioVolume(playerBgm,0,fadeMs,true);playerBgm=null;}}
 function playPlayerBgm(event){if(!event.url)return;const current=playerBgm;if(current&&current.dataset.audioUrl===event.url){current.loop=event.loop!==false;fadeAudioVolume(current,Math.max(0,Math.min(1,Number(event.volume??0.7))),Number(event.fadeMs)||0,false);return;}if(current)stopPlayerBgm(Number(event.fadeMs)||0);const audio=new Audio(event.url);audio.dataset.audioUrl=event.url;audio.loop=event.loop!==false;audio.volume=Number(event.fadeMs)>0?0:Math.max(0,Math.min(1,Number(event.volume??0.7)));playerBgm=audio;const promise=audio.play();if(promise?.catch)promise.catch(()=>toast('浏览器未允许自动播放音乐，请先点击一次游玩界面后重试。'));if(Number(event.fadeMs)>0)fadeAudioVolume(audio,Math.max(0,Math.min(1,Number(event.volume??0.7))),Number(event.fadeMs),false);}
 function playPlayerSfx(event){if(!event.url)return;const audio=new Audio(event.url);audio.volume=Math.max(0,Math.min(1,Number(event.volume??0.85)));const promise=audio.play();if(promise?.catch)promise.catch(()=>{});}
-function playerBeatIndex(node){return timelineBeat(node,playerIndex);}function processPlayerAudio(){const node=(playerChapter.nodes||[])[playerIndex];const beat=playerBeatIndex(node);if(playerLastAudioBeat===beat)return;playerLastAudioBeat=beat;const bgm=(playerChapter.bgmTracks||[]).filter(x=>Number(x.startIndex)===beat&&SceneNodes.shown(playerChapter,x,node));bgm.forEach(event=>{if(event.action==='stop')stopPlayerBgm(Number(event.fadeMs)||0);else playPlayerBgm(event);});(playerChapter.sfxTracks||[]).filter(x=>Number(x.startIndex)===beat&&SceneNodes.shown(playerChapter,x,node)).forEach(playPlayerSfx);}
+function playerBeatIndex(node){return timelineBeat(node,playerIndex);}function processPlayerAudio(){const node=(playerChapter.nodes||[])[playerIndex];
+if(playerBgm?.cue && !SceneNodes.shown(playerChapter,playerBgm.cue,node))stopPlayerBgm(0);
+const beat=playerBeatIndex(node);if(playerLastAudioBeat===beat)return;playerLastAudioBeat=beat;const bgm=(playerChapter.bgmTracks||[]).filter(x=>Number(x.startIndex)===beat&&SceneNodes.shown(playerChapter,x,node));bgm.forEach(event=>{if(event.action==='stop')stopPlayerBgm(Number(event.fadeMs)||0);else {playPlayerBgm(event);if(playerBgm)playerBgm.cue=event;}});(playerChapter.sfxTracks||[]).filter(x=>Number(x.startIndex)===beat&&SceneNodes.shown(playerChapter,x,node)).forEach(playPlayerSfx);}
 // 游玩预览取背景：先按背景轨道，再退回节点自己的 sceneId，都没有就给可见占位，避免整段黑屏看不出原因。
 function backgroundScenes(node,tracks){
   const find=id=>storyScenes.find(sc=>String(sc.id)===String(id));
@@ -1686,6 +1688,8 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
     var idx = arr.findIndex(function (x) { return String(x.id) === String(id); });
     if (idx < 0) return;
     storyData.manualEdits=true;
+    const g=SceneNodes.graphs.get(c), n=g?.refs.get(arr[idx]);
+    if(n && g.children(n.nodeId).length && !confirm('删除此片段？最后一个片段移除时子级将解除绑定并保留。')) return;
     arr.splice(idx, 1);
     renderStoryEditor();
     try { window.persistStory(false); } catch (e) { }

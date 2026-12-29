@@ -41,11 +41,16 @@ const Studio = (() => {
   function restore(id=activeChapterId) {
     const view=readView();
     selected=view.chapter===id?view.selected:null;
+    const nodes=storyData.chapters.find(c=>c.id===id)?.nodes||[];
+    const index=nodes.findIndex(n=>n.id===view.scene);
+    if(view.chapter===id && index>=0) return timelineBeat(nodes[index],index);
     return view.chapter===id && Number.isInteger(view.col)?view.col:0;
   }
   function remember() {
     try {
-      localStorage.setItem(viewKey(),JSON.stringify({chapter:activeChapterId,col:timelineUI.selected(),selected}));
+      const col=timelineUI.selected();
+      const scene=chapter().nodes.find((n,i)=>timelineBeat(n,i)===col)?.id;
+      localStorage.setItem(viewKey(),JSON.stringify({chapter:activeChapterId,col,scene,selected}));
     } catch { /* Storage can be disabled; the story is saved independently. */ }
   }
   function order(c) {
@@ -258,7 +263,7 @@ const Studio = (() => {
       <p>${videoOnly?'MP4、WebM（200 MB）':'PNG、JPEG、WebP（25 MB）'} · 也可复用本作品已上传的文件</p>
       <label id="videoTargetLabel">视频播放节点<select id="videoTarget"></select></label>
       <div id="assetGrid"></div>`);
-    nodes.forEach((n,i)=>$('videoTarget').add(new Option(label(n),i)));
+    nodes.forEach(n=>$('videoTarget').add(new Option(label(n),n.id)));
     $('videoTargetLabel').hidden=!videoOnly || nodes.length<2;
     const grid=$('assetGrid');
     $('importAsset').disabled=true;
@@ -274,7 +279,7 @@ const Studio = (() => {
       use.textContent=replace?'替换图片':item.video?'使用此视频':'添加为图层';
       use.onclick=async()=>{
         if(item.video){
-          const n=nodes[+$('videoTarget').value];
+          const n=nodes.find(t=>String(t.id)===$('videoTarget').value);
           if(!n) return $('studioError').textContent='请先在该幕添加剧情节点';
           if(!media.videoWidth || !Number.isFinite(media.duration)) return $('studioError').textContent='视频未就绪，请先预览并确认浏览器支持此编码';
           n.videoId=item.id;

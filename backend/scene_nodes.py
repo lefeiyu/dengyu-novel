@@ -35,3 +35,64 @@ def publish_nodes(raw, chapters):
                                        zIndex=int(node['zIndex']), transform=transform, properties=props)
                     ref = node.get('parentId')
     return list(result.values())
+
+
+def validate_graph(story):
+    """Reject invalid graph writes without requiring a graph on legacy drafts."""
+    if 'sceneNodes' not in story:
+        return
+    items = story['sceneNodes']
+    if not isinstance(items, list):
+        raise ValueError
+    nodes = {n['nodeId']: n for n in items}
+    if len(nodes) != len(items):
+        raise ValueError
+    chapters = {c['id']: c for c in story['chapters']}
+    if len(chapters) != len(story['chapters']):
+        raise ValueError
+    scenes = {cid: {t['id'] for t in c.get('nodes', [])} for cid, c in chapters.items()}
+
+    def owner(n):
+        return n.get('sceneChapter') if n['scope'] == 'Scene' else n['scopeId']
+
+    checked = set()
+    for node_id, n in nodes.items():
+        if not isinstance(node_id, str) or not node_id:
+            raise ValueError
+        scope = n['scope']
+        if scope not in ('Global', 'Chapter', 'Scene'):
+            raise ValueError
+        if scope == 'Global' and n['scopeId'] != story['sceneId']:
+            raise ValueError
+        if scope == 'Chapter' and owner(n) not in chapters:
+            raise ValueError
+        if scope == 'Scene' and n['scopeId'] not in scenes[owner(n)]:
+            raise ValueError
+        m = n['transform']
+        if not all(isinstance(m[k], (int, float)) and isfinite(m[k])
+                   for k in ('x', 'y', 'angle', 'scaleX', 'scaleY', 'shear')):
+            raise ValueError
+        if m['scaleX'] <= 0 or m['scaleY'] <= 0 or m['scaleX'] * m['scaleY'] < 1e-9:
+            raise ValueError
+        parent = n.get('parentId')
+        if parent is not None:
+            p = nodes[parent]
+            if p['scope'] != 'Global':
+                if scope == 'Global' or owner(p) != owner(n):
+                    raise ValueError
+                if p['scope'] == 'Scene' and (scope != 'Scene' or p['scopeId'] != n['scopeId']):
+                    raise ValueError
+        path = set()
+        while node_id is not None and node_id not in checked:
+            if node_id in path:
+                raise ValueError
+            path.add(node_id)
+            node_id = nodes[node_id].get('parentId')
+        checked.update(path)
+    for cid, chapter in chapters.items():
+        for key in KINDS:
+            for clip in chapter.get(key) or []:
+                if 'sceneNodeId' in clip:
+                    node = nodes[clip['sceneNodeId']]
+                    if node['scope'] != 'Global' and owner(node) != cid:
+                        raise ValueError

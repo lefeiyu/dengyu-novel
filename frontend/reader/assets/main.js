@@ -453,11 +453,13 @@ async function detail(id, resumeDirectly = false, direct = false) {
   );
 }
 function resumePage(book, saved) {
-  const nodes = book.chapters[saved.chapter]?.nodes;
+  const chapter = saved.chapterId == null ? saved.chapter :
+    book.chapters.findIndex(c=>c.id===saved.chapterId);
+  const nodes = book.chapters[chapter]?.nodes;
   if (!nodes) return play(book, 0, 0);
   const index = saved.nodeId == null ? saved.index : nodes.findIndex(n => n.id === saved.nodeId);
-  if (!nodes[index]?.type && index !== nodes.length) return play(book, saved.chapter, 0);
-  play(book, saved.chapter, index, new Set(saved.flags || []), saved);
+  if (!nodes[index]?.type && index !== nodes.length) return play(book, chapter, 0);
+  play(book, chapter, index, new Set(saved.flags || []), saved);
 }
 
 function play(book, chapter, index, incoming, restoring = null) {
@@ -469,7 +471,7 @@ function play(book, chapter, index, incoming, restoring = null) {
   if (!restoring) index = nextVisible(ch.nodes, index, incoming);
   const n = ch.nodes[index] ?? { type: "end", text: "本章结束" };
   const flags = restoring ? incoming : applyEffects(n, incoming);
-  const progress = { chapter, index, nodeId: n.id, flags: [...flags], version: book.version };
+  const progress = { chapter, chapterId:ch.id, index, nodeId: n.id, flags: [...flags], version: book.version };
   Object.assign(state(book.id), progress, { time: Date.now() });
   libraryHeader.remove();
   let stage = main.querySelector(".stage");

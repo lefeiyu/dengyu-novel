@@ -1,4 +1,5 @@
 from .lanes import repair_lanes
+from .scene_nodes import validate_graph
 from .story_integrity import normalize_story, audit_story
 from . import image_engine, studio_media
 from .publication import snapshot
@@ -230,7 +231,8 @@ def save_work_story(work_id: int, payload: StoryPayload):
         raise HTTPException(413, "单部作品最多保存 5000 个剧情节点")
     try:
         normalize_story(story)
-    except (TypeError, AttributeError, KeyError, ValueError):
+        validate_graph(story)
+    except (TypeError, AttributeError, KeyError, ValueError, OverflowError):
         raise HTTPException(400, "故事结构不正确")
     updated_at = datetime.now(timezone.utc).isoformat()
     with db() as conn:
