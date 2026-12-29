@@ -1642,7 +1642,7 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
       if (!node) return;
       node.timelineCol = col;
       node.lane = lane;
-      TimelineLanes.place(c,node);
+      TimelineLanes.drop(c,node);
       c.timelineColumnCount = Math.max(columnCount(c, collectClips(c)), col + 1);
       sortNodesByTimeline(c);
     } else {
@@ -1651,7 +1651,7 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
       if(kind==='image') Studio.focus(item.id);
       item.startIndex = col;
       item.lane = lane;
-      TimelineLanes.place(c,item);
+      TimelineLanes.drop(c,item);
       c.timelineColumnCount = Math.max(columnCount(c, collectClips(c)), col + Math.max(1, Number(item.duration) || 1));
     }
     storyData.manualEdits=true;

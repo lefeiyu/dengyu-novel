@@ -21,12 +21,14 @@ const TimelineLanes = (() => {
     return result;
   }
 
-  // Half-open ranges allow adjacent clips. Never displace a blocker.
+  // Half-open ranges allow adjacent clips.
+  function overlaps(a,b) {
+    return a.start<b.start+b.dur && b.start<a.start+a.dur;
+  }
   function freeLane(target, occupied) {
     const blocked=new Set();
     for(const other of occupied) {
-      if(other.ref!==target.ref && other.start<target.start+target.dur &&
-         target.start<other.start+other.dur) blocked.add(other.lane);
+      if(other.ref!==target.ref && overlaps(target,other)) blocked.add(other.lane);
     }
     let lane=target.lane;
     while(blocked.has(lane)) lane++;
@@ -40,6 +42,24 @@ const TimelineLanes = (() => {
     const all=clips(c,true);
     const target=all.find(x=>x.ref===ref);
     assign(c,target,freeLane(target,all));
+  }
+  // Pin the drop. Each affected lane pushes only overlapping original
+  // occupants one row down, using their entire spans for the next step.
+  function drop(c,ref) {
+    const all=clips(c,true);
+    const target=all.find(x=>x.ref===ref);
+    const rows=new Map();
+    for(const clip of all) {
+      if(clip===target || clip.lane<target.lane) continue;
+      if(!rows.has(clip.lane)) rows.set(clip.lane,[]);
+      rows.get(clip.lane).push(clip);
+    }
+    let incoming=[target];
+    for(let lane=target.lane; incoming.length; lane++) {
+      const displaced=(rows.get(lane)||[]).filter(x=>incoming.some(y=>overlaps(x,y)));
+      for(const clip of incoming) assign(c,clip,lane);
+      incoming=displaced;
+    }
   }
   // Reserve original positions before relocating legacy collisions, so a
   // displaced clip cannot cascade into a previously uncontested lane.
@@ -55,5 +75,5 @@ const TimelineLanes = (() => {
       occupied.push(clip);
     }
   }
-  return {clips,place,repair};
+  return {clips,place,drop,repair};
 })();

@@ -64,9 +64,13 @@ def exercise(base, pw):
     page.mouse.down()
     loc('[data-lane="1"][data-col="1"]').hover()
     c = saved(page.mouse.up)
-    assert next(n for n in c['nodes'] if n['id']=='last')['lane'] == 4, c
+    assert next(n for n in c['nodes'] if n['id']=='last')['lane'] == 1, c
+    assert c['characterTracks'] == [dict(person, lane=2)]
+    assert c['backgroundTracks'] == [dict(train, duration=4, lane=4)]
+    assert next(n for n in c['nodes'] if n['id']!='last')['lane'] == 3
+    assert c['laneCount'] == 5
     open_editor()
-    loc('[data-lane="4"][data-col="1"] [data-clip="node|last"]').wait_for()
+    loc('[data-lane="1"][data-col="1"] [data-clip="node|last"]').wait_for()
     assert chapter() == c and not errors
     loc('[data-lane-add="0"]').click()
     loc('[data-add-kind=narration]').click()
@@ -80,6 +84,17 @@ def exercise(base, pw):
     loc('#nodeTextInput').fill('月台')
     c = saved(loc('#saveNodeBtn').click)
     assert {n['text']:n['lane'] for n in c['nodes'] if n['timelineCol']==0} == {'站台':0,'月台':1}
+    # Drop the full train over two separate clips, including one at its start.
+    loc('[data-clip="background|train"]').first.hover()
+    page.mouse.down()
+    loc('[data-lane="1"][data-col="0"]').hover()
+    c = saved(page.mouse.up)
+    assert c['backgroundTracks'] == [dict(train, duration=4, lane=1)]
+    assert c['characterTracks'] == [dict(person, lane=3)]
+    assert {n['text']:n['lane'] for n in c['nodes']} == {'站台':0,'月台':2,'下车':2,'汽笛响了':4}
+    open_editor()
+    loc('[data-lane="1"][data-col="0"] [data-clip="background|train"]').wait_for()
+    assert chapter() == c and not errors
     browser.close()
     print('Insert, extend, drag, reload OK')
 
