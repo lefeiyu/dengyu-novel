@@ -109,8 +109,47 @@ const SceneNodes = (() => {
         if(n.parentId!=null && !this.canBind(n,this.get(n.parentId))) throw Error('父级范围不匹配');
       }
     }
+    owner(n) {
+      if(n.scope==='Global') return null;
+      return this.story.chapters.find(c=>n.scope==='Chapter'?c.id===n.scopeId:
+        c.nodes?.some(t=>t.id===n.scopeId && (!n.sceneChapter || c.id===n.sceneChapter)));
+    }
+    covers(n,c,scene) {
+      return n.scope==='Global'||(this.owner(n)===c && (n.scope!=='Scene'||scene?.id===n.scopeId));
+    }
+    state(n,c,scene) {
+      const chain=this.ancestors(n);
+      return {visible:chain.every(a=>a.visible && this.covers(a,c,scene)),
+        opacity:chain.reduce((v,a)=>v*a.opacity/100,1),
+        matrix:this.world(n),zIndex:n.zIndex};
+    }
+    changeScope(n,scope,c,scene) {
+      if(!['Global','Chapter','Scene'].includes(scope)) throw Error('未知范围');
+      if(scope==='Scene' && !scene?.id) throw Error('请选择有剧情的分镜');
+      if(scope!=='Global' && this.links.get(n.nodeId)?.some(link=>link.c!==c))
+        throw Error('已有跨章片段，请先移除其他章节的片段');
+      n.scope=scope;
+      n.scopeId=scope==='Scene'?scene.id:scope==='Chapter'?c.id:this.story.sceneId;
+      if(scope==='Scene') n.sceneChapter=c.id;
+      else delete n.sceneChapter;
+    }
     canBind(n,p) {
-      return !this.ancestors(p).includes(n);
+      if(this.ancestors(p).includes(n)) return false;
+      return p.scope==='Global'||(n.scope!=='Global' && this.owner(n)===this.owner(p) &&
+        (p.scope==='Chapter'||(n.scope==='Scene'&&n.scopeId===p.scopeId)));
+    }
+    addClip(n,c,start,place) {
+      const source=this.links.get(n.nodeId)?.[0];
+      if(!source||source.key==='nodes') throw Error('请选择素材对象');
+      if(n.scope!=='Global' && this.owner(n)!==c) throw Error('跨章使用需设为全局');
+      const links=this.links.get(n.nodeId);
+      if(links.some(l=>l.c===c && +l.t.startIndex<=start && start<+l.t.startIndex+Number(l.t.duration||1)))
+        throw Error('本幕已有该对象');
+      const ref={...structuredClone(source.t),id:uid(),sceneNodeId:n.nodeId,startIndex:start,duration:1};
+      (c[source.key]??=[]).push(ref);
+      links.push({c,key:source.key,t:ref});
+      place(c,ref);
+      return ref;
     }
     world(n) {
       return this.ancestors(n).reverse().reduce((m,a)=>mul(m,local(a.transform)),[1,0,0,1,0,0]);
@@ -199,6 +238,14 @@ const SceneNodes = (() => {
       return {draft,result};
     }
   }
-  return {mul,inverse,local,decompose,Graph,prepare,identity,uid,kinds,graphs,imageFields};
+  function init(story) {
+    if(story?.sceneNodes) return new Graph(story);
+  }
+  function resolve(c,t,scene) {
+    const g=graphs.get(c), n=g?.refs.get(t)||g?.nodes.get(t?.sceneNodeId);
+    if(n) return g.state(n,c,scene);
+  }
+  function shown(c,t,scene) { return resolve(c,t,scene)?.visible!==false; }
+  return {init,resolve,shown,mul,inverse,local,decompose,Graph,prepare,identity,uid,kinds,graphs,imageFields};
 })();
 if(typeof module!=='undefined') module.exports=SceneNodes;
