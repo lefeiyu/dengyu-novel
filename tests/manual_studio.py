@@ -103,11 +103,12 @@ def exercise(root, base, pw):
     loc('[data-clip^="image|"]').first.click()
     loc('[data-layer-action=replace]').click()
     choose('月.webp')
-    drag('[data-clip^="image|"]',121,0)
+    step = loc('.ts-headcell').evaluate_all('(a)=>a[1].offsetLeft-a[0].offsetLeft')
+    drag('[data-clip^="image|"]',step,0)
     assert chapter()['imageTracks'][0]['startIndex']==1
-    drag('[data-clip^="image|"]',-121,0)
-    drag('[data-clip^="image|"] [data-edge=end]',244,0)
-    drag('[data-clip^="image|"] [data-edge=start]',121,0)
+    drag('[data-clip^="image|"]',-step,0)
+    drag('[data-clip^="image|"] [data-edge=end]',2*step,0)
+    drag('[data-clip^="image|"] [data-edge=start]',step,0)
     field('start',1)
     image,=chapter()['imageTracks']
     assert image['duration']==3 and image['flipX'] and image['flipY'] and image['x']>50

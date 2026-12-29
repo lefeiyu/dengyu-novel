@@ -932,13 +932,13 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
       '.ts-lab small{font-size:10px;color:#93a1b3}',
       '.ts-lab button{align-self:flex-start;border:1px solid #d8e2f0;background:#fff;border-radius:6px;width:20px;height:18px;line-height:1;font-size:12px;color:#41536b;cursor:pointer;padding:0}',
       '.ts-lab button:hover{background:#eaf2ff}',
-      '.ts-cell{position:relative;flex:0 0 118px;width:118px;min-height:52px;border:1px solid #edf2fb;border-radius:6px;background:#fbfcfe;padding:1px;display:flex;flex-direction:column;gap:1px;cursor:pointer;transition:border-color .12s,box-shadow .12s}',
+      '.ts-cell{position:relative;flex:0 0 156px;width:156px;min-height:52px;border:1px solid #edf2fb;border-radius:6px;background:#fbfcfe;padding:1px;display:flex;flex-direction:column;gap:1px;cursor:pointer;transition:border-color .12s,box-shadow .12s}',
       '.ts-cell:hover{border-color:#bfd5f2}',
       '.ts-cell.ts-on{border-color:#2f6ef0;box-shadow:0 0 0 2px rgba(47,110,240,.16)}',
       '.ts-cell.ts-empty{background:repeating-linear-gradient(135deg,#fbfdff,#fbfdff 8px,#f6f9ff 8px,#f6f9ff 16px)}',
       '.ts-cell.ts-over{border-color:#2f6ef0;background:#eef4ff}',
       '.ts-headcell{align-items:center;justify-content:center;min-height:34px;background:#f2f6fd;color:#33445c}',
-      '.clip{width:100%;min-height:22px}',
+      '.clip{width:100%;min-height:44px;flex:1}',
       '.ts-headcell b{font-size:12px}',
       '.ts-headcell span{font-size:10px;color:#8494a8}',
       '.clip{position:relative;border-radius:6px;padding:3px 5px;font-size:11px;line-height:1.35;display:flex;align-items:center;gap:4px;overflow:hidden;cursor:grab;user-select:none}',
@@ -957,7 +957,7 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
       '.clip.bg{background:#e6effb;border:1px solid #c9dcf3}',
       '.clip.bg img{width:34px;height:22px;border-radius:4px;object-fit:cover;flex:0 0 auto}',
       '.clip.cont{border-left:0;border-top-left-radius:0;border-bottom-left-radius:0;border-right:0;border-top-right-radius:0;border-bottom-right-radius:0}',
-      '.clip.cont::before{content:"";flex:1;min-width:10px;height:6px;border-radius:3px;background:#a9c4e4;opacity:.75}',
+      '.clip.cont::before{content:"";flex:1;min-width:10px;height:10px;border-radius:5px;background:#a9c4e4;opacity:.75}',
       '.clip.ch.cont::before{background:#eba7ba}',
       '.clip.cont .x{display:none}',
       '.clip.ch{background:#ffe9ef;border:1px solid #f5c9d6}',
@@ -1435,7 +1435,7 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
     if (!c) return;
     var base = Math.max(Number(c.laneCount) || 0, laneCount(collectClips(c)));
     c.laneCount = base + 1;
-    refresh();
+    refresh({keepEmpty:true});
     try { window.persistStory(false); } catch (e) { }
     if (typeof window.toast === 'function') window.toast('已新增轨道 ' + c.laneCount);
   }
@@ -1695,9 +1695,10 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
     page('作品管理');
   }
 
-  function refresh() {
+  function refresh({keepEmpty=false}={}) {
     var c = ch();
     if (!c) return;
+    if(!keepEmpty) TimelineLanes.compact(c);
     sortNodesByTimeline(c);
     var selCh = document.getElementById('tsChSel');
     if (selCh) {

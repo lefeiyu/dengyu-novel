@@ -16,7 +16,8 @@ def exercise(base, pw):
     train = dict(id='train', assetId='train', startIndex=0, duration=3, lane=0)
     person = dict(id='person', assetId='person', startIndex=1, duration=2, lane=1)
     nodes = [dict(id='last', type='narration', text='下车', timelineCol=3, lane=0)]
-    fixture = dict(id='c', title='车厢', timelineColumnCount=5, nodes=nodes,
+    fixture = dict(id='c', title='车厢', timelineColumnCount=5, nodes=nodes, laneCount=8,
+                   sfxTracks=[dict(id='bell', startIndex=4, lane=0)],
                    backgroundTracks=[train], characterTracks=[person])
     assert api.put(url, data=dict(story=dict(chapters=[fixture]))).ok
 
@@ -44,6 +45,9 @@ def exercise(base, pw):
         return chapter()
 
     open_editor()
+    assert loc('.ts-lane:not(.head)').count() == 2
+    box = loc('[data-clip="background|train"]').first.bounding_box()
+    assert box['width'] >= 150 and box['height'] >= 44
     loc('.ts-headcell[data-col="1"] b').click()
     loc('[data-ts=addnode]').click()
     loc('[data-add-kind=narration]').click()
@@ -95,6 +99,15 @@ def exercise(base, pw):
     open_editor()
     loc('[data-lane="1"][data-col="0"] [data-clip="background|train"]').wait_for()
     assert chapter() == c and not errors
+    # Empty a middle row. The narration below it must move up exactly once.
+    loc('[data-clip="character|person"]').first.hover()
+    page.mouse.down()
+    loc('[data-lane="1"][data-col="4"]').hover()
+    c = saved(page.mouse.up)
+    assert c['laneCount'] == 4 and c['characterTracks'][0]['lane'] == 1
+    assert next(n for n in c['nodes'] if n['text']=='汽笛响了')['lane'] == 3
+    open_editor()
+    assert loc('.ts-lane:not(.head)').count() == 4 and chapter() == c
     browser.close()
     print('Insert, extend, drag, reload OK')
 

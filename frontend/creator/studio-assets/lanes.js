@@ -75,5 +75,16 @@ const TimelineLanes = (() => {
       occupied.push(clip);
     }
   }
-  return {clips,place,drop,repair};
+  // Remove only whole empty rows, preserving the order of occupied rows.
+  function compact(c) {
+    const all=clips(c,true);
+    const used=[...new Set(all.map(x=>x.lane))].sort((a,b)=>a-b);
+    const rows=new Map(used.map((lane,i)=>[lane,i]));
+    for(const clip of all) {
+      const lane=rows.get(clip.lane);
+      if(lane!==clip.lane) clip.ref.lane=lane;
+    }
+    c.laneCount=Math.max(1,used.length);
+  }
+  return {clips,place,drop,repair,compact};
 })();
