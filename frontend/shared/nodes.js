@@ -23,6 +23,27 @@ const SceneNodes = (() => {
       zIndex:t.zIndex??1,assetId:t.videoId??t.assetId??t.fileName??null,
       transform:identity(),properties:{}};
   }
+  // Column vectors. Stage centre is (0,0), one unit is 1% of a design axis.
+  function mul([a,b,c,d,x,y],[e,f,g,h,u,v]) {
+    return [a*e+c*f,b*e+d*f,a*g+c*h,b*g+d*h,a*u+c*v+x,b*u+d*v+y];
+  }
+  function inverse(m) {
+    const [a,b,c,d,x,y]=m, det=a*d-b*c;
+    if(!m.every(Number.isFinite)||Math.abs(det)<1e-9) throw Error('变换不可逆，请检查缩放');
+    return [d/det,-b/det,-c/det,a/det,(c*y-d*x)/det,(b*x-a*y)/det];
+  }
+  function local(t) {
+    const r=t.angle*Math.PI/180, a=Math.cos(r), b=Math.sin(r);
+    const x=t.scaleX*(t.flipX?-1:1), y=t.scaleY*(t.flipY?-1:1);
+    return [a*x,b*x,a*t.shear-b*y,b*t.shear+a*y,t.x-50,t.y-50];
+  }
+  // QR keeps the shear introduced by reparenting under nonuniform scale.
+  function decompose(m) {
+    inverse(m);
+    const [a,b,c,d,x,y]=m, sx=Math.hypot(a,b), sy=(a*d-b*c)/sx;
+    return {x:x+50,y:y+50,angle:Math.atan2(b,a)*180/Math.PI,scaleX:sx,
+      scaleY:Math.abs(sy),flipX:false,flipY:sy<0,shear:(a*c+b*d)/sx};
+  }
   class Graph {
     constructor(story) {
       this.story=story;
@@ -65,6 +86,102 @@ const SceneNodes = (() => {
           opacity:n.opacity,zIndex:n.zIndex,hidden:!n.visible,assetId:n.assetId});
       }
     }
+    get(id) {
+      const n=this.nodes.get(id);
+      if(!n) throw Error('对象不存在');
+      return n;
+    }
+    children(id) { return [...this.nodes.values()].filter(n=>n.parentId===id); }
+    ancestors(n) {
+      const chain=[], seen=new Set();
+      while(n) {
+        if(seen.has(n.nodeId)) throw Error('不能循环绑定');
+        seen.add(n.nodeId);
+        chain.push(n);
+        n=n.parentId==null?null:this.get(n.parentId);
+      }
+      return chain;
+    }
+    validate() {
+      for(const n of this.nodes.values()) {
+        this.ancestors(n);
+        inverse(local(n.transform));
+        if(n.parentId!=null && !this.canBind(n,this.get(n.parentId))) throw Error('父级范围不匹配');
+      }
+    }
+    canBind(n,p) {
+      return !this.ancestors(p).includes(n);
+    }
+    world(n) {
+      return this.ancestors(n).reverse().reduce((m,a)=>mul(m,local(a.transform)),[1,0,0,1,0,0]);
+    }
+    bind(n,p) {
+      if(p && !this.canBind(n,p)) throw Error('无法绑定到自己、子级或其他作用域');
+      const world=this.world(n);
+      const next=decompose(p?mul(inverse(this.world(p)),world):world);
+      if(n.properties.baseWidth && (Math.abs(next.x-50)>250 || Math.abs(next.y-50)>250 ||
+         [next.scaleX*n.properties.baseWidth,next.scaleY*n.properties.baseHeight].some(v=>v<.01||v>500)))
+        throw Error('变换超出图片面板的可编辑范围，请先调整父级缩放');
+      n.transform=next;
+      n.parentId=p?.nodeId??null;
+    }
+    group(items) {
+      if(!items.length) throw Error('请先选择对象');
+      const first=items[0];
+      if(items.some(n=>n.scope!==first.scope||n.scopeId!==first.scopeId))
+        throw Error('请选择作用域相同的对象');
+      const group={...first,nodeId:uid(),type:'Group',name:'新组合',parentId:null,
+        transform:identity(),assetId:null,properties:{},visible:true,opacity:100,zIndex:0};
+      const roots=items.filter(n=>!this.ancestors(n).slice(1).some(a=>items.includes(a)));
+      for(const n of roots) {
+        const m=this.world(n);
+        group.transform.x+=m[4]/roots.length;
+        group.transform.y+=m[5]/roots.length;
+      }
+      this.nodes.set(group.nodeId,group);
+      for(const n of roots) this.bind(n,group);
+      return group;
+    }
+    remove(n) {
+      const links=this.links.get(n.nodeId)||[];
+      if(links.some(l=>l.key==='nodes')) throw Error('请从时间轴删除剧情，以保留分支连接');
+      for(const child of this.children(n.nodeId)) this.bind(child,n.parentId?this.get(n.parentId):null);
+      for(const {c,key,t} of links) c[key].splice(c[key].indexOf(t),1);
+      this.links.delete(n.nodeId);
+      this.nodes.delete(n.nodeId);
+    }
+    duplicate(root,place) {
+      const copies=[];
+      const copy=(n,parentId)=>{
+        const clone={...structuredClone(n),nodeId:uid(),parentId,name:n.name+' 副本'};
+        copies.push([n,clone]);
+        for(const child of this.children(n.nodeId)) copy(child,clone.nodeId);
+        return clone;
+      };
+      const result=copy(root,root.parentId);
+      const storyIds=new Map();
+      for(const [n,clone] of copies) {
+        this.nodes.set(clone.nodeId,clone);
+        const links=[];
+        for(const {c,key,t} of this.links.get(n.nodeId)||[]) {
+          const ref={...structuredClone(t),id:uid(),sceneNodeId:clone.nodeId};
+          if(key==='nodes') {
+            storyIds.set(t.id,ref.id);
+            for(const choice of ref.choices||[]) choice.id=uid();
+          }
+          c[key].push(ref);
+          links.push({c,key,t:ref});
+          place(c,ref);
+        }
+        this.links.set(clone.nodeId,links);
+      }
+      for(const [,clone] of copies) for(const {key,t} of this.links.get(clone.nodeId)) {
+        if(key!=='nodes') continue;
+        if(storyIds.has(t.nextId)) t.nextId=storyIds.get(t.nextId);
+        for(const choice of t.choices||[]) if(storyIds.has(choice.targetId)) choice.targetId=storyIds.get(choice.targetId);
+      }
+      return result;
+    }
     // All node commands pass this boundary. Failed operations mutate only a draft.
     static edit(story,command) {
       const draft=structuredClone(story);
@@ -82,6 +199,6 @@ const SceneNodes = (() => {
       return {draft,result};
     }
   }
-  return {Graph,prepare,identity,uid,kinds,graphs,imageFields};
+  return {mul,inverse,local,decompose,Graph,prepare,identity,uid,kinds,graphs,imageFields};
 })();
 if(typeof module!=='undefined') module.exports=SceneNodes;
