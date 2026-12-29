@@ -43,7 +43,8 @@ def exercise(root, base, pw):
         page.goto(base+'/creator')
         loc('[data-page=故事编辑器]').click()
         loc('[data-story-work]').first.click()
-        loc('#tsToggleBtn').click()
+        loc('#tsStudio.on').wait_for()
+        assert not loc('#storyPage,#openLibrary,#tsToggleBtn').count()
 
     def saved(action):
         with page.expect_response(lambda r:r.url==work+'/story' and r.request.method=='PUT') as res:
@@ -69,9 +70,10 @@ def exercise(root, base, pw):
         saved(page.mouse.up)
 
     open_editor()
-    loc('#openLibrary').click()
-    loc('#importAsset').set_input_files([root/x for x in ('星.png','月.webp','云.jpeg','山.jpg','风.webm','雨.mp4')])
-    loc('#assetGrid article').nth(5).wait_for()
+    loc('[data-ts=addnode]').click()
+    loc('[data-add-kind=image]').click()
+    loc('#importAsset').set_input_files([root/x for x in ('星.png','月.webp','云.jpeg','山.jpg')])
+    loc('#assetGrid article').nth(3).wait_for()
     def choose(name):
         card=loc('#assetGrid article').filter(has_text=name)
         if name.endswith(('.webm','.mp4')):
@@ -122,17 +124,19 @@ def exercise(root, base, pw):
 
     insert(0,'中间段')
     assert chapter()['imageTracks'][0]['duration']==4
-    loc('[data-ts=close]').click()
-    saved(loc('[data-remove-node]').nth(1).click)
+    loc('[data-clip^="node|"]').nth(1).hover()
+    saved(loc('[data-kill^="node|"]').nth(1).click)
     assert chapter()['imageTracks']==[image]
-    loc('#tsToggleBtn').click()
     insert(1,'北岸的风',True)
     ch=chapter()
     assert ch['nodes'][1]['choices'][0]['targetId']==ch['nodes'][2]['id']
     assert ch['nodes'][2]['nextId']=='north' and ch['nodes'][1]['choices'][1]['targetId']=='south'
     assert ch['imageTracks'][0]['duration']==4
     loc('.ts-headcell[data-col="2"] b').click()
-    loc('#openLibrary').click()
+    loc('[data-ts=addnode]').click()
+    loc('[data-add-kind=video]').click()
+    loc('#importAsset').set_input_files([root/'风.webm',root/'雨.mp4'])
+    loc('#assetGrid article').nth(1).wait_for()
     choose('雨.mp4')
     loc('#layerPanel').get_by_text('替换视频').click()
     choose('风.webm')
@@ -186,11 +190,11 @@ def exercise(root, base, pw):
     assert api.get(base+film).status==404
     page=editor
     loc=page.locator
-    loc('[data-ts=close]').click()
-    saved(loc('[data-remove-node]').nth(2).click)
+    loc('[data-clip^="node|"]').nth(2).hover()
+    saved(loc('[data-kill^="node|"]').nth(2).click)
     assert chapter()['nodes'][1]['choices'][0]['targetId']=='north'
     assert chapter()['imageTracks'][0]['duration']==3
-    loc('.insert-shot').last.click()
+    loc('[data-insert-col]').last.click()
     loc('#insertType').select_option('dialogue')
     loc('#insertContinue').click()
     loc('#nodeSpeakerInput').fill('船夫')

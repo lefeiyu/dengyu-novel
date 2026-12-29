@@ -62,7 +62,20 @@ def check_ranges(editor, api, work, old_id, scene_id):
     for col in (1, 2, 3):
         editor.locator(f'.ts-headcell[data-col="{col}"]').click()
         assert [el.evaluate("el=>el.isConnected") for el in images] == [col < 3, col < 2]
-    print("Legacy scenes, independent edits, range handles and timeline OK")
+    editor.locator('.ts-headcell[data-col="1"] b').click()
+    editor.locator('#tsStage .ts-char img').first.click()
+    editor.locator('.on-canvas button').last.click()
+    assert "阿青" in editor.locator("#studioDialog header").inner_text()
+    editor.locator("#studioClose").click()
+    editor.locator('[data-overlay=background]').click()
+    assert "第 2 幕 至第 3 幕" in editor.locator("#studioDialog").inner_text()
+    editor.locator("#studioClose").click()
+    editor.locator("#tsMore").click()
+    editor.locator('[data-add-kind=report]').click()
+    editor.locator('#runIntegrityCheckBtn').click()
+    editor.locator('#adaptationReportPanel').wait_for()
+    editor.keyboard.press("Escape")
+    print("Direct timeline, contextual image actions, reports, range handles and legacy scenes OK")
 
 
 def smoke(creator, reader):
@@ -120,13 +133,15 @@ def smoke(creator, reader):
             assert saved.value.ok
             editor.locator("[data-page=故事编辑器]").click()
             editor.locator(f"[data-story-work='{key}']").click()
-            editor.locator("[data-edit-node=b]").click()
+            editor.locator('#tsStudio.on').wait_for()
+            editor.locator('[data-clip="node|b"]').hover()
+            editor.locator('[data-node=b]').click()
             editor.locator("#nodeTextInput").fill("想去哪？")
             with editor.expect_response(work+"/story") as saved:
                 editor.locator("#saveNodeBtn").click()
             assert saved.value.ok
-            editor.locator("#tsToggleBtn").click()
             for selector in ("[data-addcol]", "[data-addlane]"):
+                editor.locator('[data-ts=addnode]').click()
                 with editor.expect_response(work+"/story") as saved:
                     editor.locator(selector).click()
                 assert saved.value.ok

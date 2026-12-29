@@ -57,7 +57,7 @@ const Studio = (() => {
   function insertAt(col) {
     const list = chapter().nodes;
     const indices = list.flatMap((n,i) => timelineBeat(n,i) === col ? [i] : []);
-    if (!indices.length) return toast('空白幕请使用「添加节点」放置内容');
+    if (!indices.length) return toast('空白幕请使用「＋ 添加」放置剧情');
     if (indices.length === 1) return insertAfter(indices[0]);
     show('选择插入位置', indices.map(i => `<button data-after="${i}">在 ${safe(label(list[i]))} 后插入</button>`).join(''));
     dialog.querySelectorAll('[data-after]').forEach(b => b.onclick = () => {
@@ -75,7 +75,7 @@ const Studio = (() => {
         : '<p>顺序播放 → '+safe(next ? label(next) : '章节末尾')+'</p>'}
       <label>节点类型<select id="insertType"><option value="narration">旁白</option><option value="dialogue">角色对话</option>
       <option value="choice">互动选项</option><option value="end">结局</option></select></label>
-      <p>保存后在时间线选择该幕，打开素材库可添加图片或 CG 视频。</p>
+      <p>保存后在当前画面点 ＋ 叠加图片，或从「添加」选择 CG 视频。</p>
       <button class="accent" id="insertContinue">编辑新节点</button>`);
     if (branch) source.choices.forEach((o,i) => {
       const target = nodes.find(n => n.id === o.targetId);
@@ -161,22 +161,108 @@ const Studio = (() => {
     return true;
   }
 
-  async function library(replace=null, videoOnly=false) {
-    if (LOCAL_MODE) return toast('请通过 FastAPI 服务打开素材库');
+  function sceneItems(c,col) {
+    const root=$('sceneItems'), stage=$('tsStage');
+    root.replaceChildren();
+    stage.querySelector('.on-canvas')?.remove();
+    const actions=new Map();
+    for(const [kind,title] of [['background','背景'],['character','人物'],['image','图片']]){
+      const items=activeTracks(c[visualTracks[kind]]||[],col);
+      if(!items.length && kind==='image')continue;
+      const section=document.createElement('section');
+      const head=document.createElement('small');
+      head.textContent=title;
+      section.append(head);
+      for(const t of items){
+        const actor=kind==='character'?charactersOfWork().find(a=>String(a.id)===String(t.assetId)):null;
+        const scene=kind==='background'?storyScenes.find(a=>String(a.id)===String(t.assetId)):null;
+        const name=actor?.name||scene?.name||t.name||title;
+        const src=actor?.portrait||resolveSceneUrl(scene)||(kind==='image'?url(activeStoryWork.id,t.assetId):'');
+        const row=document.createElement('div');
+        row.className='scene-row';
+        const edit=document.createElement('button');
+        edit.title='编辑'+name;
+        edit.textContent=name+(t.hidden?'（已隐藏）':'');
+        if(src){
+          const thumb=new Image();
+          thumb.src=src;
+          thumb.alt='';
+          edit.prepend(thumb);
+        }
+        edit.onclick=()=>{timelineUI.stopPlay();openMediaTrackModal(kind,t.id);};
+        const plus=document.createElement('button');
+        plus.dataset.overlay=kind;
+        plus.textContent='＋';
+        plus.title='在「'+name+'」上添加图片';
+        plus.setAttribute('aria-label',plus.title);
+        const target=kind==='character'?[...stage.querySelectorAll('.ts-char')].find(el=>el.dataset.track===String(t.assetId)):
+          kind==='background'?stage.querySelector('.ts-bg img'):frameFor(t);
+        if(target && kind!=='image')actions.set(target,{edit,t,name});
+        plus.onclick=()=>addImage(t,name,target?.classList.contains('ts-char')?{x:parseFloat(target.style.left),y:46}:null);
+        row.append(edit,plus);
+        section.append(row);
+      }
+      if(!items.length){
+        const add=document.createElement('button');
+        add.textContent='＋ 添加'+title;
+        add.onclick=()=>{timelineUI.stopPlay();openMediaTrackModal(kind,null,col,timelineUI.nextLane());};
+        section.append(add);
+      }
+      root.append(section);
+    }
+    stage.onclick=e=>{
+      if(e.target.closest('.on-canvas'))return;
+      stage.querySelector('.on-canvas')?.remove();
+      const action=actions.get(e.target.closest('.ts-char,.ts-bg img'));
+      if(!action)return;
+      if(selected)select(null);
+      timelineUI.stopPlay();
+      const rect=stage.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top;
+      const tools=document.createElement('div');
+      tools.className='on-canvas';
+      const edit=document.createElement('button'), plus=document.createElement('button');
+      edit.textContent=action.name;
+      edit.title='编辑属性';
+      edit.onclick=()=>{tools.remove();action.edit.click();};
+      plus.textContent='＋ 加图片';
+      plus.onclick=()=>{
+        tools.remove();
+        addImage(action.t,action.name,{x:x*100/rect.width,y:y*100/rect.height});
+      };
+      tools.append(edit,plus);
+      stage.append(tools);
+      tools.style.left=Math.max(4,Math.min(x,rect.width-tools.offsetWidth-5))+'px';
+      tools.style.top=Math.max(4,y-tools.offsetHeight-5)+'px';
+    };
+    const node= c.nodes.find((n,i)=>timelineBeat(n,i)===col);
+    $('tsStudio').querySelector('[data-ts=edit]').textContent=node?'编辑剧情':'＋ 添加剧情';
+  }
+
+  function addImage(base,name,point) {
+    const col=timelineUI.selected();
+    const duration=base?Math.max(1,Number(base.startIndex||0)+Number(base.duration||1)-col):1;
+    return pickMedia({duration,name,point});
+  }
+  const video=()=>pickMedia({videoOnly:true});
+  async function pickMedia({replace=null,videoOnly=false,duration=1,name,point}={}) {
+    if (LOCAL_MODE) return toast('请通过 FastAPI 服务添加素材');
     const work=activeStoryWork.id, col=timelineUI.selected();
     const path='/api/works/'+work+'/media';
     const nodes=chapter().nodes.filter((n,i)=>timelineBeat(n,i)===col);
-    show('作品素材库 · 第 '+(col+1)+' 幕',`
-      <label class="import-file">＋ 导入本地素材<input id="importAsset" type="file" multiple accept=".png,.jpg,.jpeg,.webp,.mp4,.webm"></label>
-      <p>PNG、JPEG、WebP（25 MB） · MP4、WebM（200 MB）</p>
+    if(videoOnly&&!nodes.length)return toast('请先给当前幕添加剧情');
+    const heading=videoOnly?'CG 视频':replace?'替换图片':name?'叠加图片 · '+safe(name):'添加图片元素';
+    show(heading,`
+      <p>第 ${col+1} 幕${!videoOnly&&!replace&&duration>1?' 至第 '+(col+duration)+' 幕 · 添加后可独立调整范围':''}</p>
+      <label class="import-file">＋ ${videoOnly?'选择本地视频':'选择本地图片'}<input id="importAsset" type="file" multiple accept="${videoOnly?'.mp4,.webm':'.png,.jpg,.jpeg,.webp'}"></label>
+      <p>${videoOnly?'MP4、WebM（200 MB）':'PNG、JPEG、WebP（25 MB）'} · 也可复用本作品已上传的文件</p>
       <label id="videoTargetLabel">视频播放节点<select id="videoTarget"></select></label>
       <div id="assetGrid"></div>`);
     nodes.forEach((n,i)=>$('videoTarget').add(new Option(label(n),i)));
-    $('videoTargetLabel').hidden=!!replace || !nodes.length;
+    $('videoTargetLabel').hidden=!videoOnly || nodes.length<2;
     const grid=$('assetGrid');
     $('importAsset').disabled=true;
     function card(item,prepend=false) {
-      if ((replace && item.video) || (videoOnly && !item.video)) return;
+      if (item.video!==videoOnly) return;
       const el=document.createElement('article');
       const media=document.createElement(item.video?'video':'img');
       media.src=url(work,item.id);
@@ -196,7 +282,7 @@ const Studio = (() => {
           try { await media.decode(); } catch { return $('studioError').textContent='无法解码该图片'; }
           const stage=$('tsStage');
           const ratio=(media.naturalWidth/media.naturalHeight)/(stage.clientWidth/stage.clientHeight);
-          const t=replace || {id:makeId('layer'),startIndex:col,duration:1,x:50,y:50,
+          const t=replace || {id:makeId('layer'),startIndex:col,duration,x:point?.x??50,y:point?.y??50,
             width:Math.min(50,50*ratio),height:Math.min(50,50/ratio),angle:0,opacity:100,locked:true,
             zIndex:Math.max(0,...tracks().map(a=>a.zIndex))+1,lane:timelineUI.nextLane()};
           t.assetId=item.id;
@@ -257,7 +343,7 @@ const Studio = (() => {
     if(nodes.some(n=>n.videoId)){
       const group=document.createElement('div');
       group.innerHTML='<b>CG 视频</b> <button>替换视频</button>';
-      group.querySelector('button').onclick=()=>library(null,true);
+      group.querySelector('button').onclick=video;
       nodes.forEach(n=>{
         if(!n.videoId) return;
         const remove=document.createElement('button');
@@ -309,7 +395,7 @@ const Studio = (() => {
     }
     props.querySelectorAll('button').forEach(b=>b.onclick=()=>{
       const action=b.dataset.layerAction;
-      if(action==='replace') return library(t);
+      if(action==='replace') return pickMedia({replace:t});
       if(action==='done') { selected=null; return timelineUI.refresh(); }
       if(action==='fill'){
         Object.assign(t,{x:50,y:50,width:100,height:100,angle:0,locked:false});
@@ -319,7 +405,7 @@ const Studio = (() => {
         tracks().push(clone);
         selected=clone.id;
       }else if(action==='remove'){
-        if(!confirm('从时间轴删除此图层？原文件仍保留在素材库。')) return;
+        if(!confirm('从时间轴删除此图层？原图仍可复用。')) return;
         tracks().splice(tracks().indexOf(t),1);
         selected=null;
       }else if(action==='up'||action==='down'){
@@ -397,6 +483,6 @@ const Studio = (() => {
     drawMedia($('tsStage'),c,col,node,{asset:id=>url(activeStoryWork.id,id),edit:true});
     decorate();
   }
-  return {restore,restoreChapter,order,library,select,preview,insertAfter,insertAt,commitInsert,removeNode,url,focus:id=>selected=id,
+  return {restore,restoreChapter,order,sceneItems,addImage,video,select,preview,insertAfter,insertAt,commitInsert,removeNode,url,focus:id=>selected=id,
     inserting:()=>!!pending,cancelInsert:()=>pending=null};
 })();
