@@ -205,7 +205,7 @@ const Studio = (() => {
       if(!items.length){
         const add=document.createElement('button');
         add.textContent='＋ 添加'+title;
-        add.onclick=()=>{timelineUI.stopPlay();openMediaTrackModal(kind,null,col,timelineUI.nextLane());};
+        add.onclick=()=>{timelineUI.stopPlay();openMediaTrackModal(kind,null,col,0);};
         section.append(add);
       }
       root.append(section);
@@ -284,10 +284,10 @@ const Studio = (() => {
           const ratio=(media.naturalWidth/media.naturalHeight)/(stage.clientWidth/stage.clientHeight);
           const t=replace || {id:makeId('layer'),startIndex:col,duration,x:point?.x??50,y:point?.y??50,
             width:Math.min(50,50*ratio),height:Math.min(50,50/ratio),angle:0,opacity:100,locked:true,
-            zIndex:Math.max(0,...tracks().map(a=>a.zIndex))+1,lane:timelineUI.nextLane()};
+            zIndex:Math.max(0,...tracks().map(a=>a.zIndex))+1,lane:0};
           t.assetId=item.id;
           t.name=item.name;
-          if(!replace) tracks().push(t);
+          if(!replace) { tracks().push(t); TimelineLanes.place(chapter(),t); }
           selected=t.id;
         }
         dialog.close();
@@ -384,6 +384,7 @@ const Studio = (() => {
           if(start>end || end>window.__tsCount(chapter())){toast('请检查起止幕和幕数');return panel();}
           t.startIndex=start-1;
           t.duration=end-start+1;
+          TimelineLanes.place(chapter(),t);
         }else if(key==='width'||key==='height') resize(t,key,v);
         else if((key==='startTime'&&v>=t.endTime)||(key==='endTime'&&v<=(t.startTime||0))){
           toast('结束时间必须晚于开始时间');return panel();
@@ -400,9 +401,10 @@ const Studio = (() => {
       if(action==='fill'){
         Object.assign(t,{x:50,y:50,width:100,height:100,angle:0,locked:false});
       }else if(action==='duplicate'){
-        const clone={...t,id:makeId('layer'),lane:timelineUI.nextLane(),
+        const clone={...t,id:makeId('layer'),
           x:t.x+3,y:t.y+3,zIndex:Math.max(...tracks().map(x=>x.zIndex))+1};
         tracks().push(clone);
+        TimelineLanes.place(chapter(),clone);
         selected=clone.id;
       }else if(action==='remove'){
         if(!confirm('从时间轴删除此图层？原图仍可复用。')) return;

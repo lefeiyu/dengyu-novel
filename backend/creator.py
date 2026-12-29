@@ -1,3 +1,4 @@
+from .lanes import repair_lanes
 from .story_integrity import normalize_story, audit_story
 from . import image_engine, studio_media
 from .publication import snapshot
@@ -231,14 +232,19 @@ def save_work_story(work_id: int, payload: StoryPayload):
         normalize_story(story)
     except (TypeError, AttributeError, KeyError, ValueError):
         raise HTTPException(400, "故事结构不正确")
-    encoded = json.dumps(story, ensure_ascii=False)
-    if len(encoded.encode("utf-8")) > 5 * 1024 * 1024:
-        raise HTTPException(413, "故事结构数据不能超过 5MB")
     updated_at = datetime.now(timezone.utc).isoformat()
     with db() as conn:
         work = conn.execute("SELECT id FROM works WHERE id=?", (work_id,)).fetchone()
         if work is None:
             raise HTTPException(404, "作品不存在")
+        previous = conn.execute("SELECT story_json FROM work_stories WHERE work_id=?", (work_id,)).fetchone()
+        try:
+            repair_lanes(chapters, json.loads(previous[0]).get("chapters", []) if previous else [])
+        except (TypeError, AttributeError, ValueError, OverflowError):
+            raise HTTPException(400, "时间轴轨道数据格式不正确")
+        encoded = json.dumps(story, ensure_ascii=False)
+        if len(encoded.encode("utf-8")) > 5 * 1024 * 1024:
+            raise HTTPException(413, "故事结构数据不能超过 5MB")
         conn.execute("""INSERT INTO work_stories(work_id,story_json,updated_at) VALUES(?,?,?)
           ON CONFLICT(work_id) DO UPDATE SET story_json=excluded.story_json,updated_at=excluded.updated_at""",
           (work_id, encoded, updated_at))

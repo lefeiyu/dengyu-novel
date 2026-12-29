@@ -6,6 +6,7 @@ import json, os, re, sqlite3, time, uuid, urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from .lanes import assign_lanes
 from .story_integrity import normalize_story, audit_story
 from . import prompt_taxonomy as taxonomy
 from .image_engine import (
@@ -403,32 +404,6 @@ def _extend_tracks_to_cover(chapter):
     chapter["backgroundTracks"] = tracks
     return fixed
 
-
-
-_LANE_DEFAULT = {'backgroundTracks': 1, 'characterTracks': 2, 'bgmTracks': 3, 'sfxTracks': 3}
-
-
-def assign_lanes(chapters):
-    """通用轨道编排：轨道只是容器，节点自带类型；缺 lane 时按类型落到默认轨道。
-
-    - 台词/旁白/选项等剧情节点 -> 轨道 1（lane 0），每个节点一列即一幕
-    - 背景图 -> 轨道 2（lane 1）
-    - 人物立绘 -> 轨道 3（lane 2）
-    - 音乐 / 音效 -> 轨道 4（lane 3）
-    前端按 lane 摆放，用户可把任意节点拖到任意轨道、任意一幕。
-    """
-    fixed = 0
-    for chp in chapters or []:
-        for node in chp.get('nodes') or []:
-            if node.get('lane') is None:
-                node['lane'] = 0
-                fixed += 1
-        for key, lane in _LANE_DEFAULT.items():
-            for t in chp.get(key) or []:
-                if t.get('lane') is None:
-                    t['lane'] = lane
-                    fixed += 1
-    return fixed
 
 
 def audit_and_repair_media(db_path, job_id, work_id, chapters, scene_map, character_map,
