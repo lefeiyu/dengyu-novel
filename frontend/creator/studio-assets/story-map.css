@@ -12,7 +12,7 @@ body.editing-story>.app{display:none}
 #mapStatus,#mapProps small,#mapHint{font-size:12px;color:#637792}
 .map-space{flex:1}
 .map-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 290px}
-#mapCanvas{overflow:hidden;position:relative;background:radial-gradient(#ccd6e6 1px,transparent 1.4px) 0 0/20px 20px #f5f8fc;cursor:grab;touch-action:none;user-select:none}
+#mapCanvas{overflow:hidden;overscroll-behavior:none;position:relative;background:radial-gradient(#ccd6e6 1px,transparent 1.4px) 0 0/20px 20px #f5f8fc;cursor:grab;touch-action:none;user-select:none}
 #mapWorld{position:absolute;left:0;top:0;transform-origin:0 0}
 #mapWires{position:absolute;overflow:visible;pointer-events:none;width:1px;height:1px}
 #mapWires>g>path{stroke:#f5f8fc;stroke-width:8;fill:none;pointer-events:stroke;cursor:pointer}

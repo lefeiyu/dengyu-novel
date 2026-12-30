@@ -208,22 +208,35 @@ const StoryMap=(()=>{
     canvas.oncontextmenu=context;
     root.addEventListener('pointerdown',e=>{if(!e.target.closest('#mapMenu'))$('mapMenu').hidden=true;});
     window.addEventListener('keyup',e=>{held.delete(e.code);if(e.code==='Space')space=false;});
-    window.addEventListener('blur',()=>{space=false;held.clear();cancel();});
+    window.addEventListener('blur',()=>{space=false;gesture=null;held.clear();cancel();});
     // Chromium exposes pinch as pixel-mode Ctrl+wheel. Safari supplies cumulative scale.
     let gesture=null;
     function zoomAt(e,factor){
+      if(!Number.isFinite(e.clientX)||!Number.isFinite(e.clientY))return zoom(factor);
       const r=canvas.getBoundingClientRect();
       zoom(factor,e.clientX-r.left,e.clientY-r.top);
     }
-    canvas.onwheel=e=>{
+    canvas.addEventListener('wheel',e=>{
       e.preventDefault();
-      const pinch=e.ctrlKey&&e.deltaMode===0;
-      if(pinch&&gesture!==null)return;
-      zoomAt(e,Math.exp(-e.deltaY*(pinch ? .012 : .001)));
-    };
+      // WebKit may also send wheel events during a native gesture.
+      if(gesture!==null||drag)return;
+      const mode=e.deltaMode;
+      const dx=e.deltaX*(mode===2?canvas.clientWidth:mode===1?16:1);
+      const dy=e.deltaY*(mode===2?canvas.clientHeight:mode===1?16:1);
+      if(e.ctrlKey||e.metaKey){
+        // Trackpad pinch synthesizes Ctrl without a physical keydown.
+        const pinch=mode===0&&e.ctrlKey&&!held.has('ControlLeft')&&!held.has('ControlRight');
+        if(dy)zoomAt(e,Math.exp(-dy*(pinch ? .012 : .001)));
+        return;
+      }
+      cancelAnimationFrame(fitFrame);
+      view.x-=dx;
+      view.y-=dy;
+      transform();
+    },{passive:false});
     canvas.addEventListener('gesturestart',e=>{
       e.preventDefault();
-      gesture=e.scale||1;
+      gesture=drag?null:e.scale||1;
     });
     canvas.addEventListener('gesturechange',e=>{
       e.preventDefault();
@@ -641,6 +654,7 @@ const StoryMap=(()=>{
     return true;
   }
   function keydown(e){
+    if(e.key==='Control')held.add(e.code);
     if(root.hidden||$('storyPreviewBackdrop').classList.contains('show'))return;
     if(e.target!==document.body&&!root.contains(e.target))return;
     const dialogs=document.querySelectorAll('dialog[open],[aria-modal=true]:not([hidden]):not([aria-hidden=true])');

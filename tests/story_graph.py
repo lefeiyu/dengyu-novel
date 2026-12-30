@@ -67,21 +67,48 @@ def exercise(base, pw):
             return [m.a,m.e,m.f];
         }""")
 
-    def wheel(pinch):
-        loc('#mapCanvas').evaluate("""(el,ctrlKey)=>{
+    def wheel(**options):
+        assert loc('#mapCanvas').evaluate("""(el,options)=>{
             const r=el.getBoundingClientRect();
-            el.dispatchEvent(new WheelEvent('wheel',{ctrlKey,deltaY:30,
+            return !el.dispatchEvent(new WheelEvent('wheel',{deltaY:30,...options,
                 clientX:r.left+125,clientY:r.top+170,cancelable:true}));
-        }""",pinch)
+        }""",options)
 
     assert matrix()==[1,0,0]
-    for pinch,rate in [(False,.001),(True,.012)]:
+    pos=card(0).get_attribute('style')
+    wheel()
+    assert matrix()==[1,0,-30]
+    wheel(deltaX=-12,deltaY=0)
+    assert matrix()==[1,12,-30]
+    wheel(deltaX=12,deltaY=-30)
+    assert matrix()==[1,0,0]
+    wheel(deltaMode=1,deltaY=2)
+    assert matrix()==[1,0,-32]
+    canvas=loc('#mapCanvas').bounding_box()
+    page.mouse.move(canvas['x']+125,canvas['y']+170)
+    page.mouse.wheel(0,-32)
+    page.wait_for_function("new DOMMatrix(getComputedStyle(document.querySelector('#mapWorld')).transform).f===0")
+    assert matrix()==[1,0,0]
+    assert card(0).get_attribute('style')==pos
+    for options,rate in [(dict(metaKey=True),.001),(dict(ctrlKey=True),.012)]:
         z,x,y=matrix()
-        wheel(pinch)
+        wheel(**options)
         scale,left,top=matrix()
         assert isclose(scale/z,exp(-30*rate),rel_tol=.00001)
         assert abs((125-left)/scale-(125-x)/z)<.02
         assert abs((170-top)/scale-(170-y)/z)<.02
+
+    z,x,y=matrix()
+    wheel(deltaX=14,deltaY=-22)
+    scale,left,top=matrix()
+    assert scale==z and abs(left-x+14)<.01 and abs(top-y-22)<.01
+    wheel(deltaX=-14,deltaY=22)
+    page.keyboard.down('Control')
+    wheel(ctrlKey=True,deltaY=-120)
+    assert isclose(matrix()[0]/z,exp(.12),rel_tol=.00001)
+    wheel(ctrlKey=True,deltaY=120)
+    page.keyboard.up('Control')
+    assert isclose(matrix()[0],z,rel_tol=.00001)
 
     # WebKit reports cumulative gesture scale. Suppress duplicate Ctrl-wheel events.
     z=matrix()[0]
