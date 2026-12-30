@@ -9,7 +9,7 @@ const StoryMap=(()=>{
   const timeline=(story=storyData)=>chapter(story)?.flow?.blocks.find(b=>b.id===opened)?.timeline;
   const uid=SceneNodes.uid;
   let root,selected,opened,wire,drag,undo=[],redo=[],saving=0;
-  let minZoom=.25,fitFrame,pending,suppressClick=false;
+  let fitFrame,pending,suppressClick=false;
   let view={x:0,y:0,z:1};
   const position=new Map();
   function mount() {
@@ -28,7 +28,7 @@ const StoryMap=(()=>{
       <div class="map-body"><div id="mapCanvas">
         <div id="mapWorld"><svg id="mapWires"></svg><div id="mapCards"></div></div>
         <div class="map-tools"><button data-action="layout">自动布局</button>
-          <button data-action="minus" aria-label="缩小">−</button><button data-action="home" id="mapZoom"></button>
+          <button data-action="minus" aria-label="缩小">−</button><button data-action="home" id="mapZoom" aria-label="适应画布" title="适应画布"></button>
           <button data-action="plus" aria-label="放大">＋</button></div>
         <div id="mapHint"></div>
       </div><aside id="mapProps"></aside></div>`;
@@ -112,8 +112,7 @@ const StoryMap=(()=>{
     $('mapChapter').replaceChildren(...storyData.chapters.map(c=>new Option(c.title,c.id)));
     $('mapChapter').value=id;
     paint();
-    if(!last)fit(false);
-    else minZoom=bounds().target.z;
+    transform();
     position.set(id,{view,selected});
   }
   function enter(id) {
@@ -175,12 +174,12 @@ const StoryMap=(()=>{
   function timelineWrite(){ if(opened){undo=[];redo=[];} }
   function transform() {
     $('mapWorld').style.transform='translate('+view.x+'px,'+view.y+'px) scale('+view.z+')';
-    $('mapZoom').textContent=Math.round(view.z*100)+'%';
+    $('mapZoom').textContent='适应画布 · '+Math.round(view.z*100)+'%';
     $('mapCanvas').style.backgroundPosition=view.x+'px '+view.y+'px';
   }
   function zoom(f,x=$('mapCanvas').clientWidth/2,y=$('mapCanvas').clientHeight/2){
     cancelAnimationFrame(fitFrame);
-    const z=Math.max(Math.min(.25,minZoom,view.z),Math.min(2,view.z*f));
+    const z=Math.max(Math.min(.25,view.z),Math.min(2,view.z*f));
     view.x=x-(x-view.x)*z/view.z;
     view.y=y-(y-view.y)*z/view.z;
     view.z=z;transform();
@@ -206,16 +205,13 @@ const StoryMap=(()=>{
     const w=Math.max(1,canvas.clientWidth-48);
     const h=Math.max(1,canvas.clientHeight-y-root.querySelector('.map-tools').offsetHeight-28);
     const z=Math.min(1,w/(right-left),h/(bottom-top));
-    const visible=left*view.z+view.x>=23 && right*view.z+view.x<=25+w &&
-      top*view.z+view.y>=y-1 && bottom*view.z+view.y<=y+h+1;
-    return {visible,target:{z,x:24+(w-(right+left)*z)/2,y:y+(h-(bottom+top)*z)/2}};
+    return {z,x:24+(w-(right+left)*z)/2,y:y+(h-(bottom+top)*z)/2};
   }
-  function fit(animate=true,onlyOverflow=false){
-    const {visible,target}=bounds();
-    minZoom=target.z;
-    if(onlyOverflow&&visible)return;
+  // Only the explicit fit control may derive the viewport from story geometry.
+  function fit(){
+    const target=bounds();
     cancelAnimationFrame(fitFrame);
-    if(!animate||matchMedia('(prefers-reduced-motion: reduce)').matches){
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches){
       view=target;
       transform();
       return;
@@ -276,7 +272,7 @@ const StoryMap=(()=>{
     hint();
     for(const [key,stack] of [['undo',undo],['redo',redo]])
       root.querySelector('[data-action='+key+']').disabled=!stack.length;
-    transform();lines();if(!keepPanel) inspector();
+    lines();if(!keepPanel) inspector();
   }
   function hint(){
     $('mapHint').textContent=wire?'单击另一块连接 · 点空白取消':'单击连线 · 右键设置 · 双击进入时间线';
@@ -346,7 +342,6 @@ const StoryMap=(()=>{
     cancelLink();
     if(wire!==source.id||!find(id)||!canLink(source,id))return;
     update(()=>connect(source,id));
-    fit(true,true);
   }
   function canLink(b,id){
     return !b.ending&&b.id!==id&&!edges(b).some(edge=>edge.targetId===id);
@@ -371,7 +366,6 @@ const StoryMap=(()=>{
       if(linked)connect(anchor,block.id);
       place(block,anchor);
     });
-    fit(true,true);
   }
   function copy(b){
     const clone=structuredClone(b);
@@ -443,15 +437,15 @@ const StoryMap=(()=>{
       case 'minus':zoom(1/1.2);break;
       case 'home':fit();break;
       case 'enter':enter(selected);break;
-      case 'layout':update(()=>StoryFlow.layout(f));fit();break;
+      case 'layout':update(()=>StoryFlow.layout(f));break;
       case 'start':update(()=>f.startId=b.id);break;
       case 'end':
         if(!b.ending&&(b.next||b.choices.length)&&!confirm('设为结局将断开出线，保留所有目标块。可以撤销。'))return;
         update(()=>{b.ending=!b.ending;b.next=null;b.choices=[];});break;
       case 'disconnect':update(()=>b.next=null);break;
-      case 'branch':update(()=>branch(b,''));fit(true,true);break;
+      case 'branch':update(()=>branch(b,''));break;
       case 'removeEdge':update(()=>b.choices.splice(+e.target.closest('fieldset').dataset.edge,1));break;
-      case 'copy':update(()=>copy(b));fit(true,true);break;
+      case 'copy':update(()=>copy(b));break;
       case 'delete':
         if(f.blocks.length===1)return toast('请至少保留一个剧情块');
         if(!confirm('删除此剧情块及其时间线？其他剧情块和原始素材都会保留。'))return;
@@ -505,7 +499,12 @@ const StoryMap=(()=>{
     drag=null;
   }
   function cancel(){
-    if(drag){drag.obj.x=drag.left;drag.obj.y=drag.top;drag=null;paint();}
+    if(!drag)return;
+    drag.obj.x=drag.left;
+    drag.obj.y=drag.top;
+    if(!drag.el)transform();
+    drag=null;
+    paint();
   }
   return {open,back,timeline,timelineWrite,current,chapter};
 })();

@@ -24,9 +24,11 @@ def exercise(base, pw):
     loc = page.locator
 
     def saved(action):
+        before_view=matrix()
         with page.expect_response(lambda r:r.url==url+'/story' and r.request.method=='PUT') as res:
             action()
         assert res.value.ok, res.value.text()
+        assert matrix()==before_view
         assert not errors, errors
 
     def chapter():
@@ -72,6 +74,7 @@ def exercise(base, pw):
                 clientX:r.left+125,clientY:r.top+170,cancelable:true}));
         }""",pinch)
 
+    assert matrix()==[1,0,0]
     for pinch,rate in [(False,.001),(True,.012)]:
         z,x,y=matrix()
         wheel(pinch)
@@ -92,23 +95,42 @@ def exercise(base, pw):
         send('gestureend',1.2);
     }""")
     assert isclose(matrix()[0]/z,1.2**1.5,rel_tol=.00001)
-    button('home').click()
-    page.wait_for_timeout(350)
-    for i in range(6):
+    def fit():
+        page.get_by_role('button',name='适应画布').click()
+        page.wait_for_timeout(350)
+
+    # Pan after zooming, then record every transform write across ten additions.
+    canvas=loc('#mapCanvas').bounding_box()
+    page.mouse.move(canvas['x']+400,canvas['y']+300)
+    page.mouse.down()
+    page.mouse.move(canvas['x']+469,canvas['y']+333,steps=4)
+    page.mouse.up()
+    viewport=matrix()
+    assert viewport[0]!=1 and viewport[1]!=0 and viewport[2]!=0
+    loc('#mapWorld').evaluate('''el=>{
+        window.viewChanges=[];
+        window.watchView=new MutationObserver(events=>viewChanges.push(...events));
+        watchView.observe(el,{attributes:true,attributeFilter:['style']});
+    }''')
+    for i in range(10):
         saved(card(0).locator('[data-action=append]').click)
+        assert matrix()==viewport
     page.wait_for_timeout(350)
+    assert page.evaluate('watchView.disconnect(); viewChanges.length')==0
+    assert matrix()==viewport
+    fit()
     assert matrix()[0]<1
     blocks=chapter()['storyGraph']['blocks']
     assert [edge['targetId'] for edge in blocks[0]['choices']]==[b['id'] for b in blocks[1:]]
     canvas=loc('#mapCanvas').bounding_box()
-    boxes=[card(i).bounding_box() for i in range(7)]
+    boxes=[card(i).bounding_box() for i in range(11)]
     for i,box in enumerate(boxes):
         for axis,size in [('x','width'),('y','height')]:
             assert canvas[axis]<=box[axis]<=canvas[axis]+canvas[size]-box[size]
         for other in boxes[:i]:
             assert any(box[a]+box[s]<=other[a] or other[a]+other[s]<=box[a]
                        for a,s in [('x','width'),('y','height')])
-    for _ in range(6):
+    for _ in range(10):
         saved(button('undo').click)
     assert loc('#mapCards article').count()==1
     button('home').click()
@@ -117,7 +139,10 @@ def exercise(base, pw):
     ids=[]
     for i,name in enumerate(names):
         if i:
+            start=matrix()
             saved(button('add').click)
+            assert matrix()==start
+            fit()
         change(loc('#blockName'),name)
         ids.append(card(i).get_attribute('data-block'))
         enter(i)
@@ -129,11 +154,14 @@ def exercise(base, pw):
         saved(loc('#saveNodeBtn').click)
         back()
     saved(button('end').click)
+    viewport=matrix()
     saved(button('layout').click)
+    assert matrix()==viewport
+    fit()
     zoom=loc('#mapZoom').inner_text()
     button('plus').click()
     assert loc('#mapZoom').inner_text()!=zoom
-    button('home').click()
+    fit()
     card(2).click()
     saved(button('start').click)
     assert chapter()['nodes'][0]['text']=='北岸正文'
@@ -170,7 +198,10 @@ def exercise(base, pw):
     loc('fieldset details summary').first.click()
     change(loc('[data-key="conditions.forbiddenFlags"]').first,'closed')
     change(loc('[data-key="effects.setFlags"]').first,'visited')
+    viewport=matrix()
     saved(button('layout').click)
+    assert matrix()==viewport
+    fit()
     initial=chapter()
     nodes=initial['nodes']
     assert nodes[2]['nextId']==nodes[3]['nextId']==nodes[4]['id']
@@ -200,9 +231,11 @@ def exercise(base, pw):
     assert paths.nth(1).get_attribute('marker-end')=='url(#mapActiveArrow)'
     box=card(2).bounding_box()
     page.mouse.move(box['x']+30,box['y']+30)
+    viewport=matrix()
     page.mouse.down()
     page.mouse.move(box['x']+70,box['y']+100,steps=6)
     saved(page.mouse.up)
+    assert matrix()==viewport
     assert paths.evaluate_all("paths=>paths.map(p=>p.getAttribute('d'))")!=before
     assert chapter()['nodes']==nodes
     saved(button('undo').click)
@@ -214,6 +247,7 @@ def exercise(base, pw):
     saved(button('copy').click)
     assert len(chapter()['nodes'])==6
     saved(button('delete').click)
+    assert matrix()==viewport
     assert chapter()['nodes']==nodes
     enter(2)
     loc('.clip.node').hover()
