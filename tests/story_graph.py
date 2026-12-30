@@ -279,6 +279,25 @@ def exercise(base, pw):
     assert nodes[4]['type']=='end'
     page.wait_for_timeout(350)
     # Check real DOM row centers and hit-test a curved route after Fit to View.
+    # Two parallel routes six screen pixels apart, with the farther hit on top.
+    assert loc('#mapWires').evaluate("""svg=>{
+        const r=document.querySelector('#mapCanvas').getBoundingClientRect();
+        const x=Math.round(r.left+80),y=Math.round(r.top+20);
+        const inv=svg.getScreenCTM().inverse();
+        const paths=[...svg.querySelectorAll('[data-link="0"],[data-link="1"]')];
+        const original=paths.map(p=>p.getAttribute('d'));
+        try{
+            for(const p of paths){
+                const pt=new DOMPoint(x-30,y+6*Number(p.dataset.link)).matrixTransform(inv);
+                p.setAttribute('d','M'+pt.x+' '+pt.y+'h'+60*inv.a);
+            }
+            return [2,4].every((dy,i)=>{
+                const top=document.elementFromPoint(x,y+dy);
+                top.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,clientX:x,clientY:y+dy}));
+                return svg.querySelector('path.hovered')?.dataset.link===String(i);
+            });
+        }finally{paths.forEach((p,i)=>p.setAttribute('d',original[i]));}
+    }""")
     paths=loc('#mapWires>path')
     assert paths.count()==5
     assert card(1).evaluate("""card=>{
@@ -295,9 +314,21 @@ def exercise(base, pw):
         const pt=p.getPointAtLength(p.getTotalLength()/2).matrixTransform(p.getScreenCTM());
         return [pt.x,pt.y];
     }""")
+    page.mouse.move(*point)
+    assert loc('#mapWires>path.hovered').count()==1
     page.mouse.click(*point)
+    assert not loc('article.focused,article.chosen').count()
     assert loc('#mapWires>path.hot').count()==1
     assert paths.nth(1).get_attribute('marker-end')=='url(#mapActiveArrow)'
+    saved(lambda:page.keyboard.press('Backspace'))
+    choices=initial['storyGraph']['blocks'][1]['choices']
+    assert chapter()['storyGraph']['blocks'][1]['choices']==[dict(choices[0],targetId=''),choices[1]]
+    saved(button('undo').click)
+    assert chapter()['storyGraph']==initial['storyGraph']
+    saved(button('redo').click)
+    assert paths.count()==4
+    saved(button('undo').click)
+    card(2).click()
     box=card(2).bounding_box()
     page.mouse.move(box['x']+30,box['y']+30)
     viewport=matrix()
@@ -359,7 +390,10 @@ def exercise(base, pw):
     back()
     assert matrix()==view and graph()['blocks']==original
     card(2).click()
-    assert loc('#mapProps').is_hidden()
+    assert loc('#mapProps').is_visible() and matrix()==view
+    assert not loc('#mapPanelToggle').count()
+    loc('#mapCanvas').click(position={'x':5,'y':5})
+    assert loc('#mapProps').is_hidden() and matrix()==view
     saved(card(2).locator('[data-action=append]').click)
     assert loc('#mapCards article').count()==6
     click_menu(5,'delete')
@@ -367,7 +401,7 @@ def exercise(base, pw):
     saved(button('undo').click)
     saved(button('undo').click)
     assert graph()['blocks']==original
-    # Disconnect and re-connect without opening the inspector.
+    # Disconnect via context menu and reconnect by clicking both cards.
     line=loc('#mapWires>path').first
     point=line.evaluate("""p=>{const q=p.getPointAtLength(24).matrixTransform(p.getScreenCTM());
         return [q.x,q.y]}""")
@@ -376,7 +410,9 @@ def exercise(base, pw):
     assert paths.count()==4
     card(0).click()
     saved(card(1).click)
-    assert paths.count()==5 and loc('#mapProps').is_hidden()
+    assert paths.count()==5 and loc('#mapProps').is_visible()
+    assert loc('#blockName').input_value()==original[1]['name']
+    button('closePanel').click()
     assert graph()['blocks']==original
     card(2).click(modifiers=['Shift'])
     card(3).click(modifiers=['Shift'])
@@ -384,7 +420,7 @@ def exercise(base, pw):
     click_menu(2,'createGroup')
     assert graph()['blocks']==original
     assert loc('#mapProps').is_hidden()
-    loc('#mapPanelToggle').click()
+    loc('#mapGroups .group-title').click()
     assert matrix()==view
     change(loc('#groupName'),'双岸')
     group=loc('#mapGroups [data-group]')

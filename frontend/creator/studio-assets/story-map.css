@@ -15,12 +15,13 @@ body.editing-story>.app{display:none}
 #mapCanvas{overflow:hidden;overscroll-behavior:none;position:relative;background:radial-gradient(#ccd6e6 1px,transparent 1.4px) 0 0/20px 20px #f5f8fc;cursor:grab;touch-action:none;user-select:none}
 #mapWorld{position:absolute;left:0;top:0;transform-origin:0 0}
 #mapWires{position:absolute;overflow:visible;pointer-events:none;width:1px;height:1px}
-#mapWires>g>path{stroke:#f5f8fc;stroke-width:8;fill:none;pointer-events:stroke;cursor:pointer}
-#mapWires>path{stroke:#849bbe;stroke-width:2;fill:none;pointer-events:stroke;cursor:pointer}
+#mapWires>g>path{stroke:transparent;stroke-width:16;vector-effect:non-scaling-stroke;stroke-linecap:round;fill:none;pointer-events:stroke;cursor:pointer}
+#mapWires>path{stroke:#849bbe;stroke-width:2;vector-effect:non-scaling-stroke;fill:none;pointer-events:stroke;cursor:pointer}
 #mapWires>path[data-branch=true]{stroke:#617ebb;stroke-dasharray:8 4}
 #mapWires .route-badge{pointer-events:none;fill:#617ebb}
 #mapWires .route-badge text{fill:white;font-size:11px;text-anchor:middle}
-#mapWires>path:is(.hot,:hover){stroke:#2461df}
+#mapWires>path.hovered{stroke:#5789de}
+#mapWires>path.hot{stroke:#2461df;stroke-width:2.6}
 #mapCards article{position:absolute;width:228px;cursor:grab;background:white;border:1px solid #d6e0ef;border-radius:14px;padding:13px 16px;color:#172c50;box-shadow:0 5px 15px #233e670c}
 #mapCards article:is(.focused,.chosen,:hover){border-color:#3871eb;box-shadow:0 0 0 3px #326ae81c,0 9px 25px #19459712;z-index:1}
 #mapCards article.chosen{background:#e4efff;border-color:#245fdc;box-shadow:0 0 0 3px #3978ef}
@@ -51,8 +52,6 @@ body.editing-story>.app{display:none}
 
 #storyMap.panel-closed .map-body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
 #storyMap [hidden]{display:none!important}
-#mapPanelToggle svg{display:block}
-#storyMap #mapPanelToggle[aria-expanded=true]{background:#eef4ff;color:#295bbb}
 #mapProps [data-action=closePanel]{float:right;margin:-8px -8px 0 4px;border:0;font-size:19px;padding:3px 9px}
 #mapCanvas[data-drag],#mapCanvas[data-drag] *{cursor:grabbing!important}
 #mapCanvas[data-drag=box],#mapCanvas[data-drag=box] *{cursor:crosshair!important}

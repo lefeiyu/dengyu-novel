@@ -20,7 +20,6 @@ const StoryMap=(()=>{
   function panel(show){
     $('mapProps').hidden=!show;
     root.classList.toggle('panel-closed',!show);
-    $('mapPanelToggle').setAttribute('aria-expanded',String(show));
   }
   function menu(e,items){
     const box=$('mapMenu');
@@ -45,9 +44,7 @@ const StoryMap=(()=>{
       return menu(e,[['renameGroup','重命名'],['fold',group(activeGroup).collapsed?'展开':'折叠'],['ungroup','解散分组'],...editItems]);
     }
     if(e.target.dataset.link!=null){
-      select(null);
-      selectedEdge=e.target.dataset.link;
-      highlight();
+      selectLink(e);
       return menu(e,[['unlink','断开连接']]);
     }
     if(multi.size>1&&(!el||multi.has(el.dataset.block)))return menu(e,[['createGroup','创建剧情组'],...editItems]);
@@ -178,9 +175,6 @@ const StoryMap=(()=>{
         <button data-action="undo" title="撤销 Ctrl / ⌘ Z">撤销</button>
         <button data-action="redo">重做</button><button data-action="preview">▷ 从头试玩</button>
         <button data-action="save">保存</button><button class="primary" data-action="add">＋ 剧情块</button>
-        <button id="mapPanelToggle" data-action="panel" aria-controls="mapProps" aria-expanded="true" aria-label="切换属性面板" title="切换属性面板">
-          <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="3" width="16" height="14" rx="2"/><path d="M12 3v14"/></svg>
-        </button>
       </header>
       <div class="map-body"><div id="mapCanvas">
         <div id="mapWorld"><div id="mapGroups"></div><svg id="mapWires"></svg><div id="mapCards"></div></div>
@@ -196,7 +190,11 @@ const StoryMap=(()=>{
     root.onchange=edit;
     const canvas=$('mapCanvas');
     canvas.onpointerdown=startDrag;
-    canvas.onpointermove=move;
+    canvas.onpointermove=e=>{
+      if(!drag)hoverLink(e);
+      move(e);
+    };
+    canvas.addEventListener('pointerleave',()=>hoverLink());
     canvas.onpointerup=finish;
     canvas.onpointercancel=cancel;
     canvas.onlostpointercapture=e=>{if(drag?.pointer===e.pointerId&&drag.moved)cancel();};
@@ -394,6 +392,46 @@ const StoryMap=(()=>{
   }
   let selectedEdge=null,routeFrame;
   const routeHistory=new Map();
+  // Only compare distances when screen-space hit strokes overlap. Probe a
+  // path in defs so the browser resolves stroke styles without painting it.
+  const probe=document.createElementNS('http://www.w3.org/2000/svg','path');
+  probe.setAttribute('stroke','black');
+  probe.setAttribute('stroke-linecap','round');
+  function nearestLink(e){
+    const hits=document.elementsFromPoint(e.clientX,e.clientY)
+      .filter(el=>el.matches('#mapWires>g>path[data-link]'));
+    if(hits.length<2)return hits[0]?.dataset.link??e.target.dataset.link;
+    if(!probe.isConnected)$('mapWires').querySelector('defs').append(probe);
+    const point=new DOMPoint(e.clientX,e.clientY).matrixTransform(hits[0].getScreenCTM().inverse());
+    let best=hits[0],width=Infinity;
+    for(const path of hits){
+      probe.setAttribute('d',path.getAttribute('d'));
+      let lo=0,hi=16/view.z;
+      for(let i=0;i<9;i++){
+        const mid=(lo+hi)/2;
+        probe.setAttribute('stroke-width',mid);
+        if(probe.isPointInStroke(point))hi=mid;
+        else lo=mid;
+      }
+      if(hi<width){width=hi;best=path;}
+    }
+    return best.dataset.link;
+  }
+  function selectLink(e){
+    const link=nearestLink(e);
+    select(null);
+    panel(false);
+    selectedEdge=link;
+    highlight();
+  }
+  function hoverLink(e){
+    const id=e?.target.dataset.link!=null?nearestLink(e):null;
+    const wires=$('mapWires');
+    const old=wires.querySelector('path.hovered');
+    if(old?.dataset.link===id)return;
+    old?.classList.remove('hovered');
+    if(id!=null)wires.querySelector(':scope > path[data-link="'+id+'"]')?.classList.add('hovered');
+  }
   function highlight(){
     for(const path of $('mapWires').querySelectorAll(':scope > path[data-link]')){
       const hot=selectedEdge!==null?path.dataset.link===selectedEdge:path.dataset.source===selected;
@@ -536,7 +574,7 @@ const StoryMap=(()=>{
   function finishLink(){
     const {source,id}=pending;
     cancelLink();
-    if(wire!==source.id||!find(id)||!canLink(source,id))return;
+    if(selected!==id||find(source.id)!==source||!canLink(source,id))return;
     update(()=>connect(source,id));
   }
   function canLink(b,id){
@@ -678,9 +716,9 @@ const StoryMap=(()=>{
     if(suppressClick&&e.target.closest('#mapCanvas'))return;
     $('mapMenu').hidden=true;
     const frame=e.target.closest('[data-group]');
-    if(frame)selectGroup(frame.dataset.group);
+    if(frame){selectGroup(frame.dataset.group);panel(true);}
     if(frame&&!action)return;
-    if(action==='panel'||action==='closePanel'){panel(action==='panel'&&$('mapProps').hidden);return;}
+    if(action==='closePanel'){panel(false);return;}
     if(id&&e.shiftKey&&!action){
       const ids=new Set(multi);
       if(wire)ids.add(wire);
@@ -692,22 +730,24 @@ const StoryMap=(()=>{
     if(pending)finishLink();
     const b=current(), f=flow();
     if(e.target.dataset.link!=null){
-      select(null);
-      selectedEdge=e.target.dataset.link;
-      highlight();
+      selectLink(e);
       return;
     }
     if(action==='add'||action==='append')multi.clear();
     if(action==='append'){add(find(id),true);return;}
     if(id){
       if(e.detail>1)return;
+      panel(true);
+      $('mapProps').scrollTop=0;
       if(!wire)return select(id,!find(id).ending);
+      if(id===wire)return;
+      select(id);
       if(!canLink(b,id))return;
       // Keep the card DOM stable until the second click can become a double-click.
       pending={source:b,id,timer:setTimeout(finishLink,420)};
       return;
     }
-    if(!action&&e.target.closest('#mapCanvas')&&!e.target.closest('.map-tools'))select(null);
+    if(!action&&e.target.closest('#mapCanvas')&&!e.target.closest('.map-tools')){select(null);panel(false);}
     if(command(action))return;
     switch(action) {
       case 'renameGroup':{
@@ -754,7 +794,7 @@ const StoryMap=(()=>{
     suppressClick=false;
     if(e.target.closest('button,.map-tools'))return;
     const pan=space||e.button===1;
-    if(!pan&&e.target.closest('[data-link]'))return;
+    hoverLink();
     const card=e.target.closest('[data-block]');
     const frame=e.target.closest('[data-group]');
     if(pending&&card?.dataset.block===pending.id)cancelLink();
