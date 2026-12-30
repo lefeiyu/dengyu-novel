@@ -53,6 +53,17 @@ if(process.argv.includes('--roundtrip')){
     const {nodes}=roundtrip({chapters:[c]}).chapters[0];
     assert.equal(following(nodes,0),2);
   });
+  test('visual groups round-trip separately from playback and media',()=>{
+    const story=roundtrip({chapters:[chapter()]});
+    const graph=story.chapters[0].storyGraph;
+    const blockIds=graph.blocks.slice(0,2).map(b=>b.id);
+    const before=structuredClone(story);
+    graph.groups=[{id:'g',name:'分组',collapsed:true,blockIds,anchorId:blockIds[0]}];
+    const after=convert(story);
+    assert.deepEqual(after.chapters[0].storyGraph.groups,graph.groups);
+    delete after.chapters[0].storyGraph.groups;
+    assert.deepEqual(after,before);
+  });
   test('split music occupies every beat with a single trigger',()=>{
     const c=chapter();
     c.bgmTracks=[{id:'music',startIndex:0,duration:4,lane:5}];

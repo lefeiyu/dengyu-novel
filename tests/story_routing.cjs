@@ -115,3 +115,20 @@ test('visual group projection does not rewrite a branch endpoint',()=>{
   assert.equal(edge.a.side,'bottom');
   assert.equal(edge.edgeId,link.edgeId);
 });
+test('collapsed groups keep independent cross-boundary edges and omit internal routes',()=>{
+  const links=[
+    {from:'a',to:'b',edgeId:'inside'},
+    {from:'a',to:'c',edgeId:'first',branch:true},
+    {from:'b',to:'d',edgeId:'second',branch:true},
+    {from:'c',to:'d',edgeId:'inside2'}
+  ];
+  const original=structuredClone(links);
+  const resolve=id=>['a','b'].includes(id)?'G1':'G2';
+  for(const [x,y] of [[420,0],[0,340],[-420,0],[0,-340]]){
+    const routes=draw([box('G1',0,0),box('G2',x,y)],links,{resolve});
+    assert.deepEqual(routes.map(r=>r.edgeId),['first','second']);
+    assert.ok(routes.every(r=>r.d));
+    assert.notEqual(routes[0].d,routes[1].d);
+    assert.deepEqual(links,original);
+  }
+});

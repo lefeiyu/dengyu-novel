@@ -183,6 +183,7 @@ const StoryFlow=(()=>{
     result.timelineColumnCount=offset;
     result.laneCount=lanes;
     result.storyGraph={version:1,startId:flow.startId,blocks:blocks.map(b=>meta.get(b.id))};
+    if(flow.groups?.length)result.storyGraph.groups=structuredClone(flow.groups);
     return result;
   }
   function pack(story) { return {...story,chapters:story.chapters.map(compile)}; }

@@ -102,9 +102,11 @@ def exercise(base, pw):
     # Pan after zooming, then record every transform write across ten additions.
     canvas=loc('#mapCanvas').bounding_box()
     page.mouse.move(canvas['x']+400,canvas['y']+300)
+    page.keyboard.down('Space')
     page.mouse.down()
     page.mouse.move(canvas['x']+469,canvas['y']+333,steps=4)
     page.mouse.up()
+    page.keyboard.up('Space')
     viewport=matrix()
     assert viewport[0]!=1 and viewport[1]!=0 and viewport[2]!=0
     loc('#mapWorld').evaluate('''el=>{
@@ -274,6 +276,119 @@ def exercise(base, pw):
     enter(2)
     assert '北风吹' in loc('.ts-dialogue').inner_text()
     back()
+    # Both branch arms have their own entrance and exit, with shared neighbors.
+    def graph():
+        return chapter()['storyGraph']
+
+    def drag_by(el,dx,dy):
+        box=el.bounding_box()
+        x,y=box['x']+box['width']/2,box['y']+box['height']/2
+        page.mouse.move(x,y)
+        page.mouse.down()
+        page.mouse.move(x+dx,y+dy,steps=6)
+        saved(page.mouse.up)
+
+    def click_menu(i,action):
+        card(i).click(button='right')
+        saved(loc('#mapMenu [data-action="'+action+'"]').click)
+
+    original=graph()['blocks']
+    original_nodes=chapter()['nodes']
+    view=matrix()
+    width=loc('#mapCanvas').bounding_box()['width']
+    button('closePanel').click()
+    assert loc('#mapProps').is_hidden() and matrix()==view
+    assert loc('#mapCanvas').bounding_box()['width']>width
+    card(2).click()
+    assert loc('#mapProps').is_hidden()
+    saved(card(2).locator('[data-action=append]').click)
+    assert loc('#mapCards article').count()==6
+    click_menu(5,'delete')
+    assert loc('#mapCards article').count()==5
+    saved(button('undo').click)
+    saved(button('undo').click)
+    assert graph()['blocks']==original
+    # Disconnect and re-connect without opening the inspector.
+    line=loc('#mapWires>path').first
+    point=line.evaluate("""p=>{const q=p.getPointAtLength(24).matrixTransform(p.getScreenCTM());
+        return [q.x,q.y]}""")
+    page.mouse.click(*point,button='right')
+    saved(loc('#mapMenu [data-action=unlink]').click)
+    assert paths.count()==4
+    card(0).click()
+    saved(card(1).click)
+    assert paths.count()==5 and loc('#mapProps').is_hidden()
+    assert graph()['blocks']==original
+    card(2).click(modifiers=['Shift'])
+    card(3).click(modifiers=['Shift'])
+    assert loc('article.chosen').count()==2
+    click_menu(2,'createGroup')
+    assert graph()['blocks']==original
+    assert loc('#mapProps').is_hidden()
+    loc('#mapPanelToggle').click()
+    assert matrix()==view
+    change(loc('#groupName'),'双岸')
+    group=loc('#mapGroups [data-group]')
+    fold=group.locator('button')
+    assert group.count()==1 and '双岸' in group.inner_text()
+    external=paths.evaluate_all("ps=>ps.map(p=>[p.dataset.source,p.dataset.target])")
+    for i in range(3):
+        saved(fold.click)
+        assert group.locator('small').inner_text().startswith('2 个剧情块')
+        assert card(2).is_hidden() and card(3).is_hidden()
+        assert paths.evaluate_all("ps=>ps.map(p=>[p.dataset.source,p.dataset.target])")==external
+        assert len(set(paths.evaluate_all("ps=>ps.map(p=>p.getAttribute('d'))")))==5
+        saved(fold.click)
+        assert graph()['blocks']==original and chapter()['nodes']==original_nodes
+    saved(fold.click)
+    folded=graph()['groups']
+    open_map()
+    assert graph()['groups']==folded and group.locator('strong').inner_text()=='双岸'
+    assert card(2).is_hidden() and paths.count()==5
+    old_paths=paths.evaluate_all("ps=>ps.map(p=>p.getAttribute('d'))")
+    drag_by(group.locator('.group-title'),32,40)
+    assert paths.evaluate_all("ps=>ps.map(p=>p.getAttribute('d'))")!=old_paths
+    for i,b in enumerate(graph()['blocks']):
+        assert b['x']==original[i]['x']+(32 if i in (2,3) else 0)
+        assert b['y']==original[i]['y']+(40 if i in (2,3) else 0)
+    saved(button('undo').click)
+    saved(fold.click)
+    drag_by(group.locator('.group-title'),16,20)
+    saved(button('undo').click)
+    assert graph()['blocks']==original
+    old_height=group.bounding_box()['height']
+    drag_by(card(3),0,24)
+    assert group.bounding_box()['height']==old_height+24
+    assert len(graph()['groups'][0]['blockIds'])==2
+    saved(button('undo').click)
+    # Move into the group's original bounds, then out, and undo both moves.
+    drag_by(card(0),744,0)
+    assert len(graph()['groups'][0]['blockIds'])==3
+    drag_by(card(0),-744,0)
+    assert len(graph()['groups'][0]['blockIds'])==2
+    saved(button('undo').click)
+    saved(button('undo').click)
+    group.locator('.group-title').click()
+    saved(loc('#mapFields [data-action=ungroup]').click)
+    assert group.count()==0 and graph()['blocks']==original and chapter()['nodes']==original_nodes
+    saved(button('undo').click)
+    assert group.count()==1
+    saved(button('redo').click)
+    assert group.count()==0
+    # Marquee around fork and both arms. Only two outgoing edges and one incoming survive.
+    left=card(1).bounding_box()['x']-16
+    top=card(2).bounding_box()['y']-14
+    last=card(3).bounding_box()
+    page.mouse.move(left,top)
+    page.mouse.down()
+    page.mouse.move(last['x']+last['width']+18,last['y']+last['height']+8,steps=6)
+    page.mouse.up()
+    assert loc('article.chosen').count()==3
+    click_menu(1,'createGroup')
+    saved(fold.click)
+    assert paths.count()==3 and '2 个分支' in group.inner_text()
+    assert chapter()['nodes']==original_nodes and graph()['blocks']==original
+    print('Panel, selection, group proxy routes, membership, history and reload OK')
     for direction,text in [('去北岸','北风吹'),('去南岸','南岸正文')]:
         button('preview').click()
         loc('#playerText',has_text='开场正文').wait_for()

@@ -12,6 +12,127 @@ const StoryMap=(()=>{
   let fitFrame,pending,suppressClick=false;
   let view={x:0,y:0,z:1};
   const position=new Map();
+  const groups=()=>flow().groups||[];
+  const group=id=>groups().find(g=>g.id===id);
+  const owner=id=>groups().find(g=>g.blockIds.includes(id));
+  let activeGroup=null, multi=new Set(), space=false, displayedEdges=[];
+  const cardElements=()=>Array.from($('mapCards').children);
+  function panel(show){
+    $('mapProps').hidden=!show;
+    root.classList.toggle('panel-closed',!show);
+    $('mapPanelToggle').setAttribute('aria-expanded',String(show));
+  }
+  function menu(e,items){
+    const box=$('mapMenu');
+    box.replaceChildren(...items.map(([action,label])=>{
+      const button=document.createElement('button');
+      button.dataset.action=action;
+      button.textContent=label;
+      return button;
+    }));
+    box.hidden=false;
+    box.style.left=Math.min(e.clientX,innerWidth-box.offsetWidth-8)+'px';
+    box.style.top=Math.min(e.clientY,innerHeight-box.offsetHeight-8)+'px';
+  }
+  function context(e){
+    const el=e.target.closest('[data-block]'),frame=e.target.closest('[data-group]');
+    if(e.target.closest('button'))return;
+    e.preventDefault();
+    cancelLink();
+    if(frame){
+      selectGroup(frame.dataset.group);
+      return menu(e,[['renameGroup','重命名'],['fold',group(activeGroup).collapsed?'展开':'折叠'],['ungroup','解散分组']]);
+    }
+    if(e.target.dataset.link!=null){
+      select(null);
+      selectedEdge=e.target.dataset.link;
+      highlight();
+      return menu(e,[['unlink','断开连接']]);
+    }
+    if(multi.size>1&&(!el||multi.has(el.dataset.block)))return menu(e,[['createGroup','创建剧情组']]);
+    if(!el)return;
+    select(el.dataset.block);
+    if($('mapProps').hidden)return menu(e,[['enter','进入时间线'],['copy','复制剧情块'],['delete','删除剧情块']]);
+    $('mapProps').scrollTop=0;
+    $('blockName').focus({preventScroll:true});
+    $('blockName').select();
+  }
+  function markMany(ids){
+    select(null);
+    multi=new Set(ids);
+    for(const card of cardElements())card.classList.toggle('chosen',multi.has(card.dataset.block));
+    inspector();
+  }
+  function selectGroup(id){
+    select(null);
+    activeGroup=id;
+    for(const frame of $('mapGroups').children)frame.classList.toggle('active',frame.dataset.group===id);
+    inspector();
+  }
+  function detach(ids){
+    for(const g of groups())g.blockIds=g.blockIds.filter(id=>!ids.has(id));
+    flow().groups=groups().filter(g=>g.blockIds.length);
+    for(const g of groups())if(!g.blockIds.includes(g.anchorId))g.anchorId=g.blockIds[0];
+  }
+  function createGroup(){
+    if(multi.size<2)return;
+    if([...multi].some(owner))return toast('请先将已分组的剧情块移出原组');
+    update(()=>{
+      const blockIds=[...multi];
+      const anchorId=blockIds.reduce((a,b)=>find(a).x<=find(b).x?a:b);
+      activeGroup=uid();
+      (flow().groups??=[]).push({id:activeGroup,name:'剧情组 '+(groups().length+1),blockIds,anchorId,collapsed:false});
+      multi.clear();
+      selected=null;
+    });
+  }
+  // Expanded bounds follow actual member dimensions. The collapsed card shares
+  // the saved world position of one member, so moving a group needs no second layout.
+  function groupFrames(){
+    const cards=new Map(cardElements().map(el=>[el.dataset.block,el]));
+    const blocks=new Map(flow().blocks.map(b=>[b.id,b]));
+    const proxies=new Map(),boxes=[];
+    $('mapGroups').innerHTML=groups().map(g=>{
+      const members=g.blockIds.map(id=>blocks.get(id)).filter(Boolean);
+      if(!members.length)return '';
+      let x,y,w,h;
+      if(g.collapsed){
+        const anchor=blocks.get(g.anchorId)||members[0];
+        x=anchor.x;y=anchor.y;w=216;h=92;
+        for(const b of members)proxies.set(b.id,g.id);
+        boxes.push({id:g.id,x,y,w,h});
+      }else{
+        x=Math.min(...members.map(b=>b.x))-24;
+        y=Math.min(...members.map(b=>b.y))-50;
+        w=Math.max(...members.map(b=>b.x+cards.get(b.id).offsetWidth))+32-x;
+        h=Math.max(...members.map(b=>b.y+cards.get(b.id).offsetHeight))+22-y;
+      }
+      const branches=members.reduce((n,b)=>n+b.choices.filter(c=>blocks.has(c.targetId)).length,0);
+      return `<div data-group="${safe(g.id)}" class="map-group ${g.collapsed?'stack':''} ${activeGroup===g.id?'active':''}"
+        style="left:${x}px;top:${y}px;width:${w}px;height:${h}px">
+        <div class="group-title"><button data-action="fold" aria-expanded="${!g.collapsed}" aria-label="${g.collapsed?'展开':'折叠'}剧情组">${g.collapsed?'▸':'▾'}</button>
+        <strong>${safe(g.name)}</strong>${g.collapsed?'':`<small>${members.length} 块</small>`}</div>
+        ${g.collapsed?`<small>${members.length} 个剧情块　·　${branches} 个分支</small>`:''}</div>`;
+    }).join('');
+    return {proxies,boxes};
+  }
+  function dropMember(b,frames,event){
+    const old=owner(b.id);
+    const {clientX:x,clientY:y}=event;
+    const dest=frames.find(({rect})=>x>=rect.left&&x<=rect.right&&y>=rect.top&&y<=rect.bottom);
+    if(old?.id===dest?.id)return;
+    detach(new Set([b.id]));
+    if(dest)group(dest.id).blockIds.push(b.id);
+  }
+  function unlink(){
+    const link=displayedEdges[selectedEdge];
+    if(!link)return;
+    const b=find(link.from);
+    update(()=>{
+      if(link.choiceIndex<0)b.next=null;
+      else b.choices[link.choiceIndex].targetId='';
+    });
+  }
   function mount() {
     root=document.createElement('section');
     root.id='storyMap';
@@ -24,14 +145,18 @@ const StoryMap=(()=>{
         <button data-action="undo" title="撤销 Ctrl / ⌘ Z">撤销</button>
         <button data-action="redo">重做</button><button data-action="preview">▷ 从头试玩</button>
         <button data-action="save">保存</button><button class="primary" data-action="add">＋ 剧情块</button>
+        <button id="mapPanelToggle" data-action="panel" aria-controls="mapProps" aria-expanded="true" aria-label="切换属性面板" title="切换属性面板">
+          <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="3" width="16" height="14" rx="2"/><path d="M12 3v14"/></svg>
+        </button>
       </header>
       <div class="map-body"><div id="mapCanvas">
-        <div id="mapWorld"><svg id="mapWires"></svg><div id="mapCards"></div></div>
+        <div id="mapWorld"><div id="mapGroups"></div><svg id="mapWires"></svg><div id="mapCards"></div></div>
         <div class="map-tools"><button data-action="layout">自动布局</button>
           <button data-action="minus" aria-label="缩小">−</button><button data-action="home" id="mapZoom" aria-label="适应画布" title="适应画布"></button>
           <button data-action="plus" aria-label="放大">＋</button></div>
-        <div id="mapHint"></div>
-      </div><aside id="mapProps"></aside></div>`;
+        <div id="mapHint"></div><div id="mapMarquee" hidden></div>
+      </div><aside id="mapProps"><button data-action="closePanel" aria-label="关闭属性面板">×</button><div id="mapFields"></div></aside></div>
+      <div id="mapMenu" hidden></div>`;
     document.body.append(root);
     $('mapChapter').onchange=e=>switchTo(e.target.value);
     root.onclick=click;
@@ -45,15 +170,10 @@ const StoryMap=(()=>{
       const el=e.target.closest('[data-block]');
       if(el&&!e.target.closest('button')) enter(el.dataset.block);
     };
-    canvas.oncontextmenu=e=>{
-      const el=e.target.closest('[data-block]');
-      if(!el||e.target.closest('button'))return;
-      e.preventDefault();
-      select(el.dataset.block);
-      $('mapProps').scrollTop=0;
-      $('blockName').focus({preventScroll:true});
-      $('blockName').select();
-    };
+    canvas.oncontextmenu=context;
+    root.addEventListener('pointerdown',e=>{if(!e.target.closest('#mapMenu'))$('mapMenu').hidden=true;});
+    window.addEventListener('keyup',e=>{if(e.code==='Space')space=false;});
+    window.addEventListener('blur',()=>space=false);
     // Chromium exposes pinch as pixel-mode Ctrl+wheel. Safari supplies cumulative scale.
     let gesture=null;
     function zoomAt(e,factor){
@@ -79,7 +199,13 @@ const StoryMap=(()=>{
     canvas.addEventListener('gestureend',e=>{e.preventDefault();gesture=null;});
     document.addEventListener('keydown',e=>{
       if(root.hidden||$('storyPreviewBackdrop').classList.contains('show')||e.target.matches('input,textarea,select')) return;
-      if(e.key==='Escape')select(null);
+      if(e.code==='Space'){space=true;e.preventDefault();}
+      if(e.key==='Escape'){$('mapMenu').hidden=true;select(null);}
+      if(['Backspace','Delete'].includes(e.key)&&!e.repeat&&!drag){
+        e.preventDefault();
+        if(selectedEdge!=null)unlink();
+        else if(current()&&!multi.size)root.querySelector('[data-action=delete]')?.click();
+      }
       if(e.ctrlKey||e.metaKey) {
         if(!['z','y'].includes(e.key.toLowerCase())) return;
         e.preventDefault();
@@ -108,7 +234,7 @@ const StoryMap=(()=>{
     const last=position.get(id);
     selected=last?last.selected:flow().startId;
     view=last?.view||{x:0,y:0,z:1};
-    undo=[];redo=[];wire=null;
+    undo=[];redo=[];wire=null;activeGroup=null;multi.clear();
     $('mapTitle').textContent=activeStoryWork.title+'  /  剧情导图';
     $('mapChapter').replaceChildren(...storyData.chapters.map(c=>new Option(c.title,c.id)));
     $('mapChapter').value=id;
@@ -119,6 +245,7 @@ const StoryMap=(()=>{
   function enter(id) {
     cancelLink();
     cancelAnimationFrame(fitFrame);
+    activeGroup=null;multi.clear();
     selected=opened=id;
     wire=null;
     root.hidden=true;
@@ -131,7 +258,7 @@ const StoryMap=(()=>{
     paint();
   }
   function snapshot(){
-    return structuredClone({flow:flow(),selected,nodes:storyData.sceneNodes});
+    return structuredClone({flow:flow(),selected,activeGroup,nodes:storyData.sceneNodes});
   }
   function write(){
     storyData.manualEdits=true;
@@ -166,7 +293,7 @@ const StoryMap=(()=>{
     const saved=from.pop();
     chapter().flow=saved.flow;
     storyData.sceneNodes=saved.nodes;
-    selected=saved.selected;
+    selected=saved.selected;activeGroup=saved.activeGroup;multi.clear();
     wire=null;
     paint();write();
   }
@@ -189,7 +316,8 @@ const StoryMap=(()=>{
   function bounds(){
     const canvas=$('mapCanvas');
     let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
-    for(const card of $('mapCards').children){
+    for(const card of [...cardElements(),...$('mapGroups').children]){
+      if(card.hidden)continue;
       left=Math.min(left,card.offsetLeft);
       top=Math.min(top,card.offsetTop);
       right=Math.max(right,card.offsetLeft+card.offsetWidth+14);
@@ -241,23 +369,28 @@ const StoryMap=(()=>{
   function lines(){
     cancelAnimationFrame(routeFrame);
     const blocks=flow().blocks,ids=new Set(blocks.map(b=>b.id)),links=[];
+    const {proxies,boxes}=groupFrames();
     const cards=blocks.map((b,index)=>{
       const el=$('mapCards').children[index];
       const rows=el.querySelectorAll('.map-route');
       edges(b).forEach((edge,i)=>{
-        if(ids.has(edge.targetId))links.push({from:b.id,to:edge.targetId,edgeId:edge.id,branch:!!b.choices.length,
+        if(ids.has(edge.targetId))links.push({from:b.id,to:edge.targetId,edgeId:edge.id,choiceIndex:i-Number(!!b.next),branch:!!b.choices.length,
           label:edge.text,option:i+1,
           row:b.choices.length?rows[i].offsetTop+rows[i].offsetHeight/2+el.clientTop:el.offsetHeight/2});
       });
       return {id:b.id,x:b.x,y:b.y,w:el.offsetWidth,h:el.offsetHeight};
     });
-    const routes=StoryRouting.draw(cards,links,{history:routeHistory});
+    const resolve=id=>proxies.get(id)??id;
+    const visible=cards.filter(card=>!proxies.has(card.id)).concat(boxes);
+    const external=links.filter(link=>!proxies.has(link.from)||resolve(link.from)!==resolve(link.to));
+    const routes=StoryRouting.draw(visible,external,{resolve,history:routeHistory});
+    displayedEdges=routes;
     const marker=(id,color)=>`<marker id="${id}" markerUnits="userSpaceOnUse" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="10" markerHeight="10" orient="auto"><path fill="${color}" d="M0 0 L10 5 L0 10Z"/></marker>`;
     $('mapWires').innerHTML='<defs>'+marker('mapArrow','#849bbe')+marker('mapActiveArrow','#2461df')+'</defs>'+
-      routes.map(({from,d,branch,label,option,a,b},i)=>{
+      routes.map(({from,to,d,branch,label,option,a,b},i)=>{
         if(!d)return '';
         const badge=branch&&a.dy?`<g class="route-badge" transform="translate(${a.x},${a.y+a.dy*12})"><circle r="9"/><text y="4">${option}</text></g>`:'';
-        return `<g><path data-link="${i}" d="${d}"/></g><path data-link="${i}" data-source="${safe(from)}"
+        return `<g><path data-link="${i}" d="${d}"/></g><path data-link="${i}" data-source="${safe(from)}" data-target="${safe(to)}"
           data-ports="${a.side}-${b.side}" data-branch="${branch}" d="${d}"><title>${safe(label||'继续')}</title></path>${badge}`;
       }).join('');
     highlight();
@@ -267,11 +400,16 @@ const StoryMap=(()=>{
   function paint(keepPanel=false) {
     cancelLink();
     selectedEdge=null;
+    $('mapMenu').hidden=true;
+    if(selected)activeGroup=null;
+    if(activeGroup&&!group(activeGroup))activeGroup=null;
+    const hidden=new Set(groups().filter(g=>g.collapsed).flatMap(g=>g.blockIds));
+    if(hidden.has(selected))selected=null;
     $('mapCards').innerHTML=flow().blocks.map(b=>{
       const status=b.id===flow().startId?'起点':'剧情';
       const t=b.timeline;
-      return `<article data-block="${safe(b.id)}" style="left:${Number(b.x)}px;top:${Number(b.y)}px"
-        class="${wire===b.id?'chosen':''}">
+      return `<article ${hidden.has(b.id)?'hidden':''} data-block="${safe(b.id)}" style="left:${Number(b.x)}px;top:${Number(b.y)}px"
+        class="${wire===b.id||multi.has(b.id)?'chosen':''}">
         <small>${status}${b.ending?' · 结局':''}　${t.timelineColumnCount} 幕</small>
         <strong>${safe(b.name)}</strong><p>${safe(t.nodes[0]?.text||'双击制作时间线')}</p>
         ${edges(b).map((e,i)=>`<div class="map-route">${b.choices.length?i+1+' · ':''}${safe(e.text||'未命名选项')}</div>`).join('')}
@@ -283,11 +421,14 @@ const StoryMap=(()=>{
     lines();if(!keepPanel) inspector();
   }
   function hint(){
-    $('mapHint').textContent=wire?'单击另一块连接 · 点空白取消':'单击连线 · 右键设置 · 双击进入时间线';
+    $('mapHint').classList.toggle('with-groups',groups().length>0);
+    $('mapHint').textContent=wire?'单击另一块连接 · 点空白取消':'单击连线 · 双击时间线 · 拖动框选 · 空格拖动平移';
   }
   function select(id,source=false){
     cancelLink();
     selectedEdge=null;
+    activeGroup=null;multi.clear();
+    for(const frame of $('mapGroups').children)frame.classList.remove('active');
     selected=id;
     wire=source?id:null;
     for(const card of $('mapCards').children)card.classList.toggle('chosen',card.dataset.block===wire);
@@ -295,13 +436,21 @@ const StoryMap=(()=>{
   }
   function inspector(){
     const b=current();
-    if(!b){$('mapProps').replaceChildren();return;}
+    const panel=$('mapFields'),g=group(activeGroup);
+    if(g){
+      panel.innerHTML=`<small>剧情组</small>
+        <label>名称<input id="groupName" maxlength="100" value="${safe(g.name)}"></label>
+        <p>${g.blockIds.length} 个剧情块</p>
+        <button data-action="fold">${g.collapsed?'展开':'折叠'}</button>
+        <button data-action="ungroup">解散分组</button>`;
+      return;
+    }
+    if(!b){panel.textContent=multi.size?'已选 '+multi.size+' 个剧情块':'';return;}
     const connected=new Set(edges(b).map(edge=>edge.targetId));
     const targets=(value)=>'<option value="">未连接</option>'+flow().blocks.filter(x=>x.id===value||(x.id!==b.id&&!connected.has(x.id))).map(x=>
       `<option value="${safe(x.id)}" ${value===x.id?'selected':''}>${safe(x.name)}</option>`).join('');
     const fields=[['conditions','requiresFlags','需要'],['conditions','forbiddenFlags','禁止'],
       ['effects','setFlags','设置'],['effects','clearFlags','清除']];
-    const panel=$('mapProps');
     panel.innerHTML=`<small>剧情块设置</small>
       <label>名称<input id="blockName" maxlength="100" value="${safe(b.name)}"></label>
       <button class="primary" data-action="enter">进入时间线　→</button>
@@ -323,6 +472,7 @@ const StoryMap=(()=>{
   }
   function edit(e) {
     const el=e.target,b=current();
+    if(el.id==='groupName')update(()=>{const g=group(activeGroup);g.name=el.value=el.value.trim()||g.name;},true);
     if(el.id==='blockName') update(()=>{b.name=el.value=el.value.trim()||b.name;},true);
     if(el.id==='blockNext') update(()=>b.next=el.value||null);
     if(el.dataset.key) {
@@ -401,6 +551,18 @@ const StoryMap=(()=>{
     const action=e.target.closest('[data-action]')?.dataset.action;
     const id=e.target.closest('[data-block]')?.dataset.block;
     if(suppressClick&&e.target.closest('#mapCanvas')){suppressClick=false;return;}
+    $('mapMenu').hidden=true;
+    const frame=e.target.closest('[data-group]');
+    if(frame)selectGroup(frame.dataset.group);
+    if(frame&&!action)return;
+    if(action==='panel'||action==='closePanel'){panel(action==='panel'&&$('mapProps').hidden);return;}
+    if(id&&e.shiftKey&&!action){
+      const ids=new Set(multi);
+      if(wire)ids.add(wire);
+      if(ids.has(id))ids.delete(id);else ids.add(id);
+      markMany(ids);
+      return;
+    }
     // A different click confirms the previous target, even before the timer expires.
     if(pending)finishLink();
     const b=current(), f=flow();
@@ -410,6 +572,7 @@ const StoryMap=(()=>{
       highlight();
       return;
     }
+    if(['add','append','copy'].includes(action))multi.clear();
     if(action==='append'){add(find(id),true);return;}
     if(id){
       if(e.detail>1)return;
@@ -421,6 +584,15 @@ const StoryMap=(()=>{
     }
     if(!action&&e.target.closest('#mapCanvas')&&!e.target.closest('.map-tools'))select(null);
     switch(action) {
+      case 'createGroup':createGroup();break;
+      case 'renameGroup':{
+        const g=group(activeGroup),name=prompt('分组名称',g.name)?.trim();
+        if(name)update(()=>g.name=name.slice(0,100));
+        break;
+      }
+      case 'fold':update(()=>{const g=group(activeGroup);g.collapsed=!g.collapsed;});break;
+      case 'ungroup':update(()=>{f.groups=groups().filter(g=>g.id!==activeGroup);activeGroup=null;});break;
+      case 'unlink':unlink();break;
       case 'exit':
         if($('mapStatus').textContent==='未保存' && !await write()) return;
         await storyWrite.catch(()=>{});
@@ -458,6 +630,7 @@ const StoryMap=(()=>{
         if(f.blocks.length===1)return toast('请至少保留一个剧情块');
         if(!confirm('删除此剧情块及其时间线？其他剧情块和原始素材都会保留。'))return;
         update(()=>{
+          detach(new Set([b.id]));
           f.blocks=f.blocks.filter(x=>x!==b);
           for(const x of f.blocks){
             if(x.next===b.id)x.next=null;
@@ -474,43 +647,88 @@ const StoryMap=(()=>{
   function startDrag(e) {
     suppressClick=false;
     if(pending&&e.target.closest('[data-block]')?.dataset.block===pending.id&&!e.target.closest('button'))cancelLink();
-    if(e.button!==0||e.target.closest('button,.map-tools,[data-link]'))return;
+    if(drag||![0,1].includes(e.button)||e.target.closest('button,.map-tools,[data-link]'))return;
     cancelAnimationFrame(fitFrame);
-    const el=e.target.closest('[data-block]'), b=el&&find(el.dataset.block);
-    const obj=b||view;
-    drag={obj,el,x:e.clientX,y:e.clientY,left:obj.x,top:obj.y,pointer:e.pointerId};
+    const pan=space||e.button===1;
+    if(pan)e.preventDefault();
+    const card=!pan&&e.target.closest('[data-block]');
+    const frame=!pan&&e.target.closest('[data-group]');
+    const kind=card?'card':frame?'group':pan||e.pointerType==='touch'?'pan':'box';
+    drag={kind,x:e.clientX,y:e.clientY,pointer:e.pointerId,origin:{...view},
+      id:card?card.dataset.block:frame?frame.dataset.group:null,shift:e.shiftKey};
+  }
+  function marquee(e){
+    const r=$('mapCanvas').getBoundingClientRect();
+    const left=Math.min(drag.x,e.clientX),top=Math.min(drag.y,e.clientY);
+    const right=Math.max(drag.x,e.clientX),bottom=Math.max(drag.y,e.clientY);
+    const box=$('mapMarquee');
+    box.hidden=false;
+    Object.assign(box.style,{left:left-r.left+'px',top:top-r.top+'px',width:right-left+'px',height:bottom-top+'px'});
+    const ids=new Set(drag.base);
+    for(const el of cardElements()){
+      if(el.hidden)continue;
+      const rect=el.getBoundingClientRect();
+      if(rect.left<right&&rect.right>left&&rect.top<bottom&&rect.bottom>top)ids.add(el.dataset.block);
+      el.classList.toggle('chosen',ids.has(el.dataset.block));
+    }
+    multi=ids;
   }
   function move(e) {
     if(!drag||e.pointerId!==drag.pointer)return;
     const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
-    if(!drag.moved && Math.hypot(dx,dy)<4)return;
+    if(!drag.moved&&Math.hypot(dx,dy)<4)return;
     if(!drag.moved){
       cancelLink();
       $('mapCanvas').setPointerCapture(e.pointerId);
-      if(drag.el){
-        select(drag.obj.id);
-        drag.before=snapshot();
-      }
       drag.moved=true;
+      if(drag.kind==='box'){
+        drag.base=drag.shift?[...multi]:[];
+        select(null);
+      }else if(drag.kind==='card'||drag.kind==='group'){
+        const single=drag.kind==='card';
+        if(single)select(drag.id);else selectGroup(drag.id);
+        drag.before=snapshot();
+        const ids=new Set(single?[drag.id]:group(drag.id).blockIds);
+        drag.members=cardElements().filter(el=>ids.has(el.dataset.block)).map(el=>{
+          const b=find(el.dataset.block);
+          return {el,b,x:b.x,y:b.y};
+        });
+        // Use the pre-drag bounds for drop detection, not the growing live frame.
+        drag.frames=Array.from($('mapGroups').children,el=>({
+          id:el.dataset.group,rect:el.getBoundingClientRect()
+        }));
+      }
     }
-    const scale=drag.el?view.z:1;
-    drag.obj.x=drag.left+dx/scale;drag.obj.y=drag.top+dy/scale;
-    if(!drag.el)return transform();
-    drag.el.style.left=drag.obj.x+'px';drag.el.style.top=drag.obj.y+'px';
+    if(drag.kind==='box')return marquee(e);
+    if(drag.kind==='pan'){
+      view.x=drag.origin.x+dx;view.y=drag.origin.y+dy;
+      return transform();
+    }
+    for(const {el,b,x,y} of drag.members){
+      b.x=x+dx/view.z;b.y=y+dy/view.z;
+      el.style.left=b.x+'px';el.style.top=b.y+'px';
+    }
     cancelAnimationFrame(routeFrame);
     routeFrame=requestAnimationFrame(lines);
   }
   function finish(e){
     if(drag?.pointer!==e.pointerId)return;
     suppressClick=drag.moved;
-    if(drag.before)commit(drag.before);
+    if(drag.moved&&drag.kind==='box'){
+      $('mapMarquee').hidden=true;
+      inspector();
+    }
+    if(drag.before){
+      if(drag.kind==='card')dropMember(find(drag.id),drag.frames,e);
+      commit(drag.before);
+    }
     drag=null;
   }
   function cancel(){
     if(!drag)return;
-    drag.obj.x=drag.left;
-    drag.obj.y=drag.top;
-    if(!drag.el)transform();
+    if(drag.kind==='pan'){Object.assign(view,drag.origin);transform();}
+    if(drag.kind==='box'){$('mapMarquee').hidden=true;multi=new Set(drag.base);}
+    for(const {b,x,y} of drag.members||[]){b.x=x;b.y=y;}
     drag=null;
     paint();
   }
