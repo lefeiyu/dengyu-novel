@@ -39,9 +39,10 @@ const StoryMap=(()=>{
     if(e.target.closest('button'))return;
     e.preventDefault();
     cancelLink();
+    const editItems=[['clipboard','复制'],['cut','剪切'],['copy','快速复制'],['delete','删除']];
     if(frame){
       selectGroup(frame.dataset.group);
-      return menu(e,[['renameGroup','重命名'],['fold',group(activeGroup).collapsed?'展开':'折叠'],['ungroup','解散分组']]);
+      return menu(e,[['renameGroup','重命名'],['fold',group(activeGroup).collapsed?'展开':'折叠'],['ungroup','解散分组'],...editItems]);
     }
     if(e.target.dataset.link!=null){
       select(null);
@@ -49,10 +50,10 @@ const StoryMap=(()=>{
       highlight();
       return menu(e,[['unlink','断开连接']]);
     }
-    if(multi.size>1&&(!el||multi.has(el.dataset.block)))return menu(e,[['createGroup','创建剧情组']]);
-    if(!el)return;
+    if(multi.size>1&&(!el||multi.has(el.dataset.block)))return menu(e,[['createGroup','创建剧情组'],...editItems]);
+    if(!el){if(clipboard)menu(e,[['paste','粘贴']]);return;}
     select(el.dataset.block);
-    if($('mapProps').hidden)return menu(e,[['enter','进入时间线'],['copy','复制剧情块'],['delete','删除剧情块']]);
+    if($('mapProps').hidden)return menu(e,[['enter','进入时间线'],...editItems]);
     $('mapProps').scrollTop=0;
     $('blockName').focus({preventScroll:true});
     $('blockName').select();
@@ -61,6 +62,7 @@ const StoryMap=(()=>{
     select(null);
     multi=new Set(ids);
     for(const card of cardElements())card.classList.toggle('chosen',multi.has(card.dataset.block));
+    for(const frame of $('mapGroups').children)frame.classList.toggle('active',group(frame.dataset.group).blockIds.every(id=>multi.has(id)));
     inspector();
   }
   function selectGroup(id){
@@ -129,7 +131,7 @@ const StoryMap=(()=>{
       Object.assign(frame.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'});
       if(reuse)continue;
       frame.classList.toggle('stack',g.collapsed);
-      frame.classList.toggle('active',activeGroup===g.id);
+      frame.classList.toggle('active',activeGroup===g.id||g.blockIds.every(id=>multi.has(id)));
       const toggle=frame.querySelector('button');
       toggle.setAttribute('aria-expanded',String(!g.collapsed));
       toggle.setAttribute('aria-label',g.collapsed?'展开剧情组':'折叠剧情组');
@@ -203,8 +205,8 @@ const StoryMap=(()=>{
     };
     canvas.oncontextmenu=context;
     root.addEventListener('pointerdown',e=>{if(!e.target.closest('#mapMenu'))$('mapMenu').hidden=true;});
-    window.addEventListener('keyup',e=>{if(e.code==='Space')space=false;});
-    window.addEventListener('blur',()=>space=false);
+    window.addEventListener('keyup',e=>{held.delete(e.code);if(e.code==='Space')space=false;});
+    window.addEventListener('blur',()=>{space=false;held.clear();});
     // Chromium exposes pinch as pixel-mode Ctrl+wheel. Safari supplies cumulative scale.
     let gesture=null;
     function zoomAt(e,factor){
@@ -228,24 +230,11 @@ const StoryMap=(()=>{
       gesture=e.scale;
     });
     canvas.addEventListener('gestureend',e=>{e.preventDefault();gesture=null;});
-    document.addEventListener('keydown',e=>{
-      if(root.hidden||$('storyPreviewBackdrop').classList.contains('show')||e.target.matches('input,textarea,select')) return;
-      if(e.code==='Space'){space=true;e.preventDefault();}
-      if(e.key==='Escape'){$('mapMenu').hidden=true;select(null);}
-      if(['Backspace','Delete'].includes(e.key)&&!e.repeat&&!drag){
-        e.preventDefault();
-        if(selectedEdge!=null)unlink();
-        else if(current()&&!multi.size)root.querySelector('[data-action=delete]')?.click();
-      }
-      if(e.ctrlKey||e.metaKey) {
-        if(!['z','y'].includes(e.key.toLowerCase())) return;
-        e.preventDefault();
-        history(e.shiftKey||e.key.toLowerCase()==='y');
-      }
-    });
+    document.addEventListener('keydown',keydown,true);
   }
   function open() {
     if(!root) mount();
+    clipboard=emptyDraft=null;
     position.clear();
     routeHistory.clear();
     wire=null;
@@ -289,7 +278,7 @@ const StoryMap=(()=>{
     paint();
   }
   function snapshot(){
-    return structuredClone({flow:flow(),selected,activeGroup,nodes:storyData.sceneNodes});
+    return structuredClone({flow:flow(),selected,activeGroup,multi,nodes:storyData.sceneNodes});
   }
   function write(){
     storyData.manualEdits=true;
@@ -324,7 +313,7 @@ const StoryMap=(()=>{
     const saved=from.pop();
     chapter().flow=saved.flow;
     storyData.sceneNodes=saved.nodes;
-    selected=saved.selected;activeGroup=saved.activeGroup;multi.clear();
+    selected=saved.selected;activeGroup=saved.activeGroup;multi=saved.multi;
     wire=null;
     paint();write();
   }
@@ -440,7 +429,7 @@ const StoryMap=(()=>{
       const status=b.id===flow().startId?'起点':'剧情';
       const t=b.timeline;
       return `<article ${hidden.has(b.id)?'hidden':''} data-block="${safe(b.id)}" style="left:${Number(b.x)}px;top:${Number(b.y)}px"
-        class="${wire===b.id||multi.has(b.id)?'chosen':''}">
+        class="${selected===b.id?'focused':''} ${wire===b.id||multi.has(b.id)?'chosen':''}">
         <small>${status}${b.ending?' · 结局':''}　${t.timelineColumnCount} 幕</small>
         <strong>${safe(b.name)}</strong><p>${safe(t.nodes[0]?.text||'双击制作时间线')}</p>
         ${edges(b).map((e,i)=>`<div class="map-route">${b.choices.length?i+1+' · ':''}${safe(e.text||'未命名选项')}</div>`).join('')}
@@ -462,7 +451,10 @@ const StoryMap=(()=>{
     for(const frame of $('mapGroups').children)frame.classList.remove('active');
     selected=id;
     wire=source?id:null;
-    for(const card of $('mapCards').children)card.classList.toggle('chosen',card.dataset.block===wire);
+    for(const card of cardElements()){
+      card.classList.toggle('focused',card.dataset.block===id);
+      card.classList.toggle('chosen',card.dataset.block===wire);
+    }
     hint();inspector();highlight();
   }
   function inspector(){
@@ -498,7 +490,7 @@ const StoryMap=(()=>{
           ${fields.map(([k,f,title])=>`<label>${title}<input data-key="${k}.${f}" value="${safe((e[k]?.[f]||[]).join(', '))}"></label>`).join('')}</details>
           <button data-action="removeEdge">移除选项</button></fieldset>`).join('')}
         <button data-action="branch">＋ 添加选项</button>`}
-      <hr><button data-action="copy">复制剧情块</button>
+      <hr><button data-action="copy">快速复制</button>
       <button data-action="delete" class="danger">删除剧情块</button>`;
   }
   function edit(e) {
@@ -556,28 +548,114 @@ const StoryMap=(()=>{
       place(block,anchor);
     });
   }
-  function copy(b){
-    const clone=structuredClone(b);
-    clone.id=uid();clone.name+=' 副本';
-    clone.choices.forEach(e=>e.id=uid());
-    const ids=new Map(), objects=new Map(), t=clone.timeline;
-    for(const key of ['nodes',...StoryFlow.media]) for(const item of t[key]||[]) {
-      const fresh=uid();
-      if(key==='nodes') ids.set(item.id,fresh);
-      item.id=fresh;
-      if(item.sceneNodeId){
-        if(!objects.has(item.sceneNodeId)) objects.set(item.sceneNodeId,uid());
-        item.sceneNodeId=objects.get(item.sceneNodeId);
-      }
-    }
-    if(storyData.sceneNodes) {
-      const copies=storyData.sceneNodes.filter(n=>objects.has(n.nodeId)).map(n=>({
-        ...structuredClone(n),nodeId:objects.get(n.nodeId),parentId:objects.get(n.parentId)||n.parentId,
-        scopeId:n.scope==='Scene'?(ids.get(n.scopeId)||n.scopeId):n.scopeId}));
-      storyData.sceneNodes.push(...copies);
-    }
-    place(clone,b);
+  let clipboard=null,emptyDraft=null;
+  function selection(){
+    if(activeGroup)return new Set(group(activeGroup).blockIds);
+    if(multi.size)return new Set(multi);
+    return new Set(current()?[selected]:[]);
   }
+  function paste(data){
+    const {blocks,groups:copies,objects,startId}=StoryCommands.instantiate(data,chapter());
+    update(()=>{
+      // Replace only the untouched placeholder made by a previous select-all delete.
+      if(emptyDraft&&flow().blocks.length===1&&JSON.stringify(flow().blocks[0])===emptyDraft){
+        flow().blocks=[];
+        flow().startId=startId;
+      }
+      flow().blocks.push(...blocks);
+      if(copies.length)(flow().groups??=[]).push(...copies);
+      if(objects.length)(storyData.sceneNodes??=[]).push(...objects);
+      const singleGroup=copies.length===1&&copies[0].blockIds.length===blocks.length;
+      selected=blocks.length===1&&!singleGroup?blocks[0].id:null;
+      activeGroup=singleGroup?copies[0].id:null;
+      multi=selected||activeGroup?new Set():new Set(blocks.map(b=>b.id));
+    });
+  }
+  function remove(ids){
+    const f=flow();
+    update(()=>{
+      const start=find(f.startId);
+      detach(ids);
+      f.blocks=f.blocks.filter(b=>!ids.has(b.id));
+      if(!f.blocks.length){
+        const blank=StoryFlow.block(chapter(),'剧情 1');
+        blank.x=start.x;blank.y=start.y;
+        f.blocks.push(blank);
+        emptyDraft=JSON.stringify(blank);
+      }
+      if(ids.has(f.startId)){
+        const candidates=[start.next,...start.choices.map(e=>e.targetId)].map(find);
+        f.startId=(candidates.find(b=>b?.timeline.nodes.length)||f.blocks.find(b=>b.timeline.nodes.length)||f.blocks[0]).id;
+      }
+      for(const b of f.blocks){
+        if(ids.has(b.next))b.next=null;
+        if(ids.has(b.skip))delete b.skip;
+        for(const edge of b.choices)if(ids.has(edge.targetId))edge.targetId='';
+      }
+      multi.clear();activeGroup=null;selected=null;
+      SceneNodes.sync(storyData);
+    });
+  }
+  // Return false when the active selection cannot handle a command.
+  function command(action){
+    if(!action||(drag&&action!=='cancel'))return false;
+    const ids=selection();
+    switch(action){
+      case 'pan':space=true;break;
+      case 'cancel':
+        if(!drag&&!pending&&!wire&&!ids.size&&selectedEdge==null&&$('mapMenu').hidden)return false;
+        if(drag){cancel();suppressClick=true;}
+        select(null);break;
+      case 'all':markMany(flow().blocks.map(b=>b.id));break;
+      case 'clipboard':case 'copy':case 'cut':case 'delete':{
+        if(action==='delete'&&selectedEdge!=null){unlink();break;}
+        if(!ids.size)return false;
+        const deleting=action==='cut'||action==='delete';
+        if(deleting&&ids.size>=5&&!confirm('将移除选中的 '+ids.size+' 个剧情块及其时间线，是否继续？可撤销。'))break;
+        if(action!=='delete'){
+          const data=StoryCommands.capture(flow(),ids,storyData.sceneNodes);
+          if(action==='copy'){paste(data);break;}
+          clipboard=data;
+          toast((deleting?'已剪切 ':'已复制 ')+ids.size+' 个剧情块');
+        }
+        if(deleting)remove(ids);
+        break;
+      }
+      case 'paste':if(!clipboard)return false;paste(clipboard);break;
+      case 'createGroup':
+        if(multi.size<2)return false;
+        createGroup();break;
+      case 'ungroup':
+        if(!activeGroup)return false;
+        update(()=>{flow().groups=groups().filter(g=>g.id!==activeGroup);activeGroup=null;});break;
+      case 'unlink':if(selectedEdge==null)return false;unlink();break;
+      case 'undo':case 'redo':
+        if(!(action==='undo'?undo:redo).length)return false;
+        history(action==='redo');break;
+      case 'save':if(pending)finishLink();else write();break;
+      default:return false;
+    }
+    $('mapMenu').hidden=true;
+    return true;
+  }
+  function keydown(e){
+    if(root.hidden||$('storyPreviewBackdrop').classList.contains('show'))return;
+    if(e.target!==document.body&&!root.contains(e.target))return;
+    const dialogs=document.querySelectorAll('dialog[open],[aria-modal=true]:not([hidden]):not([aria-hidden=true])');
+    if(Array.from(dialogs).some(el=>el.getClientRects().length))return;
+    const action=StoryCommands.shortcut(e);
+    if(!action)return;
+    if(e.repeat&&!['undo','redo','pan'].includes(action)){
+      if(held.has(e.code))e.preventDefault();
+      return;
+    }
+    if(command(action)){
+      held.add(e.code);
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }
+  const held=new Set();
   async function click(e){
     const action=e.target.closest('[data-action]')?.dataset.action;
     const id=e.target.closest('[data-block]')?.dataset.block;
@@ -603,7 +681,7 @@ const StoryMap=(()=>{
       highlight();
       return;
     }
-    if(['add','append','copy'].includes(action))multi.clear();
+    if(action==='add'||action==='append')multi.clear();
     if(action==='append'){add(find(id),true);return;}
     if(id){
       if(e.detail>1)return;
@@ -614,22 +692,19 @@ const StoryMap=(()=>{
       return;
     }
     if(!action&&e.target.closest('#mapCanvas')&&!e.target.closest('.map-tools'))select(null);
+    if(command(action))return;
     switch(action) {
-      case 'createGroup':createGroup();break;
       case 'renameGroup':{
         const g=group(activeGroup),name=prompt('分组名称',g.name)?.trim();
         if(name)update(()=>g.name=name.slice(0,100));
         break;
       }
       case 'fold':update(()=>{const g=group(activeGroup);g.collapsed=!g.collapsed;});break;
-      case 'ungroup':update(()=>{f.groups=groups().filter(g=>g.id!==activeGroup);activeGroup=null;});break;
-      case 'unlink':unlink();break;
       case 'exit':
         if($('mapStatus').textContent==='未保存' && !await write()) return;
         await storyWrite.catch(()=>{});
         if($('mapStatus').textContent==='未保存') return;
         root.hidden=true; document.body.classList.remove('editing-story');page('作品管理');break;
-      case 'save':await write();break;
       case 'preview':
         try { StoryFlow.check(f);await launchCurrentPreview(); }catch(err){toast(err.message);}break;
       case 'chapter':{
@@ -642,8 +717,6 @@ const StoryMap=(()=>{
         chapter().title=title;for(const x of f.blocks)x.timeline.title=title;
         $('mapChapter').selectedOptions[0].textContent=title;write();break;
       }
-      case 'undo':history(false);break;
-      case 'redo':history(true);break;
       case 'plus':zoom(1.2);break;
       case 'minus':zoom(1/1.2);break;
       case 'home':fit();break;
@@ -656,22 +729,6 @@ const StoryMap=(()=>{
       case 'disconnect':update(()=>b.next=null);break;
       case 'branch':update(()=>branch(b,''));break;
       case 'removeEdge':update(()=>b.choices.splice(+e.target.closest('fieldset').dataset.edge,1));break;
-      case 'copy':update(()=>copy(b));break;
-      case 'delete':
-        if(f.blocks.length===1)return toast('请至少保留一个剧情块');
-        if(!confirm('删除此剧情块及其时间线？其他剧情块和原始素材都会保留。'))return;
-        update(()=>{
-          detach(new Set([b.id]));
-          f.blocks=f.blocks.filter(x=>x!==b);
-          for(const x of f.blocks){
-            if(x.next===b.id)x.next=null;
-            if(x.skip===b.id)delete x.skip;
-            for(const edge of x.choices) if(edge.targetId===b.id)edge.targetId='';
-          }
-          if(f.startId===b.id)f.startId=f.blocks[0].id;
-          selected=f.startId;
-          SceneNodes.sync(storyData);
-        });break;
       case 'add':add(b||find(f.startId),false);break;
     }
   }
