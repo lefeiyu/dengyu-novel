@@ -178,11 +178,32 @@ def exercise(base, pw):
     assert nodes[1]['choices'][0]['conditions']['forbiddenFlags']==['closed']
     assert nodes[4]['type']=='end'
     page.wait_for_timeout(350)
+    # Check real DOM row centers and hit-test a rounded route after Fit to View.
+    paths=loc('#mapWires>path')
+    assert paths.count()==5
+    assert card(1).evaluate("""card=>{
+        const rows=card.querySelectorAll('.map-route');
+        const paths=document.querySelectorAll('#mapWires>path');
+        return [...rows].every((row,i)=>{
+            const path=paths[i+1], r=row.getBoundingClientRect();
+            const point=path.getPointAtLength(0).matrixTransform(path.getScreenCTM());
+            return Math.abs(point.y-r.y-r.height/2)<1 && path.getAttribute('d').includes('Q');
+        });
+    }""")
+    before=paths.evaluate_all("paths=>paths.map(p=>p.getAttribute('d'))")
+    point=paths.nth(1).evaluate("""p=>{
+        const pt=p.getPointAtLength(p.getTotalLength()/2).matrixTransform(p.getScreenCTM());
+        return [pt.x,pt.y];
+    }""")
+    page.mouse.click(*point)
+    assert loc('#mapWires>path.hot').count()==1
+    assert paths.nth(1).get_attribute('marker-end')=='url(#mapActiveArrow)'
     box=card(2).bounding_box()
     page.mouse.move(box['x']+30,box['y']+30)
     page.mouse.down()
     page.mouse.move(box['x']+70,box['y']+100,steps=6)
     saved(page.mouse.up)
+    assert paths.evaluate_all("paths=>paths.map(p=>p.getAttribute('d'))")!=before
     assert chapter()['nodes']==nodes
     saved(button('undo').click)
     assert chapter()['storyGraph']==initial['storyGraph']

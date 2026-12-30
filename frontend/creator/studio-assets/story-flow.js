@@ -11,23 +11,49 @@ const StoryFlow=(()=>{
     return {id:id(),name,x:0,y:0,next:null,choices:[],ending:false,timeline};
   }
   function layout(flow) {
-    const byId=new Map(flow.blocks.map(b=>[b.id,b]));
-    const queue=[[flow.startId,0]], seen=new Set(), rows=new Map();
-    let last=0;
-    for(const root of flow.blocks) {
-      if(!queue.length&&!seen.has(root.id)) queue.push([root.id,last+1]);
-      while(queue.length) {
-        const [key,depth]=queue.shift(), b=byId.get(key);
-        if(!b||seen.has(key)) continue;
-        seen.add(key);
-        const row=rows.get(depth)||0;
-        b.x=60+depth*298;
-        b.y=62+row;
-        rows.set(depth,row+Math.max(178,138+28*(b.choices.length+Number(!!b.next))));
-        last=Math.max(last,depth);
-        for(const target of [b.next,...b.choices.map(e=>e.targetId)]) if(target) queue.push([target,depth+1]);
+    // Ignore only DFS back edges for ranking. Never sort or edit the story edges.
+    const nodes=new Map(flow.blocks.map(b=>[b.id,{b,rank:0,parents:[],children:[]}]));
+    const order=[];
+    function visit(node){
+      if(!node||node.state)return;
+      node.state=1;
+      const b=node.b;
+      for(const id of [b.next,...b.choices.map(c=>c.targetId)]){
+        const child=nodes.get(id);
+        if(!child||child.state===1)continue;
+        node.children.push(child);
+        child.parents.push(node);
+        visit(child);
       }
+      node.state=2;
+      order.push(node);
     }
+    visit(nodes.get(flow.startId));
+    for(const node of nodes.values())visit(node);
+    const layers=[];
+    for(const node of order.reverse()){
+      (layers[node.rank]??=[]).push(node);
+      for(const child of node.children)child.rank=Math.max(child.rank,node.rank+1);
+    }
+    // Keep siblings in port order and put joins near their incoming lanes.
+    const height=({b})=>104+28*(b.choices.length+Number(!!b.next));
+    const gap=76;
+    const sizes=layers.map(layer=>layer.reduce((sum,n)=>sum+height(n)+gap,-gap));
+    const middle=62+Math.max(...sizes)/2;
+    layers.forEach((layer,rank)=>{
+      for(const node of layer){
+        const parents=node.parents;
+        node.center=parents.length?parents.reduce((sum,p)=>
+          sum+p.b.y+height(p)/2+28*(p.children.indexOf(node)-(p.children.length-1)/2),0)/parents.length:middle;
+      }
+      layer.sort((a,b)=>a.center-b.center||Number(b.b.id===flow.startId)-Number(a.b.id===flow.startId));
+      let y=middle-sizes[rank]/2;
+      for(const node of layer){
+        node.b.x=64+rank*372;
+        node.b.y=Math.round(y);
+        y+=height(node)+gap;
+      }
+    });
   }
   // Split at control-flow boundaries, never recursively copy a branch target.
   function infer(ch,count) {

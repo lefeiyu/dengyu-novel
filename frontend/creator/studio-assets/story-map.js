@@ -195,6 +195,13 @@ const StoryMap=(()=>{
       right=Math.max(right,card.offsetLeft+card.offsetWidth+14);
       bottom=Math.max(bottom,card.offsetTop+card.offsetHeight);
     }
+    const wires=$('mapWires').getBBox();
+    if(wires.width){
+      left=Math.min(left,wires.x);
+      right=Math.max(right,wires.x+wires.width);
+      top=Math.min(top,wires.y);
+      bottom=Math.max(bottom,wires.y+wires.height);
+    }
     const y=$('mapHint').offsetHeight+28;
     const w=Math.max(1,canvas.clientWidth-48);
     const h=Math.max(1,canvas.clientHeight-y-root.querySelector('.map-tools').offsetHeight-28);
@@ -225,22 +232,37 @@ const StoryMap=(()=>{
   function edges(b){
     return [...(b.next?[{targetId:b.next,text:b.choices.length?'无可用选项时':'继续'}]:[]),...b.choices];
   }
+  let selectedEdge=null,routeFrame;
+  function highlight(){
+    for(const path of $('mapWires').querySelectorAll(':scope > path[data-link]')){
+      const hot=selectedEdge!==null?path.dataset.link===selectedEdge:path.dataset.source===selected;
+      path.classList.toggle('hot',hot);
+      path.setAttribute('marker-end',hot?'url(#mapActiveArrow)':'url(#mapArrow)');
+    }
+  }
   function lines(){
-    const byId=new Map(flow().blocks.map(b=>[b.id,b]));
-    const paths=[];
-    for(const b of flow().blocks) edges(b).forEach((e,i)=>{
-      const next=byId.get(e.targetId);
-      if(!next) return;
-      const x=b.x+228,y=b.y+103+i*28,u=next.x,v=next.y+42;
-      const d=Math.max(42,(u-x)/2);
-      const curve=u>x?`M${x} ${y} C${x+d} ${y} ${u-d} ${v} ${u} ${v}`:
-        `M${x} ${y} C${x+92} ${y} ${x+52} ${b.y-25} ${x-30} ${b.y-25} S${u-80} ${v} ${u} ${v}`;
-      paths.push(`<path class="${selected===b.id?'hot':''}" d="${curve}" marker-end="url(#mapArrow)"/>`);
+    cancelAnimationFrame(routeFrame);
+    const blocks=flow().blocks,ids=new Set(blocks.map(b=>b.id)),links=[];
+    const cards=blocks.map((b,index)=>{
+      const el=$('mapCards').children[index];
+      const rows=el.querySelectorAll('.map-route');
+      edges(b).forEach((edge,i)=>{
+        if(ids.has(edge.targetId))links.push({from:b.id,to:edge.targetId,
+          row:b.choices.length?rows[i].offsetTop+rows[i].offsetHeight/2+el.clientTop:el.offsetHeight/2});
+      });
+      return {id:b.id,x:b.x,y:b.y,w:el.offsetWidth,h:el.offsetHeight};
     });
-    $('mapWires').innerHTML='<defs><marker id="mapArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path fill="#7092ca" d="M0 0 L10 5 L0 10Z"/></marker></defs>'+paths.join('');
+    const routes=StoryRouting.draw(cards,links);
+    const marker=(id,color)=>`<marker id="${id}" markerUnits="userSpaceOnUse" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="10" markerHeight="10" orient="auto"><path fill="${color}" d="M0 0 L10 5 L0 10Z"/></marker>`;
+    $('mapWires').innerHTML='<defs>'+marker('mapArrow','#849bbe')+marker('mapActiveArrow','#2461df')+'</defs>'+
+      routes.map(({from,d},i)=>d?`<g><path data-link="${i}" d="${d}"/></g><path data-link="${i}" data-source="${safe(from)}" d="${d}"/>`:'').join('');
+    highlight();
+    if(routes.some(r=>!r.d))$('mapHint').textContent='节点过近，请移开或使用自动布局';
+    else hint();
   }
   function paint(keepPanel=false) {
     cancelLink();
+    selectedEdge=null;
     $('mapCards').innerHTML=flow().blocks.map(b=>{
       const status=b.id===flow().startId?'起点':'剧情';
       const t=b.timeline;
@@ -261,10 +283,11 @@ const StoryMap=(()=>{
   }
   function select(id,source=false){
     cancelLink();
+    selectedEdge=null;
     selected=id;
     wire=source?id:null;
     for(const card of $('mapCards').children)card.classList.toggle('chosen',card.dataset.block===wire);
-    hint();inspector();lines();
+    hint();inspector();highlight();
   }
   function inspector(){
     const b=current();
@@ -333,9 +356,9 @@ const StoryMap=(()=>{
     else branch(b,id);
   }
   function place(b,anchor){
-    b.x=anchor.x+298;
+    b.x=anchor.x+372;
     b.y=anchor.y;
-    const height=x=>138+28*edges(x).length;
+    const height=x=>180+28*edges(x).length;
     for(const other of flow().blocks.filter(x=>Math.abs(x.x-b.x)<260).sort((a,b)=>a.y-b.y)){
       if(b.y<other.y+height(other)&&b.y+height(b)>other.y)b.y=other.y+height(other);
     }
@@ -379,6 +402,12 @@ const StoryMap=(()=>{
     // A different click confirms the previous target, even before the timer expires.
     if(pending)finishLink();
     const b=current(), f=flow();
+    if(e.target.dataset.link!=null){
+      select(null);
+      selectedEdge=e.target.dataset.link;
+      highlight();
+      return;
+    }
     if(action==='append'){add(find(id),true);return;}
     if(id){
       if(e.detail>1)return;
@@ -443,7 +472,7 @@ const StoryMap=(()=>{
   function startDrag(e) {
     suppressClick=false;
     if(pending&&e.target.closest('[data-block]')?.dataset.block===pending.id&&!e.target.closest('button'))cancelLink();
-    if(e.button!==0||e.target.closest('button,.map-tools'))return;
+    if(e.button!==0||e.target.closest('button,.map-tools,[data-link]'))return;
     cancelAnimationFrame(fitFrame);
     const el=e.target.closest('[data-block]'), b=el&&find(el.dataset.block);
     const obj=b||view;
@@ -465,7 +494,9 @@ const StoryMap=(()=>{
     const scale=drag.el?view.z:1;
     drag.obj.x=drag.left+dx/scale;drag.obj.y=drag.top+dy/scale;
     if(!drag.el)return transform();
-    drag.el.style.left=drag.obj.x+'px';drag.el.style.top=drag.obj.y+'px';lines();
+    drag.el.style.left=drag.obj.x+'px';drag.el.style.top=drag.obj.y+'px';
+    cancelAnimationFrame(routeFrame);
+    routeFrame=requestAnimationFrame(lines);
   }
   function finish(e){
     if(drag?.pointer!==e.pointerId)return;
