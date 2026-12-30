@@ -1,0 +1,256 @@
+{
+  "nodes": [
+    {
+      "id": 0,
+      "line": 1,
+      "invented": false,
+      "speaker": "",
+      "text": "雾港来信",
+      "face": "平静",
+      "scene": "雾港灯塔",
+      "choices": [
+        {
+          "text": "继续",
+          "nextId": 1,
+          "requires": [],
+          "setFlags": [],
+          "clearFlags": []
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "line": 2,
+      "invented": false,
+      "speaker": "",
+      "text": "黄昏，林澈和妹妹阿遥走进雾港灯塔。海雾里，每盏灯只能传递一次回信。",
+      "face": "平静",
+      "scene": "雾港灯塔",
+      "choices": [
+        {
+          "text": "继续",
+          "nextId": 2,
+          "requires": [],
+          "setFlags": [],
+          "clearFlags": []
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "line": 3,
+      "invented": false,
+      "speaker": "林澈",
+      "text": "别怕，我答应过妈妈，绝不会独自离开。",
+      "face": "平静",
+      "scene": "雾港灯塔",
+      "choices": [
+        {
+          "text": "继续",
+          "nextId": 3,
+          "requires": [],
+          "setFlags": [],
+          "clearFlags": []
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "line": 4,
+      "invented": false,
+      "speaker": "阿遥",
+      "text": "哥哥，海上有人在敲我们的旧船钟！",
+      "face": "平静",
+      "scene": "雾港灯塔",
+      "choices": [
+        {
+          "text": "继续",
+          "nextId": 4,
+          "requires": [],
+          "setFlags": [],
+          "clearFlags": []
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "line": 5,
+      "invented": false,
+      "speaker": "林澈",
+      "text": "还记得回家的暗号吗？",
+      "face": "平静",
+      "scene": "雾港灯塔",
+      "choices": [
+        {
+          "text": "继续",
+          "nextId": 5,
+          "requires": [],
+          "setFlags": [],
+          "clearFlags": []
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "line": 6,
+      "invented": false,
+      "speaker": "阿遥",
+      "text": "两短一长。我一直记得。",
+      "face": "笑",
+      "scene": "雾港灯塔",
+      "choices": [
+        {
+          "text": "循原著前行",
+          "nextId": 7,
+          "requires": [],
+          "setFlags": [
+            "原著"
+          ],
+          "clearFlags": []
+        },
+        {
+          "text": "留下另一封信",
+          "nextId": 7,
+          "requires": [],
+          "setFlags": [
+            "信"
+          ],
+          "clearFlags": []
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "line": 7,
+      "invented": false,
+      "speaker": "",
+      "text": "兄妹并肩点亮塔灯。三声钟响过后，一条小船从雾里靠了岸。",
+      "face": "平静",
+      "scene": "雾港灯塔",
+      "choices": []
+    },
+    {
+      "id": 7,
+      "line": 6,
+      "invented": true,
+      "speaker": "",
+      "text": "片刻的寂静。",
+      "face": "平静",
+      "scene": "雾港灯塔",
+      "choices": [
+        {
+          "text": "继续",
+          "nextId": 6,
+          "requires": [
+            "原著"
+          ],
+          "setFlags": [],
+          "clearFlags": []
+        },
+        {
+          "text": "拆开回信",
+          "nextId": 8,
+          "requires": [
+            "信"
+          ],
+          "setFlags": [],
+          "clearFlags": []
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "line": 6,
+      "invented": true,
+      "speaker": "",
+      "text": "信纸上只有一行熟悉的字迹：“这一次，换我来找你。”",
+      "face": "平静",
+      "scene": "雾港灯塔",
+      "choices": []
+    }
+  ],
+  "title": "雾港来信",
+  "source": [
+    "雾港来信",
+    "黄昏，林澈和妹妹阿遥走进雾港灯塔。海雾里，每盏灯只能传递一次回信。",
+    "林澈：别怕，我答应过妈妈，绝不会独自离开。",
+    "阿遥：哥哥，海上有人在敲我们的旧船钟！",
+    "林澈：还记得回家的暗号吗？",
+    "阿遥（笑）：两短一长。我一直记得。",
+    "兄妹并肩点亮塔灯。三声钟响过后，一条小船从雾里靠了岸。"
+  ],
+  "canon": {
+    "characters": [
+      {
+        "name": "林澈",
+        "description": "对白署名"
+      },
+      {
+        "name": "阿遥",
+        "description": "对白署名"
+      }
+    ],
+    "locations": [
+      {
+        "name": "雾港灯塔"
+      }
+    ],
+    "objects": [],
+    "events": [
+      {
+        "description": "雾港来信",
+        "participants": [],
+        "line": 1
+      },
+      {
+        "description": "黄昏，林澈和妹妹阿遥走进雾港灯塔。海雾里，每盏灯只能传递一次回信。",
+        "participants": [
+          "林澈",
+          "阿遥"
+        ],
+        "line": 2
+      },
+      {
+        "description": "兄妹并肩点亮塔灯。三声钟响过后，一条小船从雾里靠了岸。",
+        "participants": [],
+        "line": 7
+      }
+    ],
+    "social_graph": [
+      {
+        "from": "林澈",
+        "to": "阿遥",
+        "description": "同段出现，关系待核实"
+      }
+    ],
+    "conflicts": {
+      "conflicts": []
+    },
+    "timeline": [
+      {
+        "description": "雾港来信",
+        "participants": [],
+        "line": 1,
+        "order": 1
+      },
+      {
+        "description": "黄昏，林澈和妹妹阿遥走进雾港灯塔。海雾里，每盏灯只能传递一次回信。",
+        "participants": [
+          "林澈",
+          "阿遥"
+        ],
+        "line": 2,
+        "order": 2
+      },
+      {
+        "description": "兄妹并肩点亮塔灯。三声钟响过后，一条小船从雾里靠了岸。",
+        "participants": [],
+        "line": 7,
+        "order": 3
+      }
+    ],
+    "world": "黄昏，林澈和妹妹阿遥走进雾港灯塔。海雾里，每盏灯只能传递一次回信。"
+  },
+  "mode": "模拟",
+  "assets": {}
+}
