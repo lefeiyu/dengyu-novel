@@ -299,6 +299,13 @@ def exercise(base, pw):
     button('closePanel').click()
     assert loc('#mapProps').is_hidden() and matrix()==view
     assert loc('#mapCanvas').bounding_box()['width']>width
+    drag_by(card(2),18,10)
+    assert graph()['blocks'][2]['x']==original[2]['x']+18
+    saved(button('undo').click)
+    enter(2)
+    assert '北风吹' in loc('.ts-dialogue').inner_text()
+    back()
+    assert matrix()==view and graph()['blocks']==original
     card(2).click()
     assert loc('#mapProps').is_hidden()
     saved(card(2).locator('[data-action=append]').click)
@@ -334,7 +341,7 @@ def exercise(base, pw):
     external=paths.evaluate_all("ps=>ps.map(p=>[p.dataset.source,p.dataset.target])")
     for i in range(3):
         saved(fold.click)
-        assert group.locator('small').inner_text().startswith('2 个剧情块')
+        assert group.locator('small:visible').inner_text().startswith('2 个剧情块')
         assert card(2).is_hidden() and card(3).is_hidden()
         assert paths.evaluate_all("ps=>ps.map(p=>[p.dataset.source,p.dataset.target])")==external
         assert len(set(paths.evaluate_all("ps=>ps.map(p=>p.getAttribute('d'))")))==5
@@ -346,7 +353,9 @@ def exercise(base, pw):
     assert graph()['groups']==folded and group.locator('strong').inner_text()=='双岸'
     assert card(2).is_hidden() and paths.count()==5
     old_paths=paths.evaluate_all("ps=>ps.map(p=>p.getAttribute('d'))")
+    title_handle=group.locator('.group-title').element_handle()
     drag_by(group.locator('.group-title'),32,40)
+    assert title_handle.evaluate('el=>el.isConnected')
     assert paths.evaluate_all("ps=>ps.map(p=>p.getAttribute('d'))")!=old_paths
     for i,b in enumerate(graph()['blocks']):
         assert b['x']==original[i]['x']+(32 if i in (2,3) else 0)

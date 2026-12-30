@@ -88,13 +88,16 @@ const StoryMap=(()=>{
   }
   // Expanded bounds follow actual member dimensions. The collapsed card shares
   // the saved world position of one member, so moving a group needs no second layout.
-  function groupFrames(){
+  function groupFrames(moving){
     const cards=new Map(cardElements().map(el=>[el.dataset.block,el]));
     const blocks=new Map(flow().blocks.map(b=>[b.id,b]));
     const proxies=new Map(),boxes=[];
-    $('mapGroups').innerHTML=groups().map(g=>{
+    const layer=$('mapGroups');
+    const existing=new Map(Array.from(layer.children,el=>[el.dataset.group,el]));
+    const frames=[];
+    for(const g of groups()){
       const members=g.blockIds.map(id=>blocks.get(id)).filter(Boolean);
-      if(!members.length)return '';
+      if(!members.length)continue;
       let x,y,w,h;
       if(g.collapsed){
         const anchor=blocks.get(g.anchorId)||members[0];
@@ -107,13 +110,41 @@ const StoryMap=(()=>{
         w=Math.max(...members.map(b=>b.x+cards.get(b.id).offsetWidth))+32-x;
         h=Math.max(...members.map(b=>b.y+cards.get(b.id).offsetHeight))+22-y;
       }
-      const branches=members.reduce((n,b)=>n+b.choices.filter(c=>blocks.has(c.targetId)).length,0);
-      return `<div data-group="${safe(g.id)}" class="map-group ${g.collapsed?'stack':''} ${activeGroup===g.id?'active':''}"
-        style="left:${x}px;top:${y}px;width:${w}px;height:${h}px">
-        <div class="group-title"><button data-action="fold" aria-expanded="${!g.collapsed}" aria-label="${g.collapsed?'展开':'折叠'}剧情组">${g.collapsed?'▸':'▾'}</button>
-        <strong>${safe(g.name)}</strong>${g.collapsed?'':`<small>${members.length} 块</small>`}</div>
-        ${g.collapsed?`<small>${members.length} 个剧情块　·　${branches} 个分支</small>`:''}</div>`;
-    }).join('');
+      frames.push({g,members,x,y,w,h});
+    }
+    // Finish geometry reads before writing styles. Keep controls mounted while
+    // dragging or committing a name edit on blur, so the next click still lands.
+    for(const {g,members,x,y,w,h} of frames){
+      let frame=existing.get(g.id);
+      const reuse=moving&&frame;
+      if(!frame){
+        frame=document.createElement('div');
+        frame.dataset.group=g.id;
+        frame.className='map-group';
+        frame.innerHTML=`<div class="group-title"><button data-action="fold"></button>
+          <strong></strong><small></small></div><small></small>`;
+        layer.append(frame);
+      }
+      existing.delete(g.id);
+      Object.assign(frame.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'});
+      if(reuse)continue;
+      frame.classList.toggle('stack',g.collapsed);
+      frame.classList.toggle('active',activeGroup===g.id);
+      const toggle=frame.querySelector('button');
+      toggle.setAttribute('aria-expanded',String(!g.collapsed));
+      toggle.setAttribute('aria-label',g.collapsed?'展开剧情组':'折叠剧情组');
+      toggle.textContent=g.collapsed?'▸':'▾';
+      frame.querySelector('strong').textContent=g.name;
+      const count=frame.querySelector('.group-title small'),summary=frame.lastElementChild;
+      count.hidden=g.collapsed;
+      count.textContent=members.length+' 块';
+      summary.hidden=!g.collapsed;
+      if(g.collapsed){
+        const branches=members.reduce((n,b)=>n+b.choices.filter(c=>blocks.has(c.targetId)).length,0);
+        summary.textContent=members.length+' 个剧情块　·　'+branches+' 个分支';
+      }
+    }
+    for(const stale of existing.values())stale.remove();
     return {proxies,boxes};
   }
   function dropMember(b,frames,event){
@@ -366,17 +397,17 @@ const StoryMap=(()=>{
       path.setAttribute('marker-end',hot?'url(#mapActiveArrow)':'url(#mapArrow)');
     }
   }
-  function lines(){
+  function lines(moving=false){
     cancelAnimationFrame(routeFrame);
     const blocks=flow().blocks,ids=new Set(blocks.map(b=>b.id)),links=[];
-    const {proxies,boxes}=groupFrames();
+    const {proxies,boxes}=groupFrames(moving);
     const cards=blocks.map((b,index)=>{
       const el=$('mapCards').children[index];
-      const rows=el.querySelectorAll('.map-route');
+      const rows=proxies.has(b.id)?null:el.querySelectorAll('.map-route');
       edges(b).forEach((edge,i)=>{
         if(ids.has(edge.targetId))links.push({from:b.id,to:edge.targetId,edgeId:edge.id,choiceIndex:i-Number(!!b.next),branch:!!b.choices.length,
           label:edge.text,option:i+1,
-          row:b.choices.length?rows[i].offsetTop+rows[i].offsetHeight/2+el.clientTop:el.offsetHeight/2});
+          row:!rows?undefined:b.choices.length?rows[i].offsetTop+rows[i].offsetHeight/2+el.clientTop:el.offsetHeight/2});
       });
       return {id:b.id,x:b.x,y:b.y,w:el.offsetWidth,h:el.offsetHeight};
     });
@@ -709,7 +740,7 @@ const StoryMap=(()=>{
       el.style.left=b.x+'px';el.style.top=b.y+'px';
     }
     cancelAnimationFrame(routeFrame);
-    routeFrame=requestAnimationFrame(lines);
+    routeFrame=requestAnimationFrame(()=>lines(true));
   }
   function finish(e){
     if(drag?.pointer!==e.pointerId)return;
