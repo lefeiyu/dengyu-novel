@@ -1,6 +1,7 @@
 """Graph -> block timelines -> preview -> published traversal on disposable storage."""
 from contextlib import ExitStack
 from pathlib import Path
+from math import exp, isclose
 from shutil import copy, copytree, which
 from tempfile import TemporaryDirectory
 
@@ -57,6 +58,61 @@ def exercise(base, pw):
         loc('#storyMap').wait_for()
 
     open_map()
+    # Check pointer-relative zoom without relying on rounded percentage labels.
+    def matrix():
+        return loc('#mapWorld').evaluate("""el=>{
+            const m=new DOMMatrix(getComputedStyle(el).transform);
+            return [m.a,m.e,m.f];
+        }""")
+
+    def wheel(pinch):
+        loc('#mapCanvas').evaluate("""(el,ctrlKey)=>{
+            const r=el.getBoundingClientRect();
+            el.dispatchEvent(new WheelEvent('wheel',{ctrlKey,deltaY:30,
+                clientX:r.left+125,clientY:r.top+170,cancelable:true}));
+        }""",pinch)
+
+    for pinch,rate in [(False,.001),(True,.012)]:
+        z,x,y=matrix()
+        wheel(pinch)
+        scale,left,top=matrix()
+        assert isclose(scale/z,exp(-30*rate),rel_tol=.00001)
+        assert abs((125-left)/scale-(125-x)/z)<.02
+        assert abs((170-top)/scale-(170-y)/z)<.02
+
+    # WebKit reports cumulative gesture scale. Suppress duplicate Ctrl-wheel events.
+    z=matrix()[0]
+    loc('#mapCanvas').evaluate("""el=>{
+        const send=(type,scale)=>el.dispatchEvent(Object.assign(new Event(type,{cancelable:true}),
+            {scale,clientX:200,clientY:230}));
+        send('gesturestart',1);
+        send('gesturechange',1.1);
+        el.dispatchEvent(new WheelEvent('wheel',{deltaY:30,ctrlKey:true,cancelable:true}));
+        send('gesturechange',1.2);
+        send('gestureend',1.2);
+    }""")
+    assert isclose(matrix()[0]/z,1.2**1.5,rel_tol=.00001)
+    button('home').click()
+    page.wait_for_timeout(350)
+    for i in range(6):
+        saved(card(0).locator('[data-action=append]').click)
+    page.wait_for_timeout(350)
+    assert matrix()[0]<1
+    blocks=chapter()['storyGraph']['blocks']
+    assert [edge['targetId'] for edge in blocks[0]['choices']]==[b['id'] for b in blocks[1:]]
+    canvas=loc('#mapCanvas').bounding_box()
+    boxes=[card(i).bounding_box() for i in range(7)]
+    for i,box in enumerate(boxes):
+        for axis,size in [('x','width'),('y','height')]:
+            assert canvas[axis]<=box[axis]<=canvas[axis]+canvas[size]-box[size]
+        for other in boxes[:i]:
+            assert any(box[a]+box[s]<=other[a] or other[a]+other[s]<=box[a]
+                       for a,s in [('x','width'),('y','height')])
+    for _ in range(6):
+        saved(button('undo').click)
+    assert loc('#mapCards article').count()==1
+    button('home').click()
+    page.wait_for_timeout(350)
     names=['开场','岔路','北岸','南岸','灯塔']
     ids=[]
     for i,name in enumerate(names):
@@ -82,15 +138,33 @@ def exercise(base, pw):
     saved(button('start').click)
     assert chapter()['nodes'][0]['text']=='北岸正文'
     saved(button('undo').click)
-    # Connect by port and by target picker.
-    card(0).locator('button').click()
-    saved(card(1).click)
-    for i,j in [(1,2),(2,4),(3,4)]:
+    # A source click must not turn double-click or right-click into a link.
+    card(0).click()
+    assert loc('article.chosen').count()==1
+    enter(1)
+    back()
+    assert not loc('#mapWires>path').count()
+    card(0).click()
+    card(2).click(button='right')
+    assert loc('#blockName').input_value()=='北岸'
+    assert not loc('article.chosen').count()
+    card(0).click()
+    loc('#mapCanvas').click(position={'x':5,'y':5})
+    assert not loc('article.chosen').count()
+    for i,j in [(0,1),(1,2),(2,4),(3,4),(1,3)]:
         card(i).click()
-        saved(lambda:loc('#blockNext').select_option(ids[j]))
+        def target():
+            card(j).click()
+            if i==0:
+                loc('#mapCanvas').click(position={'x':5,'y':5})
+        saved(target)
+        assert not loc('article.chosen').count()
     card(1).click()
-    saved(button('branch').click)
-    saved(lambda:loc('[data-key=targetId]').last.select_option(ids[3]))
+    card(1).click()
+    card(2).click()
+    page.wait_for_timeout(500)
+    assert loc('#mapWires>path').count()==5
+    card(1).click(button='right')
     for i,title in enumerate(['去北岸','去南岸']):
         change(loc('[data-key=text]').nth(i),title)
     loc('fieldset details summary').first.click()
@@ -103,6 +177,7 @@ def exercise(base, pw):
     assert nodes[1]['choices'][0]['effects']['setFlags']==['visited']
     assert nodes[1]['choices'][0]['conditions']['forbiddenFlags']==['closed']
     assert nodes[4]['type']=='end'
+    page.wait_for_timeout(350)
     box=card(2).bounding_box()
     page.mouse.move(box['x']+30,box['y']+30)
     page.mouse.down()

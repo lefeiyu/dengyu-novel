@@ -19,13 +19,13 @@ body.editing-story>.app{display:none}
 #mapWires>path.hot{stroke:#316fe1}
 #mapCards article{position:absolute;width:228px;cursor:grab;background:white;border:1px solid #d6e0ef;border-radius:14px;padding:13px 16px;color:#172c50;box-shadow:0 5px 15px #233e670c}
 #mapCards article:is(.chosen,:hover){border-color:#3871eb;box-shadow:0 0 0 3px #326ae81c,0 9px 25px #19459712;z-index:1}
-#mapCards article.target{cursor:crosshair}
+#mapCards article.chosen{background:#e4efff;border-color:#245fdc;box-shadow:0 0 0 3px #3978ef}
 #mapCards small{color:#3568c3;font-size:11px;display:block;height:20px}
 #mapCards :is(strong,p,.map-route){display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #mapCards strong{font-size:16px;line-height:26px}
 #mapCards p{margin:0;height:29px;line-height:22px;color:#74859d;font-size:12px}
 #mapCards .map-route{height:28px;line-height:28px;border-top:1px solid #eff2f8;color:#3565aa;font-size:12px}
-#mapCards [data-action=wire]{position:absolute;right:-14px;top:28px;width:28px;height:28px;border-radius:50%;background:#245fdc;color:white;padding:0;font-size:18px}
+#mapCards [data-action=append]{position:absolute;right:-14px;top:28px;width:28px;height:28px;border-radius:50%;background:#245fdc;color:white;padding:0;font-size:18px}
 .map-tools,#mapHint{position:absolute;bottom:16px;left:16px;display:flex;gap:4px;align-items:center;background:white;padding:5px;border:1px solid #dde5ef;border-radius:12px}
 #storyMap .map-tools button{border:none}
 #mapHint{bottom:auto;top:12px;padding:6px 12px;pointer-events:none}
