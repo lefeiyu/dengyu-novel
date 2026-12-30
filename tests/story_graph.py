@@ -135,6 +135,21 @@ def exercise(base, pw):
     assert loc('#mapCards article').count()==1
     button('home').click()
     page.wait_for_timeout(350)
+    # Verify the live route while the pointer is still down, before drag commit.
+    saved(card(0).locator('[data-action=append]').click)
+    line=loc('#mapWires>path')
+    assert line.get_attribute('data-ports')=='right-left'
+    first,second=card(0).bounding_box(),card(1).bounding_box()
+    view_before_drag=matrix()
+    page.mouse.move(second['x']+35,second['y']+30)
+    page.mouse.down()
+    page.mouse.move(first['x']+35,first['y']+270,steps=12)
+    loc('#mapWires>path[data-ports="bottom-top"]').wait_for(state='attached')
+    assert matrix()==view_before_drag
+    saved(page.mouse.up)
+    assert line.get_attribute('data-ports')=='bottom-top'
+    saved(button('undo').click)
+    saved(button('undo').click)
     names=['开场','岔路','北岸','南岸','灯塔']
     ids=[]
     for i,name in enumerate(names):
@@ -209,7 +224,7 @@ def exercise(base, pw):
     assert nodes[1]['choices'][0]['conditions']['forbiddenFlags']==['closed']
     assert nodes[4]['type']=='end'
     page.wait_for_timeout(350)
-    # Check real DOM row centers and hit-test a rounded route after Fit to View.
+    # Check real DOM row centers and hit-test a curved route after Fit to View.
     paths=loc('#mapWires>path')
     assert paths.count()==5
     assert card(1).evaluate("""card=>{
@@ -218,7 +233,7 @@ def exercise(base, pw):
         return [...rows].every((row,i)=>{
             const path=paths[i+1], r=row.getBoundingClientRect();
             const point=path.getPointAtLength(0).matrixTransform(path.getScreenCTM());
-            return Math.abs(point.y-r.y-r.height/2)<1 && path.getAttribute('d').includes('Q');
+            return Math.abs(point.y-r.y-r.height/2)<1 && path.getAttribute('d').includes('C') && path.dataset.branch==='true';
         });
     }""")
     before=paths.evaluate_all("paths=>paths.map(p=>p.getAttribute('d'))")

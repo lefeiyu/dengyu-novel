@@ -90,6 +90,7 @@ const StoryMap=(()=>{
   function open() {
     if(!root) mount();
     position.clear();
+    routeHistory.clear();
     wire=null;
     selected=null;
     $('mapStatus').textContent='';
@@ -229,6 +230,7 @@ const StoryMap=(()=>{
     return [...(b.next?[{targetId:b.next,text:b.choices.length?'无可用选项时':'继续'}]:[]),...b.choices];
   }
   let selectedEdge=null,routeFrame;
+  const routeHistory=new Map();
   function highlight(){
     for(const path of $('mapWires').querySelectorAll(':scope > path[data-link]')){
       const hot=selectedEdge!==null?path.dataset.link===selectedEdge:path.dataset.source===selected;
@@ -243,15 +245,21 @@ const StoryMap=(()=>{
       const el=$('mapCards').children[index];
       const rows=el.querySelectorAll('.map-route');
       edges(b).forEach((edge,i)=>{
-        if(ids.has(edge.targetId))links.push({from:b.id,to:edge.targetId,
+        if(ids.has(edge.targetId))links.push({from:b.id,to:edge.targetId,edgeId:edge.id,branch:!!b.choices.length,
+          label:edge.text,option:i+1,
           row:b.choices.length?rows[i].offsetTop+rows[i].offsetHeight/2+el.clientTop:el.offsetHeight/2});
       });
       return {id:b.id,x:b.x,y:b.y,w:el.offsetWidth,h:el.offsetHeight};
     });
-    const routes=StoryRouting.draw(cards,links);
+    const routes=StoryRouting.draw(cards,links,{history:routeHistory});
     const marker=(id,color)=>`<marker id="${id}" markerUnits="userSpaceOnUse" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="10" markerHeight="10" orient="auto"><path fill="${color}" d="M0 0 L10 5 L0 10Z"/></marker>`;
     $('mapWires').innerHTML='<defs>'+marker('mapArrow','#849bbe')+marker('mapActiveArrow','#2461df')+'</defs>'+
-      routes.map(({from,d},i)=>d?`<g><path data-link="${i}" d="${d}"/></g><path data-link="${i}" data-source="${safe(from)}" d="${d}"/>`:'').join('');
+      routes.map(({from,d,branch,label,option,a,b},i)=>{
+        if(!d)return '';
+        const badge=branch&&a.dy?`<g class="route-badge" transform="translate(${a.x},${a.y+a.dy*12})"><circle r="9"/><text y="4">${option}</text></g>`:'';
+        return `<g><path data-link="${i}" d="${d}"/></g><path data-link="${i}" data-source="${safe(from)}"
+          data-ports="${a.side}-${b.side}" data-branch="${branch}" d="${d}"><title>${safe(label||'继续')}</title></path>${badge}`;
+      }).join('');
     highlight();
     if(routes.some(r=>!r.d))$('mapHint').textContent='节点过近，请移开或使用自动布局';
     else hint();
@@ -266,7 +274,7 @@ const StoryMap=(()=>{
         class="${wire===b.id?'chosen':''}">
         <small>${status}${b.ending?' · 结局':''}　${t.timelineColumnCount} 幕</small>
         <strong>${safe(b.name)}</strong><p>${safe(t.nodes[0]?.text||'双击制作时间线')}</p>
-        ${edges(b).map(e=>`<div class="map-route">${safe(e.text||'未命名选项')}</div>`).join('')}
+        ${edges(b).map((e,i)=>`<div class="map-route">${b.choices.length?i+1+' · ':''}${safe(e.text||'未命名选项')}</div>`).join('')}
         ${b.ending?'':'<button data-action="append" title="新增后续剧情">＋</button>'}</article>`;
     }).join('');
     hint();

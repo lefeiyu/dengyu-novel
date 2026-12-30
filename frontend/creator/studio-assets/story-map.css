@@ -17,6 +17,9 @@ body.editing-story>.app{display:none}
 #mapWires{position:absolute;overflow:visible;pointer-events:none;width:1px;height:1px}
 #mapWires>g>path{stroke:#f5f8fc;stroke-width:8;fill:none;pointer-events:stroke;cursor:pointer}
 #mapWires>path{stroke:#849bbe;stroke-width:2;fill:none;pointer-events:stroke;cursor:pointer}
+#mapWires>path[data-branch=true]{stroke:#617ebb;stroke-dasharray:8 4}
+#mapWires .route-badge{pointer-events:none;fill:#617ebb}
+#mapWires .route-badge text{fill:white;font-size:11px;text-anchor:middle}
 #mapWires>path:is(.hot,:hover){stroke:#2461df}
 #mapCards article{position:absolute;width:228px;cursor:grab;background:white;border:1px solid #d6e0ef;border-radius:14px;padding:13px 16px;color:#172c50;box-shadow:0 5px 15px #233e670c}
 #mapCards article:is(.chosen,:hover){border-color:#3871eb;box-shadow:0 0 0 3px #326ae81c,0 9px 25px #19459712;z-index:1}

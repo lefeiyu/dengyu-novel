@@ -23,15 +23,22 @@ function fixture(graph){
 function verify(cards,links){
   const routes=draw(cards,links);
   assert.equal(routes.length,links.length);
-  for(const {from,to,points,d} of routes){
+  for(const {from,to,points,d,kind,a:start,b:end} of routes){
     assert.ok(points,from+' -> '+to);
-    assert.doesNotMatch(d,/NaN|Infinity|C/);
-    if(points.length>2)assert.match(d,/ Q/);
-    assert.ok(points[1].x>points[0].x&&points.at(-1).x>points.at(-2).x);
+    assert.doesNotMatch(d,/NaN|Infinity/);
+    if(kind==='curve')assert.match(d,/ C/);
+    else if(points.length>2)assert.match(d,/ Q/);
+    const outward=(p,q)=>(q.x-p.x)*p.dx+(q.y-p.y)*p.dy>0;
+    assert.ok(outward(start,points[1])&&outward(end,points.at(-2)));
     for(let i=1;i<points.length;i++){
       const a=points[i-1],b=points[i];
-      assert.ok(a.x===b.x||a.y===b.y);
+      if(kind!=='curve')assert.ok(a.x===b.x||a.y===b.y);
       for(const c of cards){
+        if(kind==='curve'&&(c.id===from||c.id===to)){
+          assert.ok(Math.max(a.x,b.x)<=c.x||Math.min(a.x,b.x)>=c.x+c.w||
+            Math.max(a.y,b.y)<=c.y||Math.min(a.y,b.y)>=c.y+c.h);
+          continue;
+        }
         if(i===1&&c.id===from||i===points.length-1&&c.id===to)continue;
         assert.ok(Math.max(a.x,b.x)<=c.x-14||Math.min(a.x,b.x)>=c.x+c.w+14||
           Math.max(a.y,b.y)<=c.y-14||Math.min(a.y,b.y)>=c.y+c.h+14,
@@ -68,4 +75,43 @@ test('parallel long jumps use distinct bypass tracks',()=>{
   const paths=verify(cards,[{from:0,to:3,row:90},{from:1,to:4,row:90}]);
   const lane=({points})=>points.find((p,i)=>i&&Math.abs(p.x-points[i-1].x)>400).y;
   assert.notEqual(lane(paths[0]),lane(paths[1]));
+});
+
+const box=(id,x,y)=>({id,x,y,w:228,h:132});
+const link={from:'a',to:'b',edgeId:'story-edge'};
+for(const [name,x,y,key] of [
+  ['down',0,300,'bottom-top'],['up',0,-300,'top-bottom'],
+  ['right',400,0,'right-left'],['reverse',-400,0,'left-right']
+])test(name+' aligned cards take facing ports and a straight line',()=>{
+  const [route]=verify([box('a',0,0),box('b',x,y)],[link]);
+  assert.equal(route.key,key);
+  assert.equal(route.kind,'line');
+});
+test('diagonal offset uses a cubic; small drags retain the chosen ports',()=>{
+  const history=new Map();
+  const route=(x,y)=>draw([box('a',0,0),box('b',x,y)],[link],{history})[0];
+  const base=route(400,304);
+  assert.equal(base.kind,'curve');
+  for(const dx of [1,-2,2,-1])assert.equal(route(400+dx,304).key,base.key);
+  assert.equal(route(0,400).key,'bottom-top');
+});
+test('reciprocal cycle uses separate lanes and preserves edge IDs',()=>{
+  const links=[link,{from:'b',to:'a',edgeId:'back'}],copy=structuredClone(links);
+  const [forward,back]=verify([box('a',0,0),box('b',400,0)],links);
+  assert.notEqual(forward.a.y,back.b.y);
+  assert.notEqual(forward.b.y,back.a.y);
+  assert.deepEqual(links,copy);
+});
+test('blocked straight and vertical paths detour with rounded corners',()=>{
+  for(const [x,y] of [[400,0],[0,250]]){
+    const [edge]=verify([box('a',0,0),box('block',x,y),box('b',2*x,2*y)],[link]);
+    assert.equal(edge.kind,'detour');
+    assert.match(edge.d,/ Q/);
+  }
+});
+test('visual group projection does not rewrite a branch endpoint',()=>{
+  const [edge]=draw([box('group',0,0),box('b',0,400)],[link],{resolve:id=>id==='a'?'group':id});
+  assert.equal(edge.from,'a');
+  assert.equal(edge.a.side,'bottom');
+  assert.equal(edge.edgeId,link.edgeId);
 });
