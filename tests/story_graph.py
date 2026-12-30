@@ -101,12 +101,37 @@ def exercise(base, pw):
 
     # Pan after zooming, then record every transform write across ten additions.
     canvas=loc('#mapCanvas').bounding_box()
-    page.mouse.move(canvas['x']+400,canvas['y']+300)
+    # Default blank-space drag must pan even if Shift is pressed mid-gesture.
+    start=matrix()
+    pos=card(0).get_attribute('style')
+    x,y=canvas['x']+400,canvas['y']+300
+    page.mouse.move(x,y)
+    page.mouse.down()
+    page.mouse.move(x+2,y+1)
+    assert matrix()==start and loc('#mapMarquee').is_hidden()
+    page.mouse.move(x+40,y-60)
+    page.keyboard.down('Shift')
+    page.mouse.move(x-55,y+45)
+    assert loc('#mapCanvas').evaluate('el=>getComputedStyle(el).cursor')=='grabbing'
+    assert loc('#mapMarquee').is_hidden()
+    page.keyboard.up('Shift')
+    page.mouse.up()
+    scale,tx,ty=matrix()
+    assert scale==start[0] and abs(tx-start[1]+55)<.01 and abs(ty-start[2]-45)<.01
+    assert card(0).get_attribute('style')==pos
+    page.mouse.down()
+    page.mouse.move(x,y)
+    page.mouse.up()
+    assert matrix()==start
+    # Space overrides card dragging, without altering its coordinates.
+    box=card(0).bounding_box()
+    page.mouse.move(box['x']+30,box['y']+30)
     page.keyboard.down('Space')
     page.mouse.down()
-    page.mouse.move(canvas['x']+469,canvas['y']+333,steps=4)
+    page.mouse.move(box['x']+99,box['y']+63,steps=4)
     page.mouse.up()
     page.keyboard.up('Space')
+    assert card(0).get_attribute('style')==pos
     viewport=matrix()
     assert viewport[0]!=1 and viewport[1]!=0 and viewport[2]!=0
     loc('#mapWorld').evaluate('''el=>{
@@ -389,9 +414,33 @@ def exercise(base, pw):
     top=card(2).bounding_box()['y']-14
     last=card(3).bounding_box()
     page.mouse.move(left,top)
+    page.keyboard.down('Shift')
     page.mouse.down()
+    page.mouse.move(left+12,top+12)
+    assert loc('#mapMarquee').is_visible()
+    assert loc('#mapCanvas').evaluate('el=>getComputedStyle(el).cursor')=='crosshair'
+    page.keyboard.up('Shift')
     page.mouse.move(last['x']+last['width']+18,last['y']+last['height']+8,steps=6)
     page.mouse.up()
+    assert loc('article.chosen').count()==3
+    assert matrix()==view and loc('#mapMarquee').is_hidden()
+    drag_by(card(2),22,16)
+    moved=graph()['blocks']
+    for i,b in enumerate(moved):
+        assert b['x']==original[i]['x']+(22 if i in (1,2,3) else 0)
+        assert b['y']==original[i]['y']+(16 if i in (1,2,3) else 0)
+    assert chapter()['nodes']==original_nodes and loc('article.chosen').count()==3
+    saved(button('undo').click)
+    assert graph()['blocks']==original
+    saved(button('redo').click)
+    assert graph()['blocks']==moved
+    saved(button('undo').click)
+    saved(lambda:page.keyboard.press('Control+d'))
+    assert len(graph()['blocks'])==8
+    saved(lambda:page.keyboard.press('Delete'))
+    assert graph()['blocks']==original
+    saved(button('undo').click)
+    saved(button('undo').click)
     assert loc('article.chosen').count()==3
     click_menu(1,'createGroup')
     saved(fold.click)

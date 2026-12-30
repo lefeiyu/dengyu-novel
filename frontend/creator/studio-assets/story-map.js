@@ -199,14 +199,16 @@ const StoryMap=(()=>{
     canvas.onpointermove=move;
     canvas.onpointerup=finish;
     canvas.onpointercancel=cancel;
+    canvas.onlostpointercapture=e=>{if(drag?.pointer===e.pointerId&&drag.moved)cancel();};
+    canvas.onpointerleave=e=>{if(drag?.pointer===e.pointerId&&!drag.moved)drag=null;};
     canvas.ondblclick=e=>{
       const el=e.target.closest('[data-block]');
-      if(el&&!e.target.closest('button')) enter(el.dataset.block);
+      if(!suppressClick&&!space&&!e.shiftKey&&el&&!e.target.closest('button')) enter(el.dataset.block);
     };
     canvas.oncontextmenu=context;
     root.addEventListener('pointerdown',e=>{if(!e.target.closest('#mapMenu'))$('mapMenu').hidden=true;});
     window.addEventListener('keyup',e=>{held.delete(e.code);if(e.code==='Space')space=false;});
-    window.addEventListener('blur',()=>{space=false;held.clear();});
+    window.addEventListener('blur',()=>{space=false;held.clear();cancel();});
     // Chromium exposes pinch as pixel-mode Ctrl+wheel. Safari supplies cumulative scale.
     let gesture=null;
     function zoomAt(e,factor){
@@ -442,7 +444,7 @@ const StoryMap=(()=>{
   }
   function hint(){
     $('mapHint').classList.toggle('with-groups',groups().length>0);
-    $('mapHint').textContent=wire?'单击另一块连接 · 点空白取消':'单击连线 · 双击时间线 · 拖动框选 · 空格拖动平移';
+    $('mapHint').textContent=wire?'单击另一块连接 · 点空白取消':'单击连线 · 双击时间线 · 拖动平移 · Shift 拖动框选';
   }
   function select(id,source=false){
     cancelLink();
@@ -659,7 +661,7 @@ const StoryMap=(()=>{
   async function click(e){
     const action=e.target.closest('[data-action]')?.dataset.action;
     const id=e.target.closest('[data-block]')?.dataset.block;
-    if(suppressClick&&e.target.closest('#mapCanvas')){suppressClick=false;return;}
+    if(suppressClick&&e.target.closest('#mapCanvas'))return;
     $('mapMenu').hidden=true;
     const frame=e.target.closest('[data-group]');
     if(frame)selectGroup(frame.dataset.group);
@@ -732,18 +734,26 @@ const StoryMap=(()=>{
       case 'add':add(b||find(f.startId),false);break;
     }
   }
+  const dragThreshold=4; // CSS pixels, independent of the world zoom.
   function startDrag(e) {
+    if(drag||![0,1].includes(e.button))return;
     suppressClick=false;
-    if(pending&&e.target.closest('[data-block]')?.dataset.block===pending.id&&!e.target.closest('button'))cancelLink();
-    if(drag||![0,1].includes(e.button)||e.target.closest('button,.map-tools,[data-link]'))return;
-    cancelAnimationFrame(fitFrame);
+    if(e.target.closest('button,.map-tools'))return;
     const pan=space||e.button===1;
+    if(!pan&&e.target.closest('[data-link]'))return;
+    const card=e.target.closest('[data-block]');
+    const frame=e.target.closest('[data-group]');
+    if(pending&&card?.dataset.block===pending.id)cancelLink();
+    cancelAnimationFrame(fitFrame);
+    // Lock the gesture on press. Crossing a card or releasing Shift cannot
+    // convert a running pan into a selection or a selection into a move.
+    let kind='pan';
     if(pan)e.preventDefault();
-    const card=!pan&&e.target.closest('[data-block]');
-    const frame=!pan&&e.target.closest('[data-group]');
-    const kind=card?'card':frame?'group':pan||e.pointerType==='touch'?'pan':'box';
+    else if(card)kind=multi.size>1&&multi.has(card.dataset.block)?'batch':'card';
+    else if(frame)kind='group';
+    else if(e.shiftKey)kind='box';
     drag={kind,x:e.clientX,y:e.clientY,pointer:e.pointerId,origin:{...view},
-      id:card?card.dataset.block:frame?frame.dataset.group:null,shift:e.shiftKey};
+      id:card?.dataset.block??frame?.dataset.group,forcedPan:pan};
   }
   function marquee(e){
     const r=$('mapCanvas').getBoundingClientRect();
@@ -764,25 +774,27 @@ const StoryMap=(()=>{
   function move(e) {
     if(!drag||e.pointerId!==drag.pointer)return;
     const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
-    if(!drag.moved&&Math.hypot(dx,dy)<4)return;
+    if(!drag.moved&&Math.hypot(dx,dy)<dragThreshold)return;
     if(!drag.moved){
       cancelLink();
       $('mapCanvas').setPointerCapture(e.pointerId);
       drag.moved=true;
+      $('mapCanvas').dataset.drag=drag.kind;
       if(drag.kind==='box'){
-        drag.base=drag.shift?[...multi]:[];
+        drag.base=[...multi];
+        if(wire)drag.base.push(wire);
         select(null);
-      }else if(drag.kind==='card'||drag.kind==='group'){
-        const single=drag.kind==='card';
-        if(single)select(drag.id);else selectGroup(drag.id);
+      }else if(drag.kind!=='pan'){
+        if(drag.kind==='card')select(drag.id);
+        if(drag.kind==='group')selectGroup(drag.id);
         drag.before=snapshot();
-        const ids=new Set(single?[drag.id]:group(drag.id).blockIds);
+        const ids=selection();
         drag.members=cardElements().filter(el=>ids.has(el.dataset.block)).map(el=>{
           const b=find(el.dataset.block);
           return {el,b,x:b.x,y:b.y};
         });
         // Use the pre-drag bounds for drop detection, not the growing live frame.
-        drag.frames=Array.from($('mapGroups').children,el=>({
+        if(drag.kind==='card')drag.frames=Array.from($('mapGroups').children,el=>({
           id:el.dataset.group,rect:el.getBoundingClientRect()
         }));
       }
@@ -801,7 +813,8 @@ const StoryMap=(()=>{
   }
   function finish(e){
     if(drag?.pointer!==e.pointerId)return;
-    suppressClick=drag.moved;
+    delete $('mapCanvas').dataset.drag;
+    suppressClick=drag.moved||drag.forcedPan;
     if(drag.moved&&drag.kind==='box'){
       $('mapMarquee').hidden=true;
       inspector();
@@ -814,6 +827,9 @@ const StoryMap=(()=>{
   }
   function cancel(){
     if(!drag)return;
+    delete $('mapCanvas').dataset.drag;
+    suppressClick=true;
+    if(!drag.moved){drag=null;return;}
     if(drag.kind==='pan'){Object.assign(view,drag.origin);transform();}
     if(drag.kind==='box'){$('mapMarquee').hidden=true;multi=new Set(drag.base);}
     for(const {b,x,y} of drag.members||[]){b.x=x;b.y=y;}

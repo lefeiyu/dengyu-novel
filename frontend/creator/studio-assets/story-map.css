@@ -54,7 +54,8 @@ body.editing-story>.app{display:none}
 #mapPanelToggle svg{display:block}
 #storyMap #mapPanelToggle[aria-expanded=true]{background:#eef4ff;color:#295bbb}
 #mapProps [data-action=closePanel]{float:right;margin:-8px -8px 0 4px;border:0;font-size:19px;padding:3px 9px}
-#mapCanvas{cursor:crosshair}
+#mapCanvas[data-drag],#mapCanvas[data-drag] *{cursor:grabbing!important}
+#mapCanvas[data-drag=box],#mapCanvas[data-drag=box] *{cursor:crosshair!important}
 #mapHint.with-groups{top:auto;left:auto;right:14px;bottom:18px}
 #mapMarquee{position:absolute;pointer-events:none;background:#4778db18;border:1px solid #5686d7;z-index:5}
 #mapMenu{position:fixed;z-index:20;padding:5px;background:#fff;border:1px solid #dce4f0;border-radius:10px;box-shadow:0 8px 28px #20365c20}
