@@ -114,7 +114,10 @@ body[data-unified] .back-reader{display:inline-flex;align-items:center;padding:9
   <div class="form-field"><label for="mediaEndInput">结束幕</label><input id="mediaEndInput" type="number" min="1"></div>
   <div class="form-field"><label for="mediaDurationInput">持续幕数</label><input id="mediaDurationInput" type="number" min="1"></div>
 </div><div class="form-field" id="mediaSlotField" style="display:none"><label>立绘站位</label><select class="media-modal-select" id="mediaSlotSelect"><option value="">自动（按登场人数分左/中/右）</option><option value="left">左侧</option><option value="midleft">中左</option><option value="center">正中</option><option value="midright">中右</option><option value="right">右侧</option></select></div><button type="button" class="outline" id="mediaOverlay" onclick="saveMediaTrack(true)">＋ 保存并叠加图片</button><div class="form-help" id="mediaModalHint"></div><div class="form-help" id="mediaModalError" style="display:none;color:var(--r)"></div></div><div class="modal-foot"><button class="modal-secondary" onclick="closeMediaTrackModal()">取消</button><button class="modal-submit" onclick="saveMediaTrack()">添加到轨道</button></div></section></div>
-<div class="modal-backdrop" id="audioTrackBackdrop" onclick="if(event.target===this)closeAudioTrackModal()"><section class="modal" role="dialog" aria-modal="true" style="width:min(580px,100%)"><div class="modal-head"><div><span class="mode-badge" id="audioTrackBadge">AUDIO TRACK</span><h2 id="audioTrackTitle">添加音乐事件</h2><p>选择有剧情的幕次，进入该幕时触发一次。</p></div><button class="modal-close" onclick="closeAudioTrackModal()">×</button></div><div class="modal-body"><div class="form-field"><label>音频文件</label><input id="audioTrackFile" type="file" accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac,.webm"><div class="form-help">支持 MP3、WAV、OGG、M4A、AAC、FLAC、WebM，单个文件最大 30MB。请通过 Python 后端打开编辑器后上传。</div></div><div class="form-field" id="audioActionField"><label>事件动作</label><select class="media-modal-select" id="audioActionSelect"><option value="play">播放 / 切换音乐</option><option value="stop">停止当前音乐</option></select></div><div class="form-field"><label>触发幕次</label><select class="media-modal-select" id="audioStartSelect"></select></div><div class="form-field" id="audioLoopField"><label>播放方式</label><select class="media-modal-select" id="audioLoopSelect"><option value="true">循环播放</option><option value="false">只播放一次</option></select></div><div class="form-field" id="audioVolumeField"><label>音量 <span id="audioVolumeLabel">70%</span></label><input id="audioVolumeInput" type="range" min="0" max="100" value="70" oninput="document.getElementById('audioVolumeLabel').textContent=this.value+'%'"></div><div class="form-field" id="audioFadeField"><label>淡入 / 淡出时长（毫秒）</label><input id="audioFadeInput" type="number" min="0" max="10000" step="100" value="800"></div><div class="form-help" id="audioModalHint">音乐事件会持续播放，直到遇到下一条切换或停止事件。</div><div class="form-help" id="audioModalError" style="display:none;color:var(--r)"></div></div><div class="modal-foot"><button class="modal-secondary" onclick="closeAudioTrackModal()">取消</button><button class="modal-submit" onclick="saveAudioTrack()">添加到轨道</button></div></section></div>
+<div class="modal-backdrop" id="audioTrackBackdrop" onclick="if(event.target===this)closeAudioTrackModal()"><section class="modal" role="dialog" aria-modal="true" style="width:min(580px,100%)"><div class="modal-head"><div><span class="mode-badge" id="audioTrackBadge">AUDIO TRACK</span><h2 id="audioTrackTitle">添加音乐事件</h2><p>选择有剧情的幕次，进入该幕时触发一次。</p></div><button class="modal-close" onclick="closeAudioTrackModal()">×</button></div><div class="modal-body"><div class="form-field"><label>音频文件</label><input id="audioTrackFile" type="file" accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac,.webm"><div class="form-help">支持 MP3、WAV、OGG、M4A、AAC、FLAC、WebM，单个文件最大 30MB。请通过 Python 后端打开编辑器后上传。</div></div><div class="form-field" id="audioActionField"><label>事件动作</label><select class="media-modal-select" id="audioActionSelect"><option value="play">播放 / 切换音乐</option><option value="stop">停止当前音乐</option></select></div><div class="form-field"><label>起始幕</label><select class="media-modal-select" id="audioStartSelect"></select></div><div class="form-field" id="audioLoopField"><label>播放方式</label><select class="media-modal-select" id="audioLoopSelect"><option value="true">循环播放</option><option value="false">只播放一次</option></select></div><div class="form-field" id="audioVolumeField"><label>音量 <span id="audioVolumeLabel">70%</span></label><input id="audioVolumeInput" type="range" min="0" max="100" value="70" oninput="document.getElementById('audioVolumeLabel').textContent=this.value+'%'"></div><div class="form-field" id="audioFadeField"><label>淡入 / 淡出时长（毫秒）</label><input id="audioFadeInput" type="number" min="0" max="10000" step="100" value="800"></div><div class="range-fields" id="audioRangeFields">
+  <div class="form-field"><label for="audioEndInput">结束幕</label><input id="audioEndInput" type="number" min="1"></div>
+  <div class="form-field"><label for="audioDurationInput">持续幕数</label><input id="audioDurationInput" type="number" min="1"></div>
+</div><div class="form-help" id="audioModalHint">音频只在起止幕范围内播放，离开范围自动停止。</div><div class="form-help" id="audioModalError" style="display:none;color:var(--r)"></div></div><div class="modal-foot"><button class="modal-secondary" onclick="closeAudioTrackModal()">取消</button><button class="modal-submit" onclick="saveAudioTrack()">添加到轨道</button></div></section></div>
 <div class="story-preview-backdrop" id="storyPreviewBackdrop"><div class="player-top"><strong id="playerTitle">StoryForge · 游玩预览</strong><span class="player-progress" id="playerProgress"></span><label id="collageLabel" hidden style="font-size:12px"><input type="checkbox" id="collageMode"> 拼接预览</label><button onclick="closeStoryPreview()">退出预览 ×</button></div><main class="player-stage"><div class="player-backgrounds" id="playerBackgrounds"></div><div class="player-characters" id="playerCharacters"></div><section class="player-dialogue" id="playerDialogue"><div class="player-speaker" id="playerSpeaker"></div><div class="player-text" id="playerText"></div><div class="player-choices" id="playerChoices" style="display:none"></div><div class="player-controls" id="playerControls"><button onclick="advancePlayer()">继续　→</button></div></section></main></div>
 <div class="modal-backdrop" id="characterChooserBackdrop" onclick="if(event.target===this)closeCharacterChooser()"><section class="modal" role="dialog" aria-modal="true" style="width:min(600px,100%)"><div class="modal-head"><div><span class="mode-badge">CHARACTER PROJECT</span><h2>选择要管理人物的作品</h2><p>人物档案、立绘和对话样式会独立保存在每部作品中。</p></div><button class="modal-close" onclick="closeCharacterChooser()">×</button></div><div class="modal-body"><div class="character-chooser-list" id="characterWorkList"></div></div><div class="modal-foot"><span class="modal-note">先选择作品，再管理其中的角色。</span><button class="modal-secondary" onclick="closeCharacterChooser()">关闭</button><button class="modal-submit" onclick="closeCharacterChooser();openWorkModal('create')">＋ 新建作品</button></div></section></div>
 <div class="character-editor-backdrop" id="characterEditorBackdrop"><section class="character-editor" role="dialog" aria-modal="true"><header class="character-editor-top"><div><h2 id="characterEditorTitle">创建角色</h2><small id="characterEditorSubtitle">建立角色档案与视觉形象</small></div><button class="modal-close" onclick="closeCharacterEditor()">×</button></header><div class="character-editor-body">
@@ -544,6 +547,7 @@ function detachScenes(ch){
 }
 function ensureChapterTracks(ch){if(!Array.isArray(ch.backgroundTracks))ch.backgroundTracks=[];if(!Array.isArray(ch.characterTracks))ch.characterTracks=[];if(!Array.isArray(ch.bgmTracks))ch.bgmTracks=[];if(!Array.isArray(ch.sfxTracks))ch.sfxTracks=[];
   ch.imageTracks ||= [];
+  for(const key of ['bgmTracks','sfxTracks']) for(const track of ch[key]) track.duration=Math.max(1,Number(track.duration)||1);
   for(const key of Object.values(visualTracks)){
     for(const t of ch[key]) if(t.id==null || t.id==='') t.id=makeId('track');
   }
@@ -679,39 +683,191 @@ async function saveMediaTrack(overlay=false){
 
 
 
-// BGM and SFX event tracks. Each event is anchored to a story node index.
-let audioTrackType='bgm';
-function openAudioTrackModal(type){const ch=activeChapter();if(!ch?.nodes?.length){toast('请先添加至少一个剧情节点');return;}if(LOCAL_MODE){toast('音频上传需要启动 Python 后端，请通过 http://127.0.0.1:8000 打开 StoryForge。');return;}audioTrackType=type;document.getElementById('audioTrackBadge').textContent=type==='bgm'?'BACKGROUND MUSIC':'SOUND EFFECTS';document.getElementById('audioTrackTitle').textContent=type==='bgm'?'添加音乐事件':'添加音效事件';document.getElementById('audioActionField').style.display=type==='bgm'?'block':'none';document.getElementById('audioLoopField').style.display=type==='bgm'?'block':'none';document.getElementById('audioFadeField').style.display=type==='bgm'?'block':'none';document.getElementById('audioVolumeField').style.display='block';document.getElementById('audioModalHint').textContent=type==='bgm'?'音乐事件持续生效，直到下一条播放或停止事件；切换时支持淡入淡出。':'音效在进入指定幕次时播放一次，同一幕可以添加多个音效。';document.getElementById('audioTrackFile').value='';document.getElementById('audioActionSelect').value='play';document.getElementById('audioVolumeInput').value=type==='bgm'?70:85;document.getElementById('audioVolumeLabel').textContent=(type==='bgm'?70:85)+'%';document.getElementById('audioFadeInput').value=800;
- const beats=new Map();
- ch.nodes.forEach((node,i)=>{
-   const beat=Number(node.timelineCol??i);
-   if(!beats.has(beat))beats.set(beat,node.title||nodeTypeName(node.type));
- });
- document.getElementById('audioStartSelect').innerHTML=[...beats].sort((a,b)=>a[0]-b[0])
-   .map(([beat,title])=>`<option value="${beat}">第 ${beat+1} 幕 · ${safe(title)}</option>`).join('');
- document.getElementById('audioModalError').style.display='none';document.getElementById('audioTrackBackdrop').classList.add('show');}
-function closeAudioTrackModal(){document.getElementById('audioTrackBackdrop').classList.remove('show');}
-async function saveAudioTrack(){const err=document.getElementById('audioModalError');err.style.display='none';if(!document.getElementById('audioStartSelect').value){err.textContent='请选择有剧情的幕次';err.style.display='block';return;}const action=audioTrackType==='bgm'?document.getElementById('audioActionSelect').value:'play';let uploaded=null;if(action==='play'){const file=document.getElementById('audioTrackFile').files[0];if(!file){err.textContent='请选择一个音频文件。';err.style.display='block';return;}if(file.size>30*1024*1024){err.textContent='音频文件不能超过 30MB。';err.style.display='block';return;}try{const form=new FormData();form.append('audio_file',file);const response=await fetch(API('/api/audio-assets'),{method:'POST',body:form});const body=await response.json().catch(()=>({}));if(!response.ok)throw new Error(body.detail||'音频上传失败');uploaded=body;}catch(e){err.textContent=e.message;err.style.display='block';return;}}const ch=activeChapter();ensureChapterTracks(ch);const item={id:makeId('audio'),action,startIndex:Number(document.getElementById('audioStartSelect').value||0),volume:Number(document.getElementById('audioVolumeInput').value||70)/100,fadeMs:Math.max(0,Math.min(10000,Number(document.getElementById('audioFadeInput').value)||0)),loop:document.getElementById('audioLoopSelect').value==='true',...(uploaded?{name:uploaded.name,fileName:uploaded.file_name,url:uploaded.url,size:uploaded.size,mimeType:uploaded.mime_type}:{})};if(window.__tsWantLane!==undefined&&window.__tsWantLane!==null)item.lane=Number(window.__tsWantLane);window.__tsWantLane=null;(audioTrackType==='bgm'?ch.bgmTracks:ch.sfxTracks).push(item);TimelineLanes.place(ch,item);closeAudioTrackModal();renderStoryEditor();try{await persistStory(false);toast(audioTrackType==='bgm'?'音乐事件已添加':'音效事件已添加');}catch(e){toast('事件已添加，但保存失败：'+e.message);}}
-
+// BGM and SFX clips use half-open ranges: startIndex <= beat < end.
+let audioTrackType='bgm', audioEdit=null;
+const audioField=id=>document.getElementById(id);
+const audioRangeEnd=audioField('audioEndInput'), audioRangeLength=audioField('audioDurationInput');
+function syncAudioRange(event){
+  const start=Number(audioField('audioStartSelect').value||0)+1;
+  if(event.target===audioRangeLength) audioRangeEnd.value=start+audioRangeLength.valueAsNumber-1;
+  else audioRangeLength.value=audioRangeEnd.valueAsNumber-start+1;
+}
+for(const input of [audioRangeEnd,audioRangeLength]) input.addEventListener('input',syncAudioRange);
+audioField('audioStartSelect').addEventListener('change',()=>syncAudioRange({target:audioRangeLength}));
+audioField('audioActionSelect').addEventListener('change',event=>{
+  const stop=event.target.value==='stop';
+  audioField('audioTrackFile').disabled=stop;
+  audioField('audioRangeFields').hidden=stop;
+});
+function openAudioTrackModal(type,id=null){
+  const chapter=activeChapter();
+  if(!chapter?.nodes?.length){toast('请先添加至少一个剧情节点');return;}
+  if(LOCAL_MODE){toast('音频上传需要启动 Python 后端，请通过 http://127.0.0.1:8000 打开 StoryForge。');return;}
+  audioTrackType=type;
+  const key=type==='bgm'?'bgmTracks':'sfxTracks';
+  const item=id==null?null:(chapter[key]||[]).find(track=>String(track.id)===String(id));
+  if(id==null&&!item)return;
+  audioEdit={chapter,item};
+  const count=window.__tsCount(chapter), beats=new Map();
+  chapter.nodes.forEach((node,i)=>{
+    const beat=timelineBeat(node,i);
+    if(!beats.has(beat))beats.set(beat,node.title||nodeTypeName(node.type));
+  });
+  const startSelect=audioField('audioStartSelect');
+  startSelect.replaceChildren(...[...beats].sort((a,b)=>a[0]-b[0]).map(([beat,title])=>new Option(`第 ${beat+1} 幕 · ${title}`,beat)));
+  const start=item?Number(item.startIndex||0):0;
+  if(![...startSelect.options].some(option=>+option.value===start)) startSelect.add(new Option(`第 ${start+1} 幕 · 原起始幕`,start));
+  startSelect.value=String(start);
+  audioRangeEnd.max=audioRangeLength.max=count;
+  audioRangeLength.value=item?Math.max(1,Number(item.duration)||1):1;
+  syncAudioRange({target:audioRangeLength});
+  audioField('audioTrackBadge').textContent=type==='bgm'?'BACKGROUND MUSIC':'SOUND EFFECTS';
+  audioField('audioTrackTitle').textContent=item?(type==='bgm'?'音乐属性':'音效属性'):(type==='bgm'?'添加音乐节点':'添加音效节点');
+  audioField('audioActionField').style.display=type==='bgm'?'block':'none';
+  audioField('audioLoopField').style.display=type==='bgm'?'block':'none';
+  audioField('audioFadeField').style.display=type==='bgm'?'block':'none';
+  audioField('audioVolumeField').style.display='block';
+  audioField('audioActionSelect').value=item?.action||'play';
+  audioField('audioTrackFile').value='';
+  audioField('audioTrackFile').disabled=item?.action==='stop';
+  audioField('audioRangeFields').hidden=item?.action==='stop';
+  const volume=Math.round(Number(item?.volume??(type==='bgm'?.7:.85))*100);
+  audioField('audioVolumeInput').value=volume;
+  audioField('audioVolumeLabel').textContent=volume+'%';
+  audioField('audioLoopSelect').value=String(item?.loop!==false);
+  audioField('audioFadeInput').value=Number(item?.fadeMs??800);
+  audioField('audioModalHint').textContent='音频只在起止幕范围内播放，离开范围自动停止。'+(item?' 留空文件则沿用原音频。':'');
+  audioField('audioModalError').style.display='none';
+  audioField('audioTrackBackdrop').querySelector('.modal-submit').textContent=item?'保存修改':'添加到轨道';
+  audioField('audioTrackBackdrop').classList.add('show');
+}
+function closeAudioTrackModal(){
+  audioEdit=null;window.__tsWantLane=null;
+  audioField('audioTrackBackdrop').classList.remove('show');
+}
+async function saveAudioTrack(){
+  const context=audioEdit, error=audioField('audioModalError');
+  error.style.display='none';
+  if(!context||context.chapter!==activeChapter())return;
+  const {chapter,item}=context, startValue=audioField('audioStartSelect').value;
+  let start=Number(startValue), end=audioRangeEnd.valueAsNumber;
+  const action=audioTrackType==='bgm'?audioField('audioActionSelect').value:'play';
+  if(action==='stop')end=start;
+  if(startValue===''||!Number.isInteger(start)||!Number.isInteger(end)||start<0||end<start||end>=window.__tsCount(chapter)){
+    error.textContent='请输入本章内有效的起始幕和结束幕，结束幕不能早于起始幕。';error.style.display='block';return;
+  }
+  let uploaded=null;
+  if(action==='play'){
+    const file=audioField('audioTrackFile').files[0];
+    if(!item&&!file){error.textContent='请选择一个音频文件。';error.style.display='block';return;}
+    if(file){
+      if(file.size>30*1024*1024){error.textContent='音频文件不能超过 30MB。';error.style.display='block';return;}
+      try{
+        const form=new FormData();form.append('audio_file',file);
+        const response=await fetch(API('/api/audio-assets'),{method:'POST',body:form});
+        const body=await response.json().catch(()=>({}));
+        if(!response.ok)throw new Error(body.detail||'音频上传失败');
+        uploaded=body;
+      }catch(e){error.textContent=e.message;error.style.display='block';return;}
+    }
+  }
+  const track=item||{id:makeId('audio')};
+  Object.assign(track,{action,startIndex:start,duration:end-start+1,
+    volume:Number(audioField('audioVolumeInput').value||70)/100,
+    fadeMs:Math.max(0,Math.min(10000,Number(audioField('audioFadeInput').value)||0)),
+    loop:audioField('audioLoopSelect').value==='true'});
+  if(uploaded)Object.assign(track,{name:uploaded.name,fileName:uploaded.file_name,url:uploaded.url,size:uploaded.size,mimeType:uploaded.mime_type});
+  if(action==='stop')for(const key of ['name','fileName','url','size','mimeType'])delete track[key];
+  if(!item){
+    if(window.__tsWantLane!==undefined&&window.__tsWantLane!==null)track.lane=Number(window.__tsWantLane);
+    chapter[audioTrackType==='bgm'?'bgmTracks':'sfxTracks'].push(track);
+  }
+  storyData.manualEdits=true;
+  TimelineLanes.place(chapter,track);
+  closeAudioTrackModal();renderStoryEditor();
+  try{await persistStory(false);toast(audioTrackType==='bgm'?'音乐节点已保存':'音效节点已保存');}
+  catch(e){toast('节点已更新，但保存失败：'+e.message);}
+}
 
 
 // Full-screen visual-novel player: dialogue/narration advance linearly; choices jump to target nodes.
-let playerWork=null,playerStory=null,playerChapter=null,playerIndex=0,playerVisited=0,playerFlags={},playerBgm=null,playerLastAudioBeat=-1;
+let playerWork=null,playerStory=null,playerChapter=null,playerIndex=0,playerVisited=0,playerFlags={},playerBgm=null,playerLastAudioBeat=-1,playerSfx=new Set();
 async function openPreviewChooser(){try{await loadWorks();if(!allWorks.length){toast('还没有作品，请先创建作品');return;}const list=document.getElementById('storyWorkList');list.innerHTML=allWorks.map(w=>`<button class="story-work-option" data-preview-work="${safe(w.id)}"><img src="${safe(w.cover_url||'')}" onerror="this.style.visibility='hidden'" alt=""><span style="flex:1;min-width:0"><strong>${safe(w.title||'未命名作品')}</strong><small>${w.status==='published'?'已发布':'草稿 · 仅自己预览'}</small><small>${safe(w.description||'点击开始游玩')}</small></span><span style="color:var(--b);font-size:11px">开始 →</span></button>`).join('');list.querySelectorAll('[data-preview-work]').forEach(b=>b.addEventListener('click',()=>startPreviewForWork(b.dataset.previewWork)));document.querySelector('#storyChooserBackdrop .modal-head h2').textContent='选择要预览的作品';document.querySelector('#storyChooserBackdrop .modal-head p').textContent='选择作品后进入全屏互动小说播放器。';document.getElementById('storyChooserBackdrop').classList.add('show');}catch(e){toast('读取作品失败：'+e.message);}}
 async function launchCurrentPreview(){if(!activeStoryWork||!storyData){toast('请先打开一部作品');return;}try{await persistStory(false);await startPlayer(activeStoryWork,StoryFlow.pack(storyData),activeChapterId);}catch(e){toast('启动预览失败：'+e.message);}}
 async function startPreviewForWork(id){const work=allWorks.find(w=>String(w.id)===String(id));if(!work)return;closeStoryChooser();try{const story=await getStory(id);await loadStoryScenes();await startPlayer(work,story,story.chapters?.[0]?.id);}catch(e){toast('读取作品失败：'+e.message);}}
-async function startPlayer(work,story,chapterId,startAt){clearFilm(document.getElementById("tsStage"));resetCollage();playerWork=work;playerStory=story||defaultStory();SceneNodes.init(playerStory);playerChapter=playerStory.chapters?.find(c=>c.id===chapterId)||playerStory.chapters?.[0];if(!playerChapter){toast('这部作品还没有章节');return;}ensureChapterTracks(playerChapter);Studio.order(playerChapter);playerIndex=Math.max(0,Math.min((playerChapter.nodes||[]).length-1,Number(startAt)||0));playerVisited=0;playerFlags={};playerLastAudioBeat=-1;stopPlayerBgm(0);await loadStoryScenes();document.getElementById('playerTitle').textContent=work.title+' · 游玩预览';document.getElementById('storyPreviewBackdrop').classList.add('show');renderPlayer();}
+async function startPlayer(work,story,chapterId,startAt){clearFilm(document.getElementById("tsStage"));resetCollage();playerWork=work;playerStory=story||defaultStory();SceneNodes.init(playerStory);playerChapter=playerStory.chapters?.find(c=>c.id===chapterId)||playerStory.chapters?.[0];if(!playerChapter){toast('这部作品还没有章节');return;}ensureChapterTracks(playerChapter);Studio.order(playerChapter);playerIndex=Math.max(0,Math.min((playerChapter.nodes||[]).length-1,Number(startAt)||0));playerVisited=0;playerFlags={};playerLastAudioBeat=-1;stopPlayerBgm(0);stopPlayerSfx();await loadStoryScenes();document.getElementById('playerTitle').textContent=work.title+' · 游玩预览';document.getElementById('storyPreviewBackdrop').classList.add('show');renderPlayer();}
 const sceneUrls=new WeakMap();
 function resolveSceneUrl(scene){if(!scene)return '';if(scene.preview_url)return scene.preview_url;if(scene.blob){if(!sceneUrls.has(scene.blob))sceneUrls.set(scene.blob,URL.createObjectURL(scene.blob));return sceneUrls.get(scene.blob);}return '';}
 function flagConditionsMet(conditions){conditions=conditions||{};return (conditions.requiresFlags||[]).every(k=>!!playerFlags[k])&&(conditions.forbiddenFlags||[]).every(k=>!playerFlags[k]);}
 function applyFlagEffects(effects){effects=effects||{};(effects.setFlags||[]).forEach(k=>playerFlags[k]=true);(effects.clearFlags||[]).forEach(k=>delete playerFlags[k]);}
-function fadeAudioVolume(audio,target,duration,stopAfter=false){if(!audio)return;const start=Number(audio.volume)||0;if(!duration){audio.volume=target;if(stopAfter){audio.pause();audio.currentTime=0;}return;}const began=performance.now();const tick=now=>{if(!audio)return;const ratio=Math.min(1,(now-began)/duration);audio.volume=Math.max(0,Math.min(1,start+(target-start)*ratio));if(ratio<1)requestAnimationFrame(tick);else if(stopAfter){audio.pause();audio.currentTime=0;}};requestAnimationFrame(tick);}
-function stopPlayerBgm(fadeMs=0){if(playerBgm){fadeAudioVolume(playerBgm,0,fadeMs,true);playerBgm=null;}}
-function playPlayerBgm(event){if(!event.url)return;const current=playerBgm;if(current&&current.dataset.audioUrl===event.url){current.loop=event.loop!==false;fadeAudioVolume(current,Math.max(0,Math.min(1,Number(event.volume??0.7))),Number(event.fadeMs)||0,false);return;}if(current)stopPlayerBgm(Number(event.fadeMs)||0);const audio=new Audio(event.url);audio.dataset.audioUrl=event.url;audio.loop=event.loop!==false;audio.volume=Number(event.fadeMs)>0?0:Math.max(0,Math.min(1,Number(event.volume??0.7)));playerBgm=audio;const promise=audio.play();if(promise?.catch)promise.catch(()=>toast('浏览器未允许自动播放音乐，请先点击一次游玩界面后重试。'));if(Number(event.fadeMs)>0)fadeAudioVolume(audio,Math.max(0,Math.min(1,Number(event.volume??0.7))),Number(event.fadeMs),false);}
-function playPlayerSfx(event){if(!event.url)return;const audio=new Audio(event.url);audio.volume=Math.max(0,Math.min(1,Number(event.volume??0.85)));const promise=audio.play();if(promise?.catch)promise.catch(()=>{});}
-function playerBeatIndex(node){return timelineBeat(node,playerIndex);}function processPlayerAudio(){const node=(playerChapter.nodes||[])[playerIndex];
-if(playerBgm?.cue && !SceneNodes.shown(playerChapter,playerBgm.cue,node))stopPlayerBgm(0);
-const beat=playerBeatIndex(node);if(playerLastAudioBeat===beat)return;playerLastAudioBeat=beat;const bgm=(playerChapter.bgmTracks||[]).filter(x=>!x.flowContinuation&&Number(x.startIndex)===beat&&SceneNodes.shown(playerChapter,x,node));bgm.forEach(event=>{if(event.action==='stop')stopPlayerBgm(Number(event.fadeMs)||0);else {playPlayerBgm(event);if(playerBgm)playerBgm.cue=event;}});(playerChapter.sfxTracks||[]).filter(x=>!x.flowContinuation&&Number(x.startIndex)===beat&&SceneNodes.shown(playerChapter,x,node)).forEach(playPlayerSfx);}
+function fadeAudioVolume(audio,target,duration,stopAfter=false){
+  if(!audio)return;
+  const start=Number(audio.volume)||0;
+  if(!duration){audio.volume=target;if(stopAfter){audio.pause();audio.currentTime=0;}return;}
+  const began=performance.now();
+  const tick=now=>{
+    if(!audio)return;
+    const ratio=Math.min(1,(now-began)/duration);
+    audio.volume=Math.max(0,Math.min(1,start+(target-start)*ratio));
+    if(ratio<1)requestAnimationFrame(tick);
+    else if(stopAfter){audio.pause();audio.currentTime=0;}
+  };
+  requestAnimationFrame(tick);
+}
+function stopPlayerBgm(fadeMs=0){
+  if(playerBgm){fadeAudioVolume(playerBgm,0,fadeMs,true);playerBgm=null;}
+}
+function stopPlayerSfx(voice){
+  for(const audio of voice?[voice]:[...playerSfx]){
+    playerSfx.delete(audio);audio.onended=null;audio.pause();audio.currentTime=0;
+  }
+}
+function playPlayerBgm(event){
+  if(!event.url)return;
+  const current=playerBgm, key=audioClipKey(event);
+  if(current&&current.dataset.audioUrl===event.url){
+    current.loop=event.loop!==false;current.cue=event;current.clipKey=key;
+    fadeAudioVolume(current,Math.max(0,Math.min(1,Number(event.volume??0.7))),Number(event.fadeMs)||0,false);
+    return;
+  }
+  if(current)stopPlayerBgm(Number(event.fadeMs)||0);
+  const audio=new Audio(event.url);
+  audio.dataset.audioUrl=event.url;audio.loop=event.loop!==false;audio.cue=event;audio.clipKey=key;
+  audio.volume=Number(event.fadeMs)>0?0:Math.max(0,Math.min(1,Number(event.volume??0.7)));
+  playerBgm=audio;
+  const promise=audio.play();
+  if(promise?.catch)promise.catch(()=>toast('浏览器未允许自动播放音乐，请先点击一次游玩界面后重试。'));
+  if(Number(event.fadeMs)>0)fadeAudioVolume(audio,Math.max(0,Math.min(1,Number(event.volume??0.7))),Number(event.fadeMs),false);
+}
+function playPlayerSfx(event){
+  if(!event.url)return;
+  const audio=new Audio(event.url);
+  audio.volume=Math.max(0,Math.min(1,Number(event.volume??0.85)));
+  audio.cue=event;audio.clipKey=audioClipKey(event);playerSfx.add(audio);
+  audio.onended=()=>playerSfx.delete(audio);
+  const promise=audio.play();if(promise?.catch)promise.catch(()=>{});
+}
+function playerBeatIndex(node){return timelineBeat(node,playerIndex);}
+function processPlayerAudio(){
+  const node=(playerChapter.nodes||[])[playerIndex], beat=playerBeatIndex(node);
+  if(playerLastAudioBeat===beat)return;
+  playerLastAudioBeat=beat;
+  const shown=event=>SceneNodes.shown(playerChapter,event,node);
+  const bgm=activeTracks(playerChapter.bgmTracks||[],beat).filter(shown);
+  const stopped=bgm.some(event=>event.action==='stop'&&Number(event.startIndex)===beat);
+  const current=stopped?null:bgm.filter(event=>event.action!=='stop').at(-1);
+  if(!current)stopPlayerBgm(Number(playerBgm?.cue?.fadeMs)||0);
+  else if(!playerBgm||playerBgm.clipKey!==audioClipKey(current)||playerBgm.dataset.audioUrl!==current.url){
+    playPlayerBgm(current);
+  }else playerBgm.cue=current;
+  const effects=activeTracks(playerChapter.sfxTracks||[],beat).filter(shown);
+  const keys=new Set(effects.map(event=>audioClipKey(event)));
+  for(const voice of [...playerSfx])if(!keys.has(voice.clipKey))stopPlayerSfx(voice);
+  for(const event of effects){
+    const key=audioClipKey(event);
+    if(![...playerSfx].some(voice=>voice.clipKey===key))playPlayerSfx(event);
+  }
+}
 // 游玩预览取背景：先按背景轨道，再退回节点自己的 sceneId，都没有就给可见占位，避免整段黑屏看不出原因。
 function backgroundScenes(node,tracks){
   const find=id=>storyScenes.find(sc=>String(sc.id)===String(id));
@@ -796,14 +952,14 @@ function advancePlayer(){
   playerIndex=followingIndex(playerChapter.nodes,playerIndex);
   renderPlayer();
 }
-function renderPlayerEnd(){clearPreviewMedia();resetCollage();stopPlayerBgm(500);document.getElementById('playerBackgrounds').innerHTML='';document.getElementById('playerCharacters').innerHTML='';document.getElementById('playerSpeaker').textContent='';document.getElementById('playerText').textContent='';document.getElementById('playerChoices').style.display='none';document.getElementById('playerControls').innerHTML='<button onclick="restartPlayerChapter()">重新开始本章</button><button onclick="closeStoryPreview()">返回创作中心</button>';document.getElementById('playerProgress').textContent='本章结束';}
+function renderPlayerEnd(){clearPreviewMedia();resetCollage();stopPlayerBgm(500);stopPlayerSfx();document.getElementById('playerBackgrounds').innerHTML='';document.getElementById('playerCharacters').innerHTML='';document.getElementById('playerSpeaker').textContent='';document.getElementById('playerText').textContent='';document.getElementById('playerChoices').style.display='none';document.getElementById('playerControls').innerHTML='<button onclick="restartPlayerChapter()">重新开始本章</button><button onclick="closeStoryPreview()">返回创作中心</button>';document.getElementById('playerProgress').textContent='本章结束';}
 function clearPreviewMedia(){
   const stage=document.querySelector('.player-stage');
   clearFilm(stage);
   stage.querySelectorAll('.image-stack').forEach(el=>el.remove());
 }
-function restartPlayerChapter(){playerIndex=0;playerVisited=0;playerFlags={};playerLastAudioBeat=-1;stopPlayerBgm(0);renderPlayer();}
-function closeStoryPreview(){clearPreviewMedia();stopPlayerBgm(250);document.getElementById('storyPreviewBackdrop').classList.remove('show');}
+function restartPlayerChapter(){playerIndex=0;playerVisited=0;playerFlags={};playerLastAudioBeat=-1;stopPlayerBgm(0);stopPlayerSfx();renderPlayer();}
+function closeStoryPreview(){clearPreviewMedia();stopPlayerBgm(250);stopPlayerSfx();document.getElementById('storyPreviewBackdrop').classList.remove('show');}
 
 // Character studio: characters are stored inside each work's story document, so local and API modes share one data model.
 let editingCharacterId=null, characterDraftPortrait='', characterDraftExpressions=[];
@@ -845,6 +1001,7 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
     node: { name: '台词节点', icon: '💬', cls: 'node' },
     background: { name: '背景节点', icon: '🖼', cls: 'bg' },
     character: { name: '人物节点', icon: '👤', cls: 'ch' },
+    video: { name: '视频节点', icon: '▶', cls: 'video' },
     bgm: { name: '音乐节点', icon: '♫', cls: 'music' },
     sfx: { name: '音效节点', icon: '⚡', cls: 'sfx' }
   };
@@ -985,6 +1142,7 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
       '.clip b{font-size:11px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
       '.clip span.tx{color:#5a6a7e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}',
       '.clip.node{background:#fff;border:1px solid #e2eaf5;border-left:3px solid #4b8bf5}',
+      '.clip.video{background:#eee9fb;border:1px solid #d4c6ef;border-left:3px solid #8758c8}',
       '.clip.node.dialogue{border-left-color:#4b8bf5}',
       '.clip.node.narration{border-left-color:#9aa8bb}',
       '.clip.node.scene{border-left-color:#7bc7a4}',
@@ -1124,7 +1282,7 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
        <aside class="ts-side"><details id="nodeSettings"><summary>节点设置</summary><div id="nodeFields"></div></details><div id="layerPanel"></div><h3>当前画面</h3><div id="sceneItems"></div>
        <details><summary>剧情与声音</summary><dl id="tsSideBody"></dl></details></aside>` +
       '</div>' +
-      '<div class="ts-tracks-head"><b>轨道</b><span id="tsTrackMeta"></span><span class="hint">点击图片块编辑属性 · 拖两端调整范围 · 拖中间移动素材</span></div>' +
+      '<div class="ts-tracks-head"><b>轨道</b><span id="tsTrackMeta"></span><span class="hint">点击图片或音频块编辑属性 · 拖两端调整范围 · 拖中间移动素材</span></div>' +
       '<div class="ts-scroll" id="tsScroll"><div class="ts-grid" id="tsGrid"></div></div>' +
       '<div class="ts-menu" id="tsMenu"></div>' +
       '<div class="ts-ghost" id="tsGhost"></div>' +
@@ -1166,6 +1324,20 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
       const media=e.target.closest('.clip[data-clip]');
       if(media && (!e.target.closest('button') || e.target.closest('.range-edge'))){
         const [kind,id]=media.dataset.clip.split('|');
+        if(kind==='video'){
+          stopPlay();
+          const nodes=ch().nodes,index=nodes.findIndex(n=>String(n.id)===id);
+          if(index>=0)select(timelineBeat(nodes[index],index));
+          return;
+        }
+        if(kind==='bgm'||kind==='sfx'){
+          stopPlay();
+          const col=Number(media.closest('[data-col]').dataset.col);
+          const track=arrOf(kind).find(t=>String(t.id)===id);
+          if(track&&!activeTracks([track],tsSel).length)select(col);
+          openAudioTrackModal(kind,id);
+          return;
+        }
         if(visualTracks[kind]){
           stopPlay();
           const col=Number(media.closest('[data-col]').dataset.col);
@@ -1347,7 +1519,12 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
       var clip = e.target.closest('.clip[data-clip]');
       if (!clip) return;
       var p = clip.getAttribute('data-clip').split('|');
-      if (p[0] === 'node' || visualTracks[p[0]]) return;
+      if (p[0] === 'video') {
+        const nodes=ch().nodes,index=nodes.findIndex(n=>String(n.id)===p[1]);
+        if(index>=0){select(timelineBeat(nodes[index],index));Studio.video();}
+        return;
+      }
+      if (p[0] === 'node' || p[0] === 'bgm' || p[0] === 'sfx' || visualTracks[p[0]]) return;
       var item = arrOf(p[0]).find(function (x) { return String(x.id) === String(p[1]); });
       if (!item) return;
       var v = window.prompt('这一段覆盖多少幕？', String(item.duration || 1));
@@ -1454,7 +1631,7 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
         window.__tsWantLane = lane;
         window.openAudioTrackModal(kind);
         var asel = document.getElementById('audioStartSelect');
-        if (asel && [...asel.options].some(o=>+o.value===col)) asel.value=String(col);
+        if (asel && [...asel.options].some(o=>+o.value===col)) { asel.value=String(col); asel.dispatchEvent(new Event('change')); }
       }
     }
   }
@@ -1575,14 +1752,14 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
       if (mine) return '人物层：站位「' + (SLOT_LABEL[mine.slot] || mine.slot) + '」，高 ' + mine.height + '%';
       return '人物层：当前幕未上镜（一格里最多自动上镜 3 人）';
     }
-    if (kind === 'bgm') return '无画面：进入该幕后播放，直到下一条切换或停止';
-    if (kind === 'sfx') return '无画面：进入该幕时播放一次';
+    if (kind === 'video') return '画面中央：随所属剧情幕播放 CG 视频';
+    if (kind === 'bgm' || kind === 'sfx') return '无画面：仅在第 '+(Number(ref.startIndex||0)+1)+' – '+(Number(ref.startIndex||0)+Math.max(1,Number(ref.duration)||1))+' 幕播放，离开范围停止';
     return '—';
   }
 
   function showProp(kind, id, mx, my) {
     var ref = null;
-    if (kind === 'node') {
+    if (kind === 'node' || kind === 'video') {
       var c = ch();
       ref = c && (c.nodes || []).find(function (n) { return String(n.id) === String(id); });
     } else {
@@ -1593,11 +1770,12 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
       if(!activeTracks([ref],tsSel).length)select(Number(ref.startIndex||0));
       return openMediaTrackModal(kind,id);
     }
+    if(kind==='bgm'||kind==='sfx') return openAudioTrackModal(kind,id);
     var title = typeNameOf(kind, ref);
     var pos = screenPosOf(kind, ref);
     var laneTxt = ref.lane != null ? ('轨道 ' + (Number(ref.lane) + 1)) : '轨道（自动）';
     var beatTxt;
-    if (kind === 'node') {
+    if (kind === 'node' || kind === 'video') {
       var cc = ch();
       var idx = (cc.nodes || []).findIndex(function (n) { return String(n.id) === String(id); });
       var beat = idx >= 0 ? ((cc.nodes[idx].timelineCol === 0 || cc.nodes[idx].timelineCol) ? Number(cc.nodes[idx].timelineCol) : idx) : 0;
@@ -1608,6 +1786,7 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
     var assetTxt = '—';
     if (kind === 'background') { var sc = sceneOf(ref.assetId); assetTxt = sc ? (sc.name || '场景') : '素材丢失'; }
     else if (kind === 'character') { var pp = charOf(ref.assetId); assetTxt = pp ? (pp.name || '角色') : '素材丢失'; }
+    else if (kind === 'video') assetTxt = ref.videoId || 'CG 视频';
     else if (kind === 'bgm' || kind === 'sfx') assetTxt = ref.name || ref.fileName || '未选择音频';
     else assetTxt = (ref.title || '未命名') + (ref.speaker ? (' · ' + ref.speaker) : '');
 
@@ -1665,6 +1844,16 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
     if (!c) return;
     col = Math.max(0, Number(col) || 0);
     lane = Math.max(0, Number(lane) || 0);
+    if (kind === 'video') {
+      const node=(c.nodes||[]).find(n=>String(n.id)===String(id));
+      if(!node)return;
+      node.videoLane=lane;
+      TimelineLanes.drop(c,node,'video');
+      storyData.manualEdits=true;
+      refresh();
+      try { window.persistStory(false); } catch (e) { }
+      return;
+    }
     if (kind === 'node') {
       var node = (c.nodes || []).find(function (n) { return String(n.id) === String(id); });
       if (!node) return;
@@ -1691,6 +1880,15 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
   function killClip(kind, id) {
     var c = ch();
     if (!c) return;
+    if (kind === 'video') {
+      const node=(c.nodes||[]).find(n=>String(n.id)===String(id));
+      if(!node)return;
+      delete node.videoId;delete node.videoUrl;delete node.videoLane;
+      storyData.manualEdits=true;
+      renderStoryEditor();
+      try { window.persistStory(false); } catch (e) { }
+      return;
+    }
     if (kind === 'node') {
       if (typeof window.removeStoryNode === 'function') window.removeStoryNode(id);
       return;
@@ -1729,6 +1927,7 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
     var c = ch();
     if (!c) return;
     SceneNodes.sync(storyData);
+    if((c.nodes||[]).some(n=>(n.videoId||n.videoUrl)&&n.videoLane==null)) TimelineLanes.repair(c);
     if(!keepEmpty) TimelineLanes.compact(c);
     sortNodesByTimeline(c);
     var meta = document.getElementById('tsTitleMeta');
@@ -1779,9 +1978,15 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
       var isStart = col === x.start;
       var meta = KIND_META[x.kind];
       var body = '', btns = '';
+      if (x.kind === 'video') {
+        const n=x.ref;
+        body='<i class="k">'+meta.icon+'</i><b>CG 视频</b><span class="tx">'+esc(n.title||n.speaker||'所属剧情：'+nodeTypeName(n.type))+'</span>';
+        btns='<button type="button" class="x" data-kill="video|'+esc(n.id)+'" title="仅移除视频，保留剧情文本">×</button>';
+        return '<div class="clip video" draggable="false" data-clip="video|'+esc(n.id)+'" title="双击替换视频；视频随所属剧情幕播放">'+body+btns+'</div>';
+      }
       if (x.kind === 'node') {
         var n = x.ref;
-        var speaker = (n.videoId?'▶ CG · ':'')+(n.speaker || nodeTypeName(n.type));
+        var speaker = n.speaker || nodeTypeName(n.type);
         var text = (n.text || n.title || '').replace(/\s+/g, ' ');
         body = '<i class="k">' + meta.icon + '</i><b>' + esc(speaker) + '</b><span class="tx">' + esc(text.slice(0, 30)) + '</span>';
         btns = '<button type="button" class="ed" data-node="' + esc(n.id) + '" title="编辑文本">✎</button>' +
@@ -1816,7 +2021,7 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
     // 不折叠超过 4 个的片段：每个节点都必须有独立可拖拽的命中区域。
     return here.map(x=>{
       const html=oneClip(x);
-      if(!visualTracks[x.kind]) return html;
+      if(!visualTracks[x.kind] && x.kind!=='bgm' && x.kind!=='sfx') return html;
       const left=col===x.start, right=col===x.start+x.dur-1;
       const handle=(edge,label)=>`<button type="button" class="range-edge" data-edge="${edge}" title="拖动调整${label}，点击编辑范围" aria-label="调整${label}"></button>`;
       const edges=(left?handle('start','起始幕'):'')+(right?handle('end','结束幕'):'');

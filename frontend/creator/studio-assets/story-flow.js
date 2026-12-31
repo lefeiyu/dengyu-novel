@@ -127,10 +127,13 @@ const StoryFlow=(()=>{
         const start=+item.startIndex||0, stop=start+length(item);
         const l=Math.max(b.offset,start), r=Math.min(b.offset+b.length,stop);
         if(r<=l) continue;
-        // A legacy layer may span a fork. Split its time only, keep its asset
-        // and scene-node references. Audio events trigger only at their start.
+        // Split timing without losing asset, scene-node or audio identity.
+        // Playback uses the stable audio identity to avoid restarting at blocks.
         const part={...item,startIndex:l-b.offset};
-        if(start<b.offset && ['bgmTracks','sfxTracks'].includes(key)) part.flowContinuation=true;
+        if(['bgmTracks','sfxTracks'].includes(key)) {
+          if(start<b.offset) part.flowContinuation=true;
+          part.flowAudioId=item.flowAudioId||item.id||item.url;
+        }
         if(item.duration!=null||r-l!==1) part.duration=r-l;
         if(used.has(item)) part.id=id();
         used.add(item);

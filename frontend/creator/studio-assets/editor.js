@@ -236,6 +236,7 @@ const Studio = (() => {
           if(!media.videoWidth || !Number.isFinite(media.duration)) return $('studioError').textContent='视频未就绪，请先预览并确认浏览器支持此编码';
           n.videoId=item.id;
           n.source_type='author_edited';
+          TimelineLanes.place(chapter(),n,'video');
         }else{
           try { await media.decode(); } catch { return $('studioError').textContent='无法解码该图片'; }
           const stage=$('tsStage');

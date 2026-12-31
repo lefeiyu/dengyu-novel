@@ -28,7 +28,7 @@ def number(value, limit):
 
 
 def publish_audio(data, chapter, work_id, files):
-    # Only events at reachable beats can be requested. Token mapping stays server-side.
+    # Publish ranges, not just triggers. Only reachable beats may resolve files.
     beats = {n.get("timelineCol", i) for i, n in enumerate(chapter["nodes"]) if n.get("type")}
     for key in ("bgmTracks", "sfxTracks"):
         music = key == "bgmTracks"
@@ -36,17 +36,24 @@ def publish_audio(data, chapter, work_id, files):
         if not isinstance(tracks, list):
             raise HTTPException(400, "音轨格式不正确")
         for track in tracks:
-            # Split clips reserve lanes across blocks without restarting audio.
-            if isinstance(track, dict) and track.get("flowContinuation") is True:
-                continue
             try:
                 start = number(track.get("startIndex", 0), 2**31 - 1)
+                duration = number(track.get("duration", 1), 2**31 - 1)
                 action = track.get("action", "play")
-                if not start.is_integer() or action not in (("play", "stop") if music else ("play",)):
+                if (not start.is_integer() or not duration.is_integer() or duration < 1
+                        or action not in (("play", "stop") if music else ("play",))):
                     raise ValueError
-                event = dict(startIndex=int(start), action=action)
+                start, duration = int(start), int(duration)
+                if action == "stop":
+                    duration = 1
+                covered = start in beats if action == "stop" else any(
+                    start <= beat < start + duration for beat in beats)
+                event = dict(startIndex=start, duration=duration, action=action)
                 if isinstance(track.get('sceneNodeId'), str):
                     event['sceneNodeId'] = track['sceneNodeId']
+                identity = track.get("flowAudioId") or track.get("id")
+                if identity is not None:
+                    event["clipId"] = str(identity)
                 if music:
                     event.update(fadeMs=number(track.get("fadeMs", 0), 10000),
                                  loop=track.get("loop") is not False)
@@ -58,10 +65,10 @@ def publish_audio(data, chapter, work_id, files):
                     filename = url.removeprefix("/uploads/audio/")
                     if not audio_path(filename):
                         raise ValueError
-                    if start in beats:
+                    if covered:
                         token = files.setdefault(filename, uuid4().hex)
                         event["url"] = f"/api/reader/works/{work_id}/audio/{token}"
             except (ValueError, TypeError, AttributeError, OverflowError):
                 raise HTTPException(400, "请检查音轨参数及音频文件，缺失的素材请重新上传")
-            if start in beats:
+            if covered:
                 chapter.setdefault(key, []).append(event)

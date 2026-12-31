@@ -16,6 +16,7 @@ class Clip:
     end: int  # exclusive
     lane: int
     explicit: bool
+    video: bool = False
 
     def position(self):
         return self.start, self.end, self.lane
@@ -30,7 +31,12 @@ def clips(chapter, generated=False):
             length = 1 if node else max(1, int(ref.get('duration') or 1))
             explicit = ref.get('lane') not in (None, '') and int(ref['lane']) >= 0
             lane = int(ref['lane']) if explicit else (0 if generated else fallback)
-            yield Clip((key, str(ref.get('id') or i)), ref, start, start+length, lane, explicit)
+            identity = str(ref.get('id') or i)
+            yield Clip((key, identity), ref, start, start+length, lane, explicit)
+            if node and (ref.get('videoId') or ref.get('videoUrl')):
+                explicit = ref.get('videoLane') not in (None, '') and int(ref['videoLane']) >= 0
+                lane = int(ref['videoLane']) if explicit else (0 if generated else fallback)
+                yield Clip((key, identity+'::video'), ref, start, start+1, lane, explicit, True)
 
 
 def repair_lanes(chapters, previous=(), *, generated=False):
@@ -63,9 +69,9 @@ def repair_lanes(chapters, previous=(), *, generated=False):
             occupied[lane].append((x.start, x.end))
             x.lane = lane
         for x in objects:
-            before = int(x.ref['lane']) if x.explicit else DEFAULTS[x.key[0]]
+            before = int(x.ref['videoLane' if x.video else 'lane']) if x.explicit else DEFAULTS[x.key[0]]
             if x.lane != before or (generated and not x.explicit):
-                x.ref['lane'] = x.lane
+                x.ref['videoLane' if x.video else 'lane'] = x.lane
                 chapter['laneCount'] = max(int(chapter.get('laneCount') or 0), x.lane+1)
                 changed += 1
     return changed

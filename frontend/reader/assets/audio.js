@@ -47,6 +47,7 @@ class StoryAudio {
   }
 
   remove(voice) {
+    if (voice === this.music) this.music = null;
     this.active.delete(voice);
     cancelAnimationFrame(voice.frame);
     voice.el.onended = voice.el.onerror = null;
@@ -94,9 +95,10 @@ class StoryAudio {
     this.update();
   }
 
-  create(event, kind, seconds = 0) {
+  create(event, kind, seconds = 0, track = 0) {
     const el = new Audio(event.url);
-    const voice = { el, kind, gain: event.fadeMs ? 0 : event.volume, url: event.url };
+    const voice = { el, kind, gain: event.fadeMs ? 0 : event.volume, url: event.url,
+      track, key: audioClipKey(event, track) };
     this.active.add(voice);
     el.loop = kind === "music" && event.loop;
     if (seconds > 0) el.currentTime = seconds;
@@ -119,6 +121,7 @@ class StoryAudio {
     if (event.action === "stop") return;
     const voice = this.music ??= this.create(event, "music", seconds);
     voice.track = track;
+    voice.key = audioClipKey(event, track);
     voice.el.loop = event.loop;
     this.fade(voice, event.volume, event.fadeMs);
   }
@@ -131,22 +134,40 @@ class StoryAudio {
     if (beat === this.beat) return;
     this.beat = beat;
     this.notice = "";
-    const tracks = ch.bgmTracks || [];
-    const shown=event=>SceneNodes.shown(ch,event,ch.nodes[index]);
-    if(this.music && tracks[this.music.track] && !shown(tracks[this.music.track])) this.reset();
+    const node = ch.nodes[index], tracks = ch.bgmTracks || [];
+    const shown = event => SceneNodes.shown(ch, event, node);
+    const active = tracks.map((event, i) => ({event, i, key: audioClipKey(event, i)}))
+      .filter(({event}) => activeTracks([event], beat).length && shown(event));
+    const stopped = active.some(({event}) => event.action === "stop" && Number(event.startIndex) === beat);
+    const selected = stopped ? null : active.filter(({event}) => event.action !== "stop").at(-1);
+    if (this.music && (!selected || this.music.url !== selected.event.url)) {
+      const current = this.music;
+      this.music = null;
+      this.fade(current, 0, tracks[current.track]?.fadeMs || 0, true);
+    }
+    const effects = (ch.sfxTracks || []).map((event, i) => ({event, i, key: audioClipKey(event, i)}))
+      .filter(({event}) => activeTracks([event], beat).length && shown(event));
+    const effectKeys = new Set(effects.map(item => item.key));
+    for (const voice of [...this.active]) {
+      if (voice.kind === "effect" && !effectKeys.has(voice.key)) this.remove(voice);
+    }
     if (saved) {
-      const cue = saved.audio;
-      if (cue && tracks[cue.track] && shown(tracks[cue.track])) this.change(tracks[cue.track], cue.track, cue.seconds);
+      if (selected) {
+        const cue = saved.audio, previous = cue && tracks[cue.track];
+        const seconds = previous && audioClipKey(previous, cue.track) === selected.key ? cue.seconds : 0;
+        this.change(selected.event, selected.i, seconds);
+      }
       return;
     }
-    for (const v of this.active) {
-      if (v.blocked && v.kind === "effect") this.remove(v);
+    if (selected && (!this.music || this.music.key !== selected.key)) {
+      this.change(selected.event, selected.i);
+    } else if (selected && this.music) {
+      this.music.track = selected.i;
+      this.music.el.loop = selected.event.loop;
     }
-    tracks.forEach((event, i) => {
-      if (event.startIndex === beat && shown(event)) this.change(event, i);
-    });
-    for (const event of ch.sfxTracks || []) {
-      if (event.startIndex === beat && shown(event)) this.create(event, "effect");
+    for (const item of effects) {
+      if (![...this.active].some(voice => voice.kind === "effect" && voice.key === item.key))
+        this.create(item.event, "effect", 0, item.i);
     }
   }
 

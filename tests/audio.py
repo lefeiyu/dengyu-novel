@@ -24,8 +24,8 @@ def check_audio(browser, api, creator, reader, work, public, scene_id):
     nodes[-1]["type"] = "end"
     ch = dict(title="渡口 · 风声", nodes=nodes, timelineColumnCount=8,
               backgroundTracks=[dict(startIndex=2, duration=6, assetId=scene_id)],
-              bgmTracks=[dict(startIndex=2, url=first, volume=.6, loop=True, fadeMs=150),
-                         dict(startIndex=4, url=second, volume=.4, loop=False, fadeMs=200),
+              bgmTracks=[dict(startIndex=2, duration=2, url=first, volume=.6, loop=True, fadeMs=150),
+                         dict(startIndex=4, duration=3, url=second, volume=.4, loop=False, fadeMs=200),
                          dict(startIndex=7, action="stop", fadeMs=200)],
               sfxTracks=[dict(startIndex=2, url=second, volume=.3), dict(startIndex=4, url=first, volume=0)])
     story = dict(chapters=[ch], characters=[])
@@ -38,6 +38,7 @@ def check_audio(browser, api, creator, reader, work, public, scene_id):
     result = api.get(public)
     assert "_audio" not in result.text() and "/uploads/" not in result.text()
     book = result.json()
+    assert book["chapters"][0]["bgmTracks"][0]["duration"] == 2
     url = reader + book["chapters"][0]["bgmTracks"][0]["url"]
     partial = api.get(url, headers={"Range":"bytes=0-3"})
     assert partial.status == 206 and partial.body() == b"RIFF"
@@ -87,6 +88,9 @@ def check_audio(browser, api, creator, reader, work, public, scene_id):
         click("上桥")
         page.wait_for_function("sound.music.track === 1 && sound.music.el.volume === .2 && firstVoice.el.paused")
         assert page.evaluate("!sound.music.el.loop && [...sound.active].some(v=>v.el.volume === 0)")
+        page.evaluate("window.secondVoice = sound.music")
+        click("继续 →")
+        assert page.evaluate("sound.music === secondVoice && sound.music.track === 1 && !firstVoice.el.paused")
         click("← 详情")
         assert page.evaluate("!sound.active.size")
         click("读取存档")
@@ -105,12 +109,12 @@ def check_audio(browser, api, creator, reader, work, public, scene_id):
         page.evaluate("delete document.hidden; document.dispatchEvent(new Event('visibilitychange'))")
         page.wait_for_function("sound.music && !sound.music.el.paused")
         click("乘船")
-        assert page.evaluate("sound.active.size === 1 && sound.music.track === 0")
+        page.wait_for_function("!sound.music && !sound.active.size")
         page.reload()
         page.locator(".card").first.click()
         click("继续阅读")
         page.evaluate("window.sound = document.querySelector('.stage').sound")
-        page.wait_for_function("sound.music.track === 0 && sound.music.el.currentTime > .2")
+        page.wait_for_function("!sound.music && !sound.active.size")
         click("继续 →")
         page.wait_for_function("!sound.music && !sound.active.size")
         page.route("**/audio/*", lambda route: route.fulfill(body=b"broken", content_type="audio/wav"))

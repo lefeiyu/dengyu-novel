@@ -12,10 +12,17 @@ const TimelineLanes = (() => {
       if(!all && (kind==='cg'||kind==='effect')) continue;
       (chapter[key]||[]).forEach((ref,i)=>{
         const node=kind==='node';
-        const explicit=ref.lane!=null && ref.lane!=='' && Number.isInteger(+ref.lane) && +ref.lane>=0;
-        result.push({kind,ref,id:ref.id,explicit,lane:explicit?+ref.lane:fallback,
-          start:node?timelineBeat(ref,i):Math.max(0,+ref.startIndex||0),
-          dur:node?1:Math.max(1,+ref.duration||1)});
+        const start=node?timelineBeat(ref,i):Math.max(0,+ref.startIndex||0);
+        const dur=node?1:Math.max(1,+ref.duration||1);
+        function push(clipKind,laneKey) {
+          const value=ref[laneKey];
+          const explicit=value!=null && value!=='' && Number.isInteger(+value) && +value>=0;
+          result.push({kind:clipKind,ref,id:ref.id,explicit,lane:explicit?+value:fallback,start,dur});
+        }
+        push(kind,'lane');
+        // A CG belongs to its story beat at runtime, but is a separate clip in
+        // the editor. Its independent lane never moves the dialogue's lane.
+        if(node && (ref.videoId || ref.videoUrl)) push('video','videoLane');
       });
     }
     return result;
@@ -28,26 +35,27 @@ const TimelineLanes = (() => {
   function freeLane(target, occupied) {
     const blocked=new Set();
     for(const other of occupied) {
-      if(other.ref!==target.ref && overlaps(target,other)) blocked.add(other.lane);
+      if(other!==target && overlaps(target,other)) blocked.add(other.lane);
     }
     let lane=target.lane;
     while(blocked.has(lane)) lane++;
     return lane;
   }
   function assign(c,clip,lane) {
-    clip.ref.lane=clip.lane=lane;
+    clip.ref[clip.kind==='video'?'videoLane':'lane']=clip.lane=lane;
     c.laneCount=Math.max(+c.laneCount||0,lane+1);
   }
-  function place(c,ref) {
+  function place(c,ref,kind) {
     const all=clips(c,true);
-    const target=all.find(x=>x.ref===ref);
-    assign(c,target,freeLane(target,all));
+    const target=all.find(x=>x.ref===ref&&(!kind||x.kind===kind));
+    if(target) assign(c,target,freeLane(target,all));
   }
   // Pin the drop. Each affected lane pushes only overlapping original
   // occupants one row down, using their entire spans for the next step.
-  function drop(c,ref) {
+  function drop(c,ref,kind) {
     const all=clips(c,true);
-    const target=all.find(x=>x.ref===ref);
+    const target=all.find(x=>x.ref===ref&&(!kind||x.kind===kind));
+    if(!target) return;
     const rows=new Map();
     for(const clip of all) {
       if(clip===target || clip.lane<target.lane) continue;
@@ -82,7 +90,7 @@ const TimelineLanes = (() => {
     const rows=new Map(used.map((lane,i)=>[lane,i]));
     for(const clip of all) {
       const lane=rows.get(clip.lane);
-      if(lane!==clip.lane) clip.ref.lane=lane;
+      if(lane!==clip.lane) assign(c,clip,lane);
     }
     c.laneCount=Math.max(1,used.length);
   }

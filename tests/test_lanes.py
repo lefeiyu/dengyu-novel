@@ -38,6 +38,15 @@ class TestLanes(TestCase):
                        bgmTracks=[dict(startIndex=0, duration=2)],
                        sfxTracks=[dict(startIndex=1, duration=2)],
                        effectTracks=[dict(startIndex=2)], cgTracks=[dict(startIndex=2)])
-        self.assertEqual(assign_lanes([chapter]), 5)
-        self.assertEqual([x.lane for x in clips(chapter)], [0, 0, 1, 2, 3])
+        self.assertEqual(assign_lanes([chapter]), 6)
+        self.assertEqual([x.lane for x in clips(chapter)], [0, 1, 0, 2, 3, 4])
         self.assertEqual(assign_lanes([chapter]), 0)
+
+    def test_video_and_dialogue_have_independent_lanes(self):
+        chapter = dict(nodes=[dict(id='line', type='dialogue', videoId='movie', timelineCol=1, lane=0)],
+                       backgroundTracks=[dict(id='train', lane=0, startIndex=0, duration=3)])
+        self.assertEqual(repair_lanes([chapter]), 2)
+        node = chapter['nodes'][0]
+        self.assertNotEqual(node['lane'], node['videoLane'])
+        self.assertEqual(len([x for x in clips(chapter) if x.key[0] == 'nodes']), 2)
+        self.assertEqual(repair_lanes([chapter]), 0)

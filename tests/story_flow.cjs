@@ -5,7 +5,7 @@ const assert=require('node:assert/strict');
 const context=vm.createContext({structuredClone});
 for(const name of ['shared/playback','shared/nodes','creator/studio-assets/story-flow'])
   vm.runInContext(fs.readFileSync('frontend/'+name+'.js','utf8'),context);
-const [Flow,Nodes,following,visible]=vm.runInContext('[StoryFlow,SceneNodes,followingIndex,nextVisible]',context);
+const [Flow,Nodes,following,visible,audioKey]=vm.runInContext('[StoryFlow,SceneNodes,followingIndex,nextVisible,audioClipKey]',context);
 function convert(story) {
   const copy=structuredClone(story);
   Nodes.prepare(copy);
@@ -70,6 +70,7 @@ if(process.argv.includes('--roundtrip')){
     const {bgmTracks}=roundtrip({chapters:[c]}).chapters[0];
     assert.equal(bgmTracks.reduce((total,t)=>total+t.duration,0),4);
     assert.equal(bgmTracks.filter(t=>!t.flowContinuation).length,1);
+    assert.equal(new Set(bgmTracks.map(audioKey)).size,1);
   });
   test('stable nested fork, shared destination, split media and unchanged source',()=>{
     const c=chapter(), result=roundtrip({chapters:[c]}).chapters[0];
