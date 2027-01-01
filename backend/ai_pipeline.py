@@ -9,6 +9,8 @@ from typing import Any
 from .lanes import assign_lanes
 from .story_integrity import normalize_story, audit_story
 from . import prompt_taxonomy as taxonomy
+from . import visual_templates as vt
+from . import visual_pipeline as vp
 from .image_engine import (
     image_enabled as image_engine_enabled,
     generate_image as engine_generate_image,
@@ -19,6 +21,8 @@ from .image_engine import (
     character_size as engine_character_size,
     scene_size as engine_scene_size,
     last_cutout_note as engine_cutout_note,
+    cg_asset_limit as image_cg_asset_limit,
+    size_for as engine_size_for,
 )
 
 BASE = Path(__file__).resolve().parent
@@ -310,29 +314,8 @@ def _fill_track_gaps(chapter, character_map, scene_names=None):
                            "startIndex": run_start, "duration": len(node_list) - run_start})
     chapter["backgroundTracks"] = (chapter.get("backgroundTracks") or []) + new_tracks
     chapter["backgroundTracks"].sort(key=lambda t: int(t.get("startIndex") or 0))
-    # 立绘兜底：按台词说话人补角色轨道（同一角色连续出现的节点合并成一段）。
-    tracked = {str(t.get("assetId")) for t in chapter.get("characterTracks") or []}
-    by_name = {}
-    for idx, node in enumerate(node_list):
-        speaker = str(node.get("speaker") or "").strip()
-        if speaker and len(speaker) <= 20:
-            by_name.setdefault(speaker, []).append(idx)
-    for name, indices in by_name.items():
-        cid = character_map.get(name)
-        if not cid or str(cid) in tracked:
-            continue
-        segments, start, prev_idx = [], indices[0], indices[0]
-        for idx in indices[1:]:
-            if idx == prev_idx + 1:
-                prev_idx = idx
-                continue
-            segments.append((start, prev_idx))
-            start = prev_idx = idx
-        segments.append((start, prev_idx))
-        for first, last in segments:
-            chapter["characterTracks"].append({"id": "track_" + uuid.uuid4().hex[:10], "assetId": str(cid),
-                                               "startIndex": first, "duration": last - first + 1})
-        tracked.add(str(cid))
+    # 非 CG 舞台同一时刻只显示当前焦点角色：统一按节点说话人/焦点生成不重叠的居中轨道。
+    chapter["characterTracks"] = vt.build_focus_character_tracks(chapter, character_map)
 
 
 HTML_PATH = Path(__file__).resolve().parents[1] / "frontend" / "creator" / "index.html"
@@ -410,7 +393,7 @@ def _extend_tracks_to_cover(chapter):
 def audit_and_repair_media(db_path, job_id, work_id, chapters, scene_map, character_map,
                            char_records, engine_on, engine_provider,
                            character_prompts, scene_prompts, character_negative,
-                           scene_negative, image_warnings):
+                           scene_negative, image_warnings, template_id='T1'):
     """Agent 6 媒体完整性自检：在出图与落库之间兜住三类致命问题。
 
     A 命名不一致：重算每个节点的场景关联（精确 → 包含 → 2-gram → 更松的 0.3 档），
@@ -465,12 +448,12 @@ def audit_and_repair_media(db_path, job_id, work_id, chapters, scene_map, charac
         for track in chapter.get("characterTracks") or []:
             used_char_ids.add(str(track.get("assetId")))
     with sqlite3.connect(db_path) as conn:
-        scene_rows = conn.execute("SELECT id,name,file_name FROM scenes WHERE work_id=?", (work_id,)).fetchall()
+        scene_rows = conn.execute("SELECT id,name,file_name FROM scenes WHERE work_id=? AND category!='关键CG'", (work_id,)).fetchall()
         missing_scenes = [(str(sid), nm) for sid, nm, fn in scene_rows
                           if not fn and (not used_scene_ids or str(sid) in used_scene_ids)]
-        char_rows = conn.execute("SELECT id,name,portrait_url FROM work_characters WHERE work_id=?", (work_id,)).fetchall()
-        missing_chars = [(str(cid), nm) for cid, nm, url in char_rows
-                         if not url and (not used_char_ids or str(cid) in used_char_ids)]
+        # 此时 work_characters 尚未写入（在 Agent 6 之后才 INSERT），必须直接检查内存中的 char_records。
+        missing_chars = [(str(rec['id']), rec.get('name', '')) for rec in char_records
+                         if not rec.get('portrait') and (not used_char_ids or str(rec['id']) in used_char_ids)]
     report["scene_images_missing"] = len(missing_scenes)
     report["character_images_missing"] = len(missing_chars)
     jobs = [("scene", sid, nm) for sid, nm in missing_scenes] + [("character", cid, nm) for cid, nm in missing_chars]
@@ -483,13 +466,15 @@ def audit_and_repair_media(db_path, job_id, work_id, chapters, scene_map, charac
         for i, (kind, asset_id, name) in enumerate(jobs):
             prompt = (scene_prompts.get(name) if kind == "scene" else character_prompts.get(name)) or ""
             if not prompt:
-                prompt = (f'anime visual novel background illustration, scenery, no humans, wide shot, detailed environment, location: {name}'
+                p_lang = 'en' if engine_provider == 'local_comfyui' else 'zh'
+                prompt = (vt.build_background_prompt(template_id, {'name': name}, {}, lang=p_lang)[0]
                           if kind == "scene"
-                          else f'visual novel character sprite, 1 character, full body, standing, plain white background, detailed face, clean lineart, character: {name}')
+                          else vt.build_character_prompt(template_id, {'name': name, 'appearance': ''}, None, lang=p_lang))
             try:
                 url = image_generate(prompt, name, kind=kind,
                                      transparent=(kind == "character" and engine_provider != "local_comfyui"),
-                                     negative=(scene_negative.get(name, "") if kind == "scene" else character_negative.get(name, "")))
+                                     negative=(scene_negative.get(name, "") if kind == "scene" else character_negative.get(name, "")),
+                                     template_id=template_id)
                 if not url:
                     raise RuntimeError("图片引擎返回空结果")
                 with sqlite3.connect(db_path) as conn:
@@ -536,17 +521,17 @@ def audit_and_repair_media(db_path, job_id, work_id, chapters, scene_map, charac
 
 
 def image_generate(prompt: str, name: str, kind: str = 'scene', transparent: bool = False,
-                   negative: str = '') -> str:
-    """把提示词交给当前图片引擎（默认本机 ComfyUI）并返回素材库 URL。"""
+                   negative: str = '', template_id: str = '') -> str:
+    """出图前过视觉模板硬约束闸门，再交给当前图片引擎（ComfyUI / Seedream）。"""
     if not image_engine_enabled():
         return ''
+    tid = template_id or 'T1'
     try:
-        engine_prompt = engine_build_prompt(kind, prompt)
+        engine_prompt, engine_negative = vt.finalize_prompt(
+            kind, prompt, tid, negative=negative, provider=image_provider())
         return engine_generate_image(
-            engine_prompt,
-            kind,
-            transparent=transparent,
-            negative_prompt=negative or engine_default_negative(kind),
+            engine_prompt, kind, transparent=transparent,
+            negative_prompt=engine_negative, template_id=tid,
         )
     except Exception as e:
         raise RuntimeError(f'{name} 图片生成失败：{str(e)[:200]}')
@@ -706,11 +691,11 @@ def run_pipeline(db_path: Path, job_id: str, work_id: int, options: dict):
         log_step(db_path,job_id,'agent1','Agent 1 正在阅读原著、提取人物和世界观',10)
         extracts=[]
         for idx,ch in enumerate(chapters):
-            prompt=f'''请分析下面这段中文小说，严格只提取原文明确支持的信息，不要猜测。输出 JSON：{{"characters":[{{"name":"","role":"","age":"","pronouns":"","appearance":"","personality":"","background":"","goals":"","secrets":"","relations":[{{"target":"","relation":""}}],"voice":"","sample_lines":[""],"evidence":[{{"quote":"原文短句","chapter":"{ch['title']}"}}]}}],"locations":[{{"name":"","description":"","visual_features":"","time_or_weather":""}}],"events":[{{"event":"","cause":"","result":"","characters":[],"chapter":"{ch['title']}"}}],"summary":""}}\n章节：{ch['title']}\n正文：\n{ch['text']}'''
+            prompt='''请分析下面这段中文小说，严格只提取原文明确支持的信息，不要猜测。输出 JSON：{"characters":[{"name":"","role":"","age":"","pronouns":"","appearance":"","personality":"","background":"","goals":"","secrets":"","relations":[{"target":"","relation":""}],"voice":"","voice_profile":{"speech_length":"","vocabulary":"","address_forms":[],"avoid_words":[],"signature_action":""},"sample_lines":[""],"evidence":[{"quote":"原文短句","chapter":"__CH_TITLE__"}]}],"locations":[{"name":"","description":"","visual_features":"","time_or_weather":"","era_or_architecture":""}],"events":[{"event":"","cause":"","result":"","characters":[],"chapter":"__CH_TITLE__"}],"summary":"","era":"故事发生的时代/朝代/年代","region":"地域/国家/城市"}\n章节：__CH_TITLE__\n正文：\n__CH_TEXT__'''.replace('__CH_TITLE__', ch['title']).replace('__CH_TEXT__', ch['text'])
             data=parse_json(call_llm('story','你是严谨的长篇小说分析师。只输出 JSON，不编造。',prompt))
             extracts.append(data)
             update_job(db_path,job_id,stage='agent1',progress=10+int(18*(idx+1)/len(chapters)),message=f'Agent 1 正在分析原著（{idx+1}/{len(chapters)}）')
-        merged_prompt='请合并以下分段分析，去重并统一人物/地点名称。保留证据出处。输出 JSON：{"characters":[],"locations":[],"events":[],"world_rules":[],"timeline":[],"overall_summary":"","style_guide":""}。不得新增原文没有的信息。\n'+json.dumps(extracts,ensure_ascii=False)
+        merged_prompt='请合并以下分段分析，去重并统一人物/地点名称。保留证据出处。输出 JSON：{"characters":[],"locations":[],"events":[],"world_rules":[],"timeline":[],"overall_summary":"","era":"","region":"","setting":"","tone":"","summary":"","style_guide":""}。不得新增原文没有的信息。\n'+json.dumps(extracts,ensure_ascii=False)
         bible=parse_json(call_llm('story','你是小说资料库整理师。必须依据输入数据去重，未知字段留空。',merged_prompt))
         characters=bible.get('characters',[])[:40]; locations=bible.get('locations',[])[:30]
         if not characters:
@@ -721,6 +706,13 @@ def run_pipeline(db_path: Path, job_id: str, work_id: int, options: dict):
                 bible=retry_bible
                 characters=bible.get('characters',[])[:40]; locations=bible.get('locations',[])[:30]
 
+        # 视觉生产模板在剧本改编前锁定：同一作品只锁一套 T1/T2/T3，之后任何 Agent 不得混搭画风。
+        template_id, template_reason = vt.choose_template(options, work, chr(10).join(c['text'] for c in chapters[:3]), bible)
+        t_conf = vt.get_template(template_id)
+        t_style = (t_conf.get('style') or {}).get('style_block_zh') or vt._style_pair(template_id)[0]
+        options['resolved_template_id'] = template_id
+        log_step(db_path,job_id,'agent2_outline',f'已锁定视觉模板 {template_id}（{t_conf.get("name_zh", template_id)}）：半身母版 2:3 头到胯、舞台高 93%、单人焦点居中、全作品统一画风与色板',30)
+
         # Agent 2: screenplay-first adaptation (outline -> scene plan -> playable script).
         # The model must not simply segment and relabel the source prose.
         log_step(db_path,job_id,'agent2_outline','Agent 2A 正在提取剧情骨架',34)
@@ -730,12 +722,13 @@ def run_pipeline(db_path: Path, job_id: str, work_id: int, options: dict):
             adapt_rule={'faithful':'严格忠于原著：不得改变关键事件、人物身份、动机、因果和结局；允许压缩描写、调整叙事媒介，但不得编造改变事实的情节。互动只允许在不改变原著结果的前提下提供观察/态度选择。',
                         'light':'保留原著主线、人物动机和结局；可增加少量有反馈的互动支线，但不得覆盖原著关键事实。',
                         'deep':'保留原著核心事件和人物弧光；可扩展支线与结局，但每项新增内容必须明确标记为 AI 创作。'}.get(options.get('adaptation','faithful'),'严格忠于原著。')
+            spack = vp.script_prompt_pack(template_id, bible, characters, adapt_rule)
             # Pass A: extract only dramatic beats. This is not a prose summary.
             outline_prompt=f'''你是影视/互动叙事的「剧情总编」。阅读原著后，只提取可被演出的剧情骨架，不要改写原文。
 输出严格 JSON：{{"chapter_title":"{ch['title']}","logline":"一句话概括本章戏剧冲突","events":[{{"event_id":"E1","order":1,"event":"发生了什么（客观事实）","cause":"原因","consequence":"结果/悬念","characters":["人物名"],"location":"地点","must_preserve":true,"source_evidence":"原文短引，最多40字"}}],"character_arcs":[{{"character":"","goal":"","tactic":"","emotional_turn":""}}],"mysteries":["本章建立但未解答的悬念"],"facts_not_to_invent":["不可擅自补充的事实"]}}。
 规则：1. 按因果而非段落顺序归纳；2. 合并重复描写；3. 不要把天气、衣服、家具等细节当成独立剧情事件，除非它推动冲突；4. 不新增原文没有的身份、动机、对白和结果；5. 事件通常 5-12 个，按本章实际复杂度决定，不要凑数。
 改编约束：{adapt_rule}
-章节：{ch['title']}\n原著：\n{ch['text']}'''
+章节：{ch['title']}\n原著：\n{ch['text']}''' + spack['outline_extra']
             outline=parse_json(call_llm('writer','你是严谨的影视剧情总编。只输出 JSON，不得把原文段落复制成事件。',outline_prompt,0.15), stage=f'Agent 2A 剧情骨架：{ch["title"]}')
             events=outline.get('events',[])
             if not events: raise RuntimeError(f'章节「{ch["title"]}」未能提取剧情骨架')
@@ -746,267 +739,259 @@ def run_pipeline(db_path: Path, job_id: str, work_id: int, options: dict):
 输出严格 JSON：{{"scenes":[{{"scene_id":"S1","order":1,"location":"具体地点","time":"时间/天气（原文有才写）","purpose":"本场戏的戏剧目的","event_ids":["E1"],"cast":["人物"],"opening_image":"开场画面，具体可绘制","actions":["可被画面表现的动作"],"dialogue_beats":["谁需要对谁说什么（只概述，不编造原句）"],"essential_information":["玩家必须知道的信息，尽量通过对白/道具/画面传达"],"compress_or_omit":["可以省略或压缩的重复说明"],"exit_hook":"场景结束时留下的悬念/转场"}}]}}。
 规则：场景按地点/时间/戏剧目标变化切分，不按原文段落机械切分；一个场景围绕一个主要冲突；重要事件不能遗漏；不要把人物档案、组织百科、地理介绍整段塞进旁白；能通过背景、人物动作、道具表达的信息不要用旁白解释。场景数量按实际决定，不要为了数量拆碎。
 剧情骨架：{json.dumps(outline,ensure_ascii=False)}
-原著全文（仅用于核对事实）：\n{ch['text']}'''
+原著全文（仅用于核对事实）：\n{ch['text']}''' + spack['scene_rules']
             scene_plan=parse_json(call_llm('writer','你是成熟视觉小说的分场编剧。输出可执行的分场计划，拒绝文学段落搬运。',scene_prompt,0.2), stage=f'Agent 2B 场景分场：{ch["title"]}')
             scenes=scene_plan.get('scenes',[])
             if not scenes: raise RuntimeError(f'章节「{ch["title"]}」未能生成场景计划')
             update_job(db_path,job_id,stage='agent2_script',progress=40+int(5*(idx+1)/len(chapters)),message=f'Agent 2B 已完成分场设计（{idx+1}/{len(chapters)}）')
 
             # Pass C: write the playable visual-novel screenplay.
-            script_prompt=f'''你是资深视觉小说主编剧。请把「剧情骨架 + 分场计划」写成可直接游玩的互动小说剧本，而不是小说摘要或原文切片。
-输出严格 JSON：{{"title":"{ch['title']}","nodes":[{{"id":"n1","type":"scene|narration|dialogue|choice|ending","title":"短标题","speaker":"角色名或空","text":"屏幕上实际呈现的短文本","scene_name":"地点名","source_quote":"支持该节点的原文短引（最多50字）","source_type":"novel|adaptation|ai_interaction","scene_id":"S1","beat_id":"E1","function":"establish|action|dialogue|reveal|choice|transition|cliffhanger","direction":{{"position":"left|center|right","expression":"neutral|happy|sad|angry|surprised|worried","action":"短动作","background":"地点","transition":"fade|cut|none","music_mood":"","sfx":""}},"choices":[{{"id":"c1","text":"玩家选择","targetId":"目标节点ID","conditions":{{"requiresFlags":[],"forbiddenFlags":[]}},"effects":{{"setFlags":[],"clearFlags":[]}}}}]}}]}}。
-必须遵守：
-A. 旁白：每个旁白节点原则上不超过45个汉字；一个场景最多2条旁白。只交代无法由画面/对白表达的必要信息。禁止复制大段环境、服装、地理、组织背景介绍；详细设定留在世界观/人物资料里。
-B. 画面优先：动作、表情、视线、道具、空间关系写进 direction，不要用旁白讲述画面已经能看见的内容。scene 节点用于场景切换/建立画面，text 可以为空或一句极短提示。
-C. 对白：保留推动冲突、揭示人物关系、制造悬念的关键原著对白。不要把叙述句伪造成角色说过的话。允许对原著对白做轻微口语整理，但不能改变语义；改写对白 source_type=adaptation。
-D. 内心独白：只在原文明确存在主角心理活动时使用，短句化；不得把整段世界观说明伪装成内心独白。
-E. 节奏：每个节点只承载一个动作、一个信息点或一句发言。长演讲可以按语义拆成多个 dialogue 节点，但不要机械切句。通常每场 3-8 个节点，按戏剧需要决定；不要为了达到节点数填充内容。
-F. 互动：没有真正可供玩家决定的时刻就不要硬塞 choice。忠于原著模式下，选项只能改变观察重点/态度/短暂反馈，不得改变关键事件。每个选项必须有独立的后续反馈节点（至少一个不同节点），不能所有选项直接指向同一个完全相同的后续台词；允许反馈后再汇合。可用 effects.setFlags / effects.clearFlags 设置剧情状态，可用 conditions.requiresFlags / conditions.forbiddenFlags 控制选项可见条件；Flag 使用简短稳定的英文 snake_case 名称。所有 targetId 必须存在。选择节点 text 写简短问题，不要把大段旁白放在 choice 节点里。
-G. 事实：关键事件全部来自原著；新增内容标 source_type=ai_interaction；基于原著压缩或重新组织的表达标 adaptation；直接保留的原著内容标 novel。source_quote 必须是原文中真实存在的短引。
-H. 结尾：保留本章真实悬念/转折，不擅自制造新结局。节点数量按分场计划合理生成，不再使用固定 8-25 的硬性凑数要求。
-改编模式：{adapt_rule}
-剧情骨架：{json.dumps(outline,ensure_ascii=False)}
-分场计划：{json.dumps(scene_plan,ensure_ascii=False)}
-人物资料：{json.dumps(characters,ensure_ascii=False)[:9000]}
-原著全文（用于核实，不得照搬）：\n{ch['text']}'''
-            out_data=parse_json(call_llm('writer','你是优秀的互动视觉小说编剧。你必须重写成剧本，不是段落切片器。只输出 JSON。',script_prompt,0.25), stage=f'Agent 2C 视觉剧本编写：{ch["title"]}')
-            nodes=out_data.get('nodes',[])
-            if not nodes: raise RuntimeError(f'章节「{ch["title"]}」没有生成可玩剧本节点')
-            # Normalize ids and references before validation.
+            script_prompt = (spack['script_rules_text'] +
+                f'\n章节：{ch["title"]}\n剧情骨架：{json.dumps(outline,ensure_ascii=False)}' +
+                f'\n分场计划：{json.dumps(scene_plan,ensure_ascii=False)}' +
+                f'\n人物资料（含外貌、背景与性格）：{json.dumps(characters,ensure_ascii=False)[:12000]}' +
+                f'\n原著全文（仅用于核实事实与核对 source_quote，不得照搬段落）：\n{ch["text"]}')
+            out_data=parse_json(call_llm('writer', spack['script_system'], script_prompt, 0.25), stage=f'Agent 2C 视觉剧本编写：{ch["title"]}')
+            raw_nodes=out_data.get('nodes',[])
+            if not raw_nodes: raise RuntimeError(f'章节「{ch["title"]}」没有生成可玩剧本节点')
+            nodes, norm_notes = vp.normalize_screenplay(raw_nodes, template_id)
             seen=set()
             for ni,n in enumerate(nodes):
-                n.setdefault('id',f'n{ni+1}');
+                n['id']=str(n.get('id') or f'n{ni+1}')
                 if n['id'] in seen: n['id']=f'n{ni+1}_{uuid.uuid4().hex[:4]}'
                 seen.add(n['id'])
-                n.setdefault('speaker',''); n.setdefault('text',''); n.setdefault('scene_name',''); n.setdefault('sceneId',''); n.setdefault('choices',[])
-                n.setdefault('source_type','adaptation'); n.setdefault('source_quote','')
-                if n.get('type') not in {'scene','narration','dialogue','choice','ending'}: n['type']='narration'
-                n['scene_id']=n.get('scene_id','')
-                if n.get('type')=='choice' and len(n.get('choices',[]))<2:
-                    n['choices']=[]
-                    n['type']='narration'
             ids={n['id'] for n in nodes}
             for n in nodes:
                 for choice in n.get('choices',[]):
                     if choice.get('targetId') not in ids: choice['targetId']=''
-            # Deterministic screenplay QA. Long copied prose and fake choices are release blockers.
-            issues=[]
+                if n.get('type')=='choice' and len(n.get('choices') or [])<2:
+                    n['choices']=[]; n['type']='narration'
+            issues, rhythm_metrics = vp.screenplay_issues(nodes, template_id)
+            blocking=[x for x in issues if x['severity']=='error' or '连续旁白' in x.get('message','') or '多个选项指向同一' in x.get('message','')]
+            if blocking:
+                repair_prompt=(spack['script_rules_text'] +
+                    f'\n请修复以下剧本的结构性问题并保持原著关键事件不丢失。只输出完整 JSON：{{"title":"{ch["title"]}","nodes":[...]}}。' +
+                    f'\nQA 错误：{json.dumps(blocking,ensure_ascii=False)}' +
+                    f'\n剧情骨架：{json.dumps(outline,ensure_ascii=False)}' +
+                    f'\n原剧本：{json.dumps({"nodes":nodes},ensure_ascii=False)}')
+                try:
+                    repaired=parse_json(call_llm('writer', spack['script_system'], repair_prompt, 0.15), stage=f'Agent 2C 修订：{ch["title"]}')
+                    if repaired.get('nodes'):
+                        nodes, extra_notes = vp.normalize_screenplay(repaired['nodes'], template_id)
+                        norm_notes.extend(extra_notes)
+                except Exception as repair_exc:
+                    norm_notes.append(f'剧本修订调用未完成，保留确定性规范化结果：{str(repair_exc)[:120]}')
+            seen=set()
+            for ni,n in enumerate(nodes):
+                n['id']=str(n.get('id') or f'n{ni+1}')
+                if n['id'] in seen: n['id']=f'n{ni+1}_{uuid.uuid4().hex[:4]}'
+                seen.add(n['id'])
+            ids={n['id'] for n in nodes}
             for n in nodes:
-                txt=(n.get('text') or '').strip()
-                if n.get('type')=='narration' and len(txt)>45:
-                    issues.append({'severity':'warning' if len(txt)<=90 else 'error','node_id':n['id'],'message':f'旁白超过建议长度（{len(txt)}字），应压缩或拆成动作/对白/场景演出。'})
-                if n.get('type')=='choice':
-                    targets=[c.get('targetId') for c in n.get('choices',[])]
-                    if any(not t for t in targets): issues.append({'severity':'error','node_id':n['id'],'message':'互动选项存在无效目标节点。'})
-                    if len(set(targets))<len(targets): issues.append({'severity':'warning','node_id':n['id'],'message':'多个选项指向同一节点，请确认是否有不同反馈。'})
-                if n.get('type')=='narration' and len(txt)>55 and n.get('source_quote') and n.get('source_quote') in txt:
-                    issues.append({'severity':'warning','node_id':n['id'],'message':'旁白含原文长句，检查是否只是复制小说。'})
-            # One targeted repair pass if structural screenplay errors remain.
-            if any(x['severity']=='error' for x in issues):
-                repair_prompt=f'''请修复下面剧本中的 QA 错误。重点：旁白超过90字必须压缩，拆分成画面动作/对白/短旁白；选项必须有有效且有差异反馈的目标；不得丢失剧情骨架中的关键事件；不得添加原著未支持的事实。只输出完整 JSON：{{"title":"{ch['title']}","nodes":[...]}}。
-QA 错误：{json.dumps(issues,ensure_ascii=False)}
-剧情骨架：{json.dumps(outline,ensure_ascii=False)}
-原剧本：{json.dumps({'nodes':nodes},ensure_ascii=False)}'''
-                repaired=parse_json(call_llm('writer','你是剧本审查后的修订编剧。只输出 JSON。',repair_prompt,0.15))
-                if repaired.get('nodes'): nodes=repaired['nodes']
-                # normalize ids and invalid targets after repair
-                ids={n.get('id') for n in nodes}
-                for n in nodes:
-                    n.setdefault('id','node_'+uuid.uuid4().hex[:8]); n.setdefault('speaker',''); n.setdefault('text',''); n.setdefault('choices',[]); n.setdefault('scene_name',''); n.setdefault('sceneId',''); n.setdefault('source_type','adaptation'); n.setdefault('source_quote','')
-                    if n.get('type') not in {'scene','narration','dialogue','choice','ending'}: n['type']='narration'
-                    for c in n.get('choices',[]):
-                        if c.get('targetId') not in ids: c['targetId']=''
-            # Re-run concise checks after repair so the editor report reflects the final script.
+                for choice in n.get('choices',[]):
+                    if choice.get('targetId') not in ids: choice['targetId']=''
+            issues, rhythm_metrics = vp.screenplay_issues(nodes, template_id)
             final_long=[{'node_id':n.get('id'),'length':len((n.get('text') or '').strip()),'title':n.get('title','')} for n in nodes if n.get('type')=='narration' and len((n.get('text') or '').strip())>45]
-            final_issues=[]
-            for n in nodes:
-                if n.get('type')=='choice':
-                    targets=[c.get('targetId') for c in n.get('choices',[])]
-                    if any(not t for t in targets): final_issues.append({'severity':'error','node_id':n.get('id'),'message':'互动选项存在无效目标节点。'})
-                    if len(set(targets))<len(targets): final_issues.append({'severity':'warning','node_id':n.get('id'),'message':'多个选项指向同一节点，需人工确认是否有差异反馈。'})
-                if n.get('type')=='narration' and len((n.get('text') or '').strip())>90:
-                    final_issues.append({'severity':'error','node_id':n.get('id'),'message':'旁白仍超过90字，建议人工拆分或压缩。'})
-            issues=final_issues
-            # Save scene plan and source outline for editor-side inspection/revision.
-            game_chapters.append({'id':'chapter_'+uuid.uuid4().hex[:10],'title':out_data.get('title') or ch['title'],'nodes':nodes,'scenePlan':scene_plan.get('scenes',[]),'plotOutline':outline})
-            adaptation_reports.append({'chapter':ch['title'],'scene_count':len(scenes),'event_count':len(events),'node_count':len(nodes),'narration_count':sum(1 for n in nodes if n.get('type')=='narration'),'dialogue_count':sum(1 for n in nodes if n.get('type')=='dialogue'),'choice_count':sum(1 for n in nodes if n.get('type')=='choice'),'long_narrations':final_long,'issues':issues})
-            update_job(db_path,job_id,stage='agent2_script',progress=45+int(10*(idx+1)/len(chapters)),message=f'Agent 2C 已完成剧本编写（{idx+1}/{len(chapters)}）')
+            game_chapters.append({'id':'chapter_'+uuid.uuid4().hex[:10],'title':out_data.get('title') or ch['title'],'nodes':nodes,'scenePlan':scene_plan.get('scenes',[]),'plotOutline':outline,'rhythmMetrics':rhythm_metrics,'scriptNormNotes':norm_notes})
+            adaptation_reports.append({'chapter':ch['title'],'template_id':template_id,'scene_count':len(scenes),'event_count':len(events),'node_count':len(nodes),'narration_count':sum(1 for n in nodes if n.get('type')=='narration'),'dialogue_count':sum(1 for n in nodes if n.get('type')=='dialogue'),'choice_count':sum(1 for n in nodes if n.get('type')=='choice'),'long_narrations':final_long,'rhythm_metrics':rhythm_metrics,'norm_notes':norm_notes,'issues':issues})
+            update_job(db_path,job_id,stage='agent2_script',progress=45+int(10*(idx+1)/len(chapters)),message=f'Agent 2C 已完成模板化剧本编写（{idx+1}/{len(chapters)}，对白均值 {rhythm_metrics["avg_chars_per_dialogue"]} 字）')
 
-        # Agent 3: staging and dialogue polish (handled by the shared DeepSeek model).
-        log_step(db_path,job_id,'agent3','Agent 3 正在设计镜头、人物位置和演出',57)
+        # Agent 3: 镜头与演出润色（不覆盖模板硬约束，不破坏人物声线）
+        log_step(db_path,job_id,'agent3','Agent 3 正在按锁定模板设计镜头、焦点与微表情',57)
+        staging_rules = vp.script_prompt_pack(template_id, bible, characters, '')['staging_rules']
         for ci,chapter in enumerate(game_chapters):
-            compact=[{'id':n['id'],'type':n['type'],'speaker':n['speaker'],'text':n['text'],'scene_name':n.get('scene_name','')} for n in chapter['nodes']]
-            prompt='为这些视觉小说节点补充演出设计。只能使用固定位置 left/center/right，动作使用简短中文；不要改变剧情事实。background 必须从地点清单里原样复制一个名字（清单里都不合适就留空，不要自创新地名）：'+json.dumps([x.get('name','') for x in locations[:30] if x.get('name')],ensure_ascii=False)+'。输出 JSON：{"nodes":[{"id":"原节点id","position":"left|center|right","expression":"neutral|happy|sad|angry|surprised|worried","action":"","background":"","transition":"fade|cut|none","music_mood":"","sfx":"","text":"如需轻微口语润色的完整台词；无修改则原样"}]}\n'+json.dumps(compact,ensure_ascii=False)
-            staging=parse_json(call_llm('director','你是视觉小说导演，输出严格 JSON。',prompt,0.2))
-            stage_map={x.get('id'):x for x in staging.get('nodes',[])}
+            compact=[{'id':n['id'],'type':n['type'],'speaker':n['speaker'],'text':n['text'],'scene_name':n.get('scene_name',''),
+                      'shot':n.get('shot'),'focus':n.get('focus'),'expression':n.get('expression'),'action':n.get('action')} for n in chapter['nodes']]
+            prompt=('为视觉小说节点做演出微调。background 只能从地点清单原样复制（都不合适留空）：' +
+                json.dumps([x.get('name','') for x in locations[:30] if x.get('name')],ensure_ascii=False) +
+                staging_rules +
+                '。输出 JSON：{"nodes":[{"id":"原节点id","shot":"medium","focus":"角色名或空","position":"center","expression":"neutral","action":"","background":"","transition":"fade|cut|none","music_mood":"","sfx":"","text":"原台词或润色后的完整台词"}]}\n' +
+                json.dumps(compact,ensure_ascii=False))
+            try:
+                staging=parse_json(call_llm('director','你是视觉小说演出导演，严格遵守锁定舞台与声线规则。只输出 JSON。',prompt,0.2))
+            except Exception:
+                staging={'nodes':[]}
+            stage_map={x.get('id'):x for x in (staging.get('nodes') or []) if isinstance(x,dict)}
             for node in chapter['nodes']:
-                s=stage_map.get(node['id'],{})
-                node['direction']={k:s.get(k,(node.get('direction') or {}).get(k,'')) for k in ('position','expression','action','background','transition','music_mood','sfx')}
-                if node['type']=='dialogue' and s.get('text'): node['text']=s['text']
+                sd=stage_map.get(node['id'],{})
+                old_d=node.get('direction') or {}
+                expr=sd.get('expression') if sd.get('expression') in vp.EXPRESSIONS else node.get('expression','neutral')
+                shot=sd.get('shot') if sd.get('shot') in vp.SHOTS else node.get('shot','medium')
+                focus=sd.get('focus') if sd.get('focus') is not None else node.get('focus','')
+                action=str(sd.get('action') if sd.get('action') is not None else node.get('action',''))[:30]
+                bg_name=str(sd.get('background') or node.get('scene_name') or '')
+                if bg_name and bg_name not in [x.get('name','') for x in locations[:30]]:
+                    bg_name=str(node.get('scene_name') or '')
+                trans=sd.get('transition') if sd.get('transition') in vp.TRANSITIONS else old_d.get('transition','fade')
+                node['shot'],node['focus'],node['expression'],node['action']=shot,str(focus or ''),expr,action
+                node['direction']={'position':'center','expression':expr,'action':action,'background':bg_name,
+                                   'transition':trans,'music_mood':str(sd.get('music_mood') or old_d.get('music_mood') or ''),
+                                   'sfx':str(sd.get('sfx') or old_d.get('sfx') or ''),'shot':shot,'focus':str(focus or '')}
+                new_text=str(sd.get('text') or '').strip()
+                if node['type']=='dialogue' and new_text and len(new_text)<=60 and new_text!=node['text']:
+                    node['text']=new_text
+                    node['source_type']='adaptation'
+            vp.revalidate_staging(chapter['nodes'], template_id)
 
-        # Agent 4（v12.4）：内容提示词设计师 —— 输出五级分类化生成规格；缺失时回退到旧的美术提示词 Agent。
-        log_step(db_path,job_id,'agent4_prompt','Agent 4（内容提示词设计师）正在按五级分类体系整理图片提示词',62)
-        style=options.get('art_style','日系二次元视觉小说插画，精致线稿，统一色彩体系')
-        char_records=[]
-        image_warnings=[]
-        character_art_prompts={}
-        scene_art_prompts={}
-        character_taxonomy={}
-        scene_taxonomy={}
-        character_specs={}
-        scene_specs={}
-        character_negative={}
-        scene_negative={}
-        art_brief={
-            'style':style,
-            'characters':[{'name':c.get('name',''),'role':c.get('role',''),'appearance':c.get('appearance',''),'personality':c.get('personality',''),'background':c.get('background','')} for c in characters[:12]],
-            'locations':[{'name':loc.get('name',''),'description':loc.get('description',''),'visual_features':loc.get('visual_features',''),'time_or_weather':loc.get('time_or_weather','')} for loc in locations[:12]],
-        }
-        # 本地 SD1.5 只认英文 tag，因此同时保留英文分类拼装；云端 Seedream 用中文说明。
+        # Agent 4（视觉模板 v1.0）：LLM 只提取可观察事实，画风/镜头/比例/光位/色板由锁定模板代码注入。
+        log_step(db_path,job_id,'agent4_prompt',f'Agent 4 正在按锁定模板 {template_id}（{t_conf.get("name_zh")}）提取角色定妆与场景材质事实',62)
+        style = f"{template_id} {t_conf.get('name_zh', '')}｜{t_style}"
         local_engine = image_provider() == 'local_comfyui'
-        background_word = 'plain white background' if local_engine else '透明背景'
-        specs=design_prompt_specs(style,bible,characters[:8],locations[:8])
-        character_art_prompts_en={}
-        character_art_prompts_cn={}
-        character_art_quotes={}
-        scene_art_prompts_en={}
-        scene_art_prompts_cn={}
-        scene_art_quotes={}
-        for name,info in (specs.get('characters') or {}).items():
-            character_specs[name]=info
-            character_art_prompts_en[name]=taxonomy.compose_en('character',info['spec'])
-            character_art_prompts_cn[name]=taxonomy.compose_cn('character',info['spec'])
-            character_art_quotes[name]=info.get('source_quote','')
-            character_taxonomy[name]=taxonomy.breakdown('character',info['spec'])
-            character_negative[name]=taxonomy.negative('character',info.get('must_not_include'))
-        for name,info in (specs.get('backgrounds') or {}).items():
-            scene_specs[name]=info
-            scene_art_prompts_en[name]=taxonomy.compose_en('background',info['spec'])
-            scene_art_prompts_cn[name]=taxonomy.compose_cn('background',info['spec'])
-            scene_art_quotes[name]=info.get('source_quote','')
-            scene_taxonomy[name]=taxonomy.breakdown('background',info['spec'])
-            scene_negative[name]=taxonomy.negative('background',info.get('must_not_include'))
-        if character_taxonomy or scene_taxonomy:
-            cov=[x['coverage']['ratio'] for x in list(character_specs.values())+list(scene_specs.values())]
-            log_step(db_path,job_id,'agent4_prompt',f'Agent 4 完成分类规格：人物 {len(character_taxonomy)} 条、背景 {len(scene_taxonomy)} 条，分类填充度均值 {round(sum(cov)/len(cov),2) if cov else 0}',64)
-        missing_char=[c.get('name') for c in characters[:12] if c.get('name') and c.get('name') not in character_taxonomy]
-        missing_scene=[l.get('name') for l in locations[:12] if l.get('name') and l.get('name') not in scene_taxonomy]
-        art_result={}
-        if missing_char or missing_scene:
-            log_step(db_path,job_id,'agent4','Agent 5 正在为缺失的分类规格补写美术提示词（兜底）',64)
-            fb_prompt=('美术资料：'+json.dumps(art_brief,ensure_ascii=False)+
-                '。请输出 JSON：{"characters":[{"name":"原角色名","source_quote":"原文照抄、支撑外观的短句","prompt":"中文全身立绘提示词，单人、'+background_word+'、全身不裁切、无文字水印","prompt_en":"English danbooru tags: masterpiece, best quality, 1 character, full body, standing, plain white background, no text"}],'
-                '"locations":[{"name":"原地点名","source_quote":"原文照抄、支撑外观的短句","prompt":"中文横向16:9背景提示词，无人、无文字水印","prompt_en":"English tags: masterpiece, best quality, anime background, no humans, wide shot, no text"}]}。每个角色与地点都要对应输出，名称完全一致，prompt_en 只能是英文逗号标签。')
-            art_result=parse_json(call_llm('art','你是视觉小说美术总监。为角色立绘和场景背景编写可直接用于图像生成模型的提示词，必须来自小说原文，不得凭空增补原著没有的身份特征，统一整部作品画风。只输出 JSON。',fb_prompt,0.25))
-        for x in art_result.get('characters',[]) or []:
-            name=x.get('name')
-            if not name: continue
-            character_art_prompts_en.setdefault(name, x.get('prompt_en') or x.get('prompt',''))
-            character_art_prompts_cn.setdefault(name, x.get('prompt',''))
-            character_art_quotes.setdefault(name, x.get('source_quote',''))
-        for x in art_result.get('locations',[]) or []:
-            name=x.get('name')
-            if not name: continue
-            scene_art_prompts_en.setdefault(name, x.get('prompt_en') or x.get('prompt',''))
-            scene_art_prompts_cn.setdefault(name, x.get('prompt',''))
-            scene_art_quotes.setdefault(name, x.get('source_quote',''))
-        if local_engine:
-            character_art_prompts=dict(character_art_prompts_en); scene_art_prompts=dict(scene_art_prompts_en)
-        else:
-            character_art_prompts=dict(character_art_prompts_cn); scene_art_prompts=dict(scene_art_prompts_cn)
-        for i,c in enumerate(characters[:12]):
-            name=c.get('name') or f'角色{i+1}'
-            char_records.append({'id':'character_'+uuid.uuid4().hex[:12],'name':name,'role':c.get('role',''),'age':c.get('age',''),'pronouns':c.get('pronouns',''),'bio':'；'.join(x for x in [c.get('appearance',''),c.get('personality',''),c.get('background',''),c.get('goals',''),c.get('secrets','')] if x),'relations':json.dumps(c.get('relations',[]),ensure_ascii=False),'voice':c.get('voice',''),'sampleLines':'\n'.join(c.get('sample_lines',[])[:5]),'portrait':'','artPrompt':character_art_prompts.get(name,''),'expressions':[],'evidence':c.get('evidence',[]),'dialogueStyle':{'bubble':'soft','decoration':'minimal','nameColor':'#2563eb'}})
-            update_job(db_path,job_id,stage='agent4',progress=64+int(18*(i+1)/max(1,min(len(characters),12))),message=f'Agent 4 正在制作人物资产（{i+1}/{min(len(characters),12)}）')
-        scene_records=[]
-        # 图片阶段统一走 image_engine：默认本机 ComfyUI，失败只记警告不中断文字流程。
-        engine_on=image_engine_enabled()
-        engine_provider=image_provider()
-        quota=image_asset_limit() or 12
-        char_total=min(len(characters),12)
-        char_quota=min(char_total,quota)
-        scene_total=min(len(locations),12)
-        scene_quota=min(scene_total,quota)
-        char_w,char_h=engine_character_size()
-        scene_w,scene_h=engine_scene_size()
+        engine_on = image_engine_enabled()
+        engine_provider = image_provider()
+        quota = image_asset_limit() or 12
+        char_total = min(len(characters), 12)
+        char_quota = min(char_total, quota)
+        scene_total = min(len(locations), 12)
+        scene_quota = min(scene_total, quota)
+        cg_quota = image_cg_asset_limit() if engine_on else 0
+        char_w, char_h = engine_size_for('character')
+        scene_w, scene_h = engine_size_for('scene')
 
-        # v12.3 图片提示词清单：先让用户在前端弹窗确认/修改，再真正绘制。
-        art_plan=[]
-        if engine_on:
-            for i in range(char_quota):
-                c=characters[i]; rec=char_records[i]; nm=rec['name']
-                default_prompt=(character_art_prompts.get(nm)
-                    or (f'visual novel character sprite, 1 character, full body, standing, plain white background, detailed face, clean lineart, role: {c.get("role","")}'
-                        if engine_provider=='local_comfyui'
-                        else f'高质量视觉小说角色全身立绘，单人，角色居中，完整身体不裁切。统一画风：{style}。角色：{nm}。身份：{c.get("role","")}。外貌：{c.get("appearance","")}。性格气质：{c.get("personality","")}。服装符合其背景。无文字，无水印。'))
-                art_plan.append({'id':'char:'+rec['id'],'kind':'character','category':'人物立绘','name':nm,
-                                 'prompt':default_prompt,'prompt_cn':character_art_prompts_cn.get(nm,''),
-                                 'source_quote':character_art_quotes.get(nm,''),
-                                 'width':char_w,'height':char_h,'asset_id':rec['id'],
-                                 'taxonomy':character_taxonomy.get(nm,[]),'spec':character_specs.get(nm,{}).get('spec',{}),
-                                 'negative':character_negative.get(nm,''),'coverage':character_specs.get(nm,{}).get('coverage',{}),
-                                 'notes':character_specs.get(nm,{}).get('notes',{}),'cutout':engine_provider=='local_comfyui'})
-            for i in range(scene_quota):
-                loc=locations[i]; nm=loc.get('name') or f'场景{i+1}'
-                default_prompt=(scene_art_prompts.get(nm)
-                    or ('anime visual novel background illustration, scenery, no humans, wide shot, detailed environment'
-                        if engine_provider=='local_comfyui'
-                        else f'视觉小说背景场景插画，横向 16:9，无人物，无文字，无水印。画风：{style}。地点：{nm}。环境描述：{loc.get("description","")}。视觉特征：{loc.get("visual_features","")}。时间天气：{loc.get("time_or_weather","")}。构图适合角色立绘叠加，背景层次清晰。'))
-                art_plan.append({'id':f'scene:{i}','kind':'scene','category':'场景背景','name':nm,
-                                 'prompt':default_prompt,'prompt_cn':scene_art_prompts_cn.get(nm,''),
-                                 'source_quote':scene_art_quotes.get(nm,''),
-                                 'width':scene_w,'height':scene_h,'asset_id':f'scene_{i}',
-                                 'taxonomy':scene_taxonomy.get(nm,[]),'spec':scene_specs.get(nm,{}).get('spec',{}),
-                                 'negative':scene_negative.get(nm,''),'coverage':scene_specs.get(nm,{}).get('coverage',{}),
-                                 'notes':scene_specs.get(nm,{}).get('notes',{}),'cutout':False})
+        char_records = []
+        for i, c in enumerate(characters[:12]):
+            name = c.get('name') or f'角色{i+1}'
+            char_records.append({
+                'id': 'character_' + uuid.uuid4().hex[:12], 'name': name, 'role': c.get('role', ''),
+                'age': c.get('age', ''), 'pronouns': c.get('pronouns', ''),
+                'bio': '；'.join(x for x in [c.get('appearance', ''), c.get('personality', ''), c.get('background', ''), c.get('goals', ''), c.get('secrets', '')] if x),
+                'relations': json.dumps(c.get('relations', []), ensure_ascii=False), 'voice': c.get('voice', ''),
+                'sampleLines': '\n'.join(c.get('sample_lines', [])[:5]), 'portrait': '', 'artPrompt': '',
+                'expressions': [], 'evidence': c.get('evidence', []),
+                'dialogueStyle': {'bubble': 'soft', 'decoration': 'minimal', 'nameColor': '#2563eb'},
+            })
 
-        prompt_overrides={}
-        if art_plan and os.getenv('ART_REVIEW','1').lower() not in {'0','false','off','no'}:
-            decision=wait_art_decision(db_path,job_id,art_plan)
-            art_plan=apply_art_decision(art_plan,decision)
-            edited=[x['name'] for x in art_plan if x.get('edited')]
+        bundle = vp.prepare_art_bundle(
+            template_id, bible, characters, locations, char_records, game_chapters,
+            local_engine=local_engine, char_wh=(char_w, char_h), scene_wh=(scene_w, scene_h),
+            char_quota=char_quota, scene_quota=scene_quota, cg_quota=cg_quota,
+        )
+        character_art_prompts = bundle['char_prompts']
+        scene_art_prompts = bundle['scene_prompts']
+        character_negative = bundle['char_negative']
+        scene_negative = bundle['scene_negative']
+        character_taxonomy = {n: bundle['char_tax'].get(n, {}).get('taxonomy', []) for n in character_art_prompts}
+        scene_taxonomy = {n: bundle['bg_tax'].get(n, {}).get('taxonomy', []) for n in scene_art_prompts}
+        character_specs = {n: {**{k: v for k, v in bundle['char_tax'].get(n, {}).items() if k != 'taxonomy'},
+                               'facts': bundle['char_facts'].get(n, {}), 'lightSpec': bundle['char_light_specs'].get(n, {})}
+                           for n in character_art_prompts}
+        scene_specs = {n: {**{k: v for k, v in bundle['bg_tax'].get(n, {}).items() if k != 'taxonomy'},
+                           'facts': bundle['bg_facts'].get(n, {}), 'lightSpec': bundle['bg_light_specs'].get(n, {})}
+                       for n in scene_art_prompts}
+
+        for i, rec in enumerate(char_records):
+            nm = rec['name']
+            rec['canon'] = {k: v for k, v in (bundle['char_facts'].get(nm) or {}).items() if not k.startswith('_')}
+            rec['master'] = {'role': 'character_master', 'aspect': '2:3', 'x': 0.5, 'headPct': 0.27,
+                             'subjectPct': 0.95, 'topMarginPct': 0.05, 'crop': 'top_of_head_to_hip'}
+            rec['lightSpec'] = bundle['char_light_specs'].get(nm, {})
+            rec['artPrompt'] = character_art_prompts.get(nm, '')
+            rec['artPromptCn'] = bundle['char_prompts_cn'].get(nm, '')
+            rec['assetRole'] = 'character_master'
+            rec['expressionEditPrompts'] = {eid: vt.expression_edit_prompt(template_id, eid, lang='zh')
+                                           for eid in ('neutral', 'happy', 'sad', 'angry', 'surprised', 'worried')}
+        log_step(db_path,job_id,'agent4_prompt',f'模板 {template_id} 提示词已按统一骨架生成：角色母版 {len(character_art_prompts)} 条、背景 {len(scene_art_prompts)} 条、关键 CG 候选 {len(bundle["cg_plans"])} 条',66)
+        image_warnings = list(bundle['facts_errors'])
+
+        art_plan = bundle['art_plan']
+        if engine_on and art_plan and os.getenv('ART_REVIEW','1').lower() not in {'0','false','off','no'}:
+            decision = wait_art_decision(db_path, job_id, art_plan)
+            art_plan = apply_art_decision(art_plan, decision)
+            edited = [x['name'] for x in art_plan if x.get('edited')]
             if edited:
-                log_step(db_path,job_id,'image_assets','已按你修改后的提示词绘制：'+'、'.join(edited[:6]),71)
+                log_step(db_path,job_id,'image_assets','已按你修改后的提示词绘制（仍会保留模板比例/画风硬约束）：'+'、'.join(edited[:6]),71)
             elif decision:
-                log_step(db_path,job_id,'image_assets','已确认提示词，开始按原提示词绘制',71)
+                log_step(db_path,job_id,'image_assets','已确认模板提示词，开始按「先背景后人物再 CG」顺序绘制',71)
             else:
-                log_step(db_path,job_id,'image_assets','未收到确认，已按原提示词继续绘制',71)
-        prompt_overrides={x['id']:x['prompt'] for x in art_plan}
+                log_step(db_path,job_id,'image_assets','未收到确认，按模板锁定提示词继续绘制',71)
+        prompt_overrides = {x['id']: x['prompt'] for x in art_plan}
 
+        asset_ledger = []
+        scene_records = []
+        cg_generated_meta = []
+        model_label = (os.getenv('SEEDREAM_MODEL') or 'seedream') if engine_provider != 'local_comfyui' else (os.getenv('COMFYUI_CHECKPOINT') or 'comfyui')
+
+        def _ledger(asset_role, name, url, size_pair, lspec, char_id='', extra=None):
+            entry = {'assetRole': asset_role, 'templateId': template_id, 'version': vt.template_version(),
+                     'name': name, 'assetId': char_id, 'url': url, 'provider': engine_provider, 'model': model_label,
+                     'size': list(size_pair), 'aspect': '2:3' if asset_role == 'character_master' else '16:9',
+                     'lightSpec': lspec or {}, 'seed': None, 'approved': False, 'status': 'pending_human_review',
+                     'parentAssetId': None, 'createdAt': now()}
+            if extra:
+                entry.update(extra)
+            asset_ledger.append(entry)
+
+        # 1) 先生成背景并锁定每张背景的 LightSpec（角色随后继承同一光位）。
         if engine_on:
-            log_step(db_path,job_id,'image_assets',f'图片引擎 {engine_provider}：正在生成角色立绘（计划 {char_quota} 张，单张失败不会中断文字流程）',72)
-            for i in range(char_quota):
-                c=characters[i]; record=char_records[i]; name=record['name']
-                p=prompt_overrides.get('char:'+record['id']) or character_art_prompts.get(name) or ''
-                use_transparent=(engine_provider!='local_comfyui')
+            log_step(db_path,job_id,'image_assets',f'模板 {template_id}：先生成 {scene_quota} 张 16:9 无人场景背景（先定光位）',72)
+        for i, loc in enumerate(locations[:12]):
+            name = loc.get('name') or f'场景{i+1}'
+            url = ''
+            if engine_on and i < scene_quota:
+                p = prompt_overrides.get(f'scene:{i}') or scene_art_prompts.get(name) or ''
                 try:
-                    record['portrait']=image_generate(p,name,kind='character',transparent=use_transparent,
-                                                       negative=character_negative.get(name,''))
-                    cutout_note=engine_cutout_note()
-                    if cutout_note: image_warnings.append(f'角色「{name}」：{cutout_note}')
-                except Exception as image_error:
-                    image_warnings.append(f'角色「{name}」：{str(image_error)[:200]}')
-                update_job(db_path,job_id,stage='image_assets',progress=72+int(8*(i+1)/max(1,char_quota)),message=f'本地图片生成：角色立绘（{i+1}/{char_quota}）')
-            if char_quota<char_total:
-                log_step(db_path,job_id,'image_assets',f'角色立绘按 IMAGE_ASSET_LIMIT={quota} 只生成前 {char_quota} 位；其余角色保留美术提示词',80)
-        else:
-            log_step(db_path,job_id,'image_assets','未启用图片引擎（IMAGE_PROVIDER=none），已跳过图片生成；人物资料和美术提示词继续保留',82)
-        for i,loc in enumerate(locations[:12]):
-            name=loc.get('name') or f'场景{i+1}'; url=''
-            if engine_on and i<scene_quota:
-                p=prompt_overrides.get(f'scene:{i}') or scene_art_prompts.get(name) or ''
-                use_transparent=False
-                try:
-                    url=image_generate(p,name,kind='scene',transparent=use_transparent,
-                                       negative=scene_negative.get(name,''))
+                    url = image_generate(p, name, kind='scene', transparent=False,
+                                         negative=scene_negative.get(name, ''), template_id=template_id)
+                    if url:
+                        _ledger('background_plate', name, url, (scene_w, scene_h), bundle['bg_light_specs'].get(name))
                 except Exception as image_error:
                     image_warnings.append(f'场景「{name}」：{str(image_error)[:200]}')
-                update_job(db_path,job_id,stage='image_assets',progress=80+int(10*(i+1)/max(1,scene_quota)),message=f'本地图片生成：场景背景（{i+1}/{scene_quota}）')
-            file_name=url.rsplit('/',1)[-1] if url else ''
-            file_path='uploads/ai_assets/'+file_name if file_name else ''
-            scene_records.append((work_id,name,'背景场景',loc.get('description',''),file_name,file_path,url,0,'image/png' if url else '',now()))
-        if engine_on and scene_quota<scene_total:
-            log_step(db_path,job_id,'image_assets',f'场景背景按 IMAGE_ASSET_LIMIT={quota} 只生成前 {scene_quota} 个地点；其余保留美术提示词',90)
+                update_job(db_path,job_id,stage='image_assets',progress=72+int(8*(i+1)/max(1,scene_quota)),message=f'背景版生成（先定光位，{i+1}/{scene_quota}）')
+            file_name = url.rsplit('/', 1)[-1] if url else ''
+            file_path = 'uploads/ai_assets/' + file_name if file_name else ''
+            desc = (bundle['bg_facts'].get(name) or {}).get('scene_zh') or loc.get('description', '')
+            scene_records.append((work_id, name, '背景场景', str(desc)[:500], file_name, file_path, url, 0, 'image/png' if url else '', now()))
+        if engine_on and scene_quota < scene_total:
+            log_step(db_path,job_id,'image_assets',f'背景按 IMAGE_ASSET_LIMIT={quota} 先出前 {scene_quota} 个；剧情用到但缺图的会在自检阶段补齐',80)
+
+        # 2) 再生成角色半身母版（继承主场景光位；2:3 头到胯、人物占高 95%）。
+        if engine_on:
+            log_step(db_path,job_id,'image_assets',f'正在生成 {char_quota} 张角色半身母版（继承背景光位，无腿脚，头顶至胯部）',80)
+            for i in range(char_quota):
+                record = char_records[i]
+                name = record['name']
+                p = prompt_overrides.get('char:' + record['id']) or character_art_prompts.get(name) or ''
+                try:
+                    record['portrait'] = image_generate(p, name, kind='character', transparent=(engine_provider != 'local_comfyui'),
+                                                        negative=character_negative.get(name, ''), template_id=template_id)
+                    if record['portrait']:
+                        _ledger('character_master', name, record['portrait'], (char_w, char_h), bundle['char_light_specs'].get(name), char_id=record['id'])
+                    cutout_note = engine_cutout_note()
+                    if cutout_note:
+                        image_warnings.append(f'角色「{name}」：{cutout_note}')
+                except Exception as image_error:
+                    image_warnings.append(f'角色「{name}」：{str(image_error)[:200]}')
+                update_job(db_path,job_id,stage='image_assets',progress=80+int(10*(i+1)/max(1,char_quota)),message=f'角色半身母版生成（{i+1}/{char_quota}）')
+            if char_quota < char_total:
+                log_step(db_path,job_id,'image_assets',f'角色按 IMAGE_ASSET_LIMIT={quota} 先出前 {char_quota} 位；剧情用到但缺图的会在自检阶段补齐',90)
+        else:
+            log_step(db_path,job_id,'image_assets','未启用图片引擎（IMAGE_PROVIDER=none），已跳过绘图；模板化剧情、人物资料与完整中英文提示词已保留',90)
+
+        # 3) 最后按模板频率生成少量 16:9 关键 CG（唯一允许 1–3 人同框的资产）。
+        cg_plans = bundle['cg_plans']
+        for ci, cg in enumerate(cg_plans):
+            url = ''
+            if engine_on:
+                p = prompt_overrides.get(cg['key']) or cg['prompt']
+                try:
+                    url = image_generate(p, cg['name'], kind='cg', transparent=False, negative=cg['negative'], template_id=template_id)
+                    if url:
+                        _ledger('cg', cg['name'], url, (scene_w, scene_h), cg.get('light_spec'), extra={'derivedFrom': 'full_illustration'})
+                except Exception as image_error:
+                    image_warnings.append(f'关键CG「{cg["name"]}」：{str(image_error)[:200]}')
+                update_job(db_path,job_id,stage='image_assets',progress=90+int(2*(ci+1)/max(1,len(cg_plans))),message=f'关键 CG 叙事插图（{ci+1}/{len(cg_plans)}）')
+            if url:
+                file_name = url.rsplit('/', 1)[-1]
+                file_path = 'uploads/ai_assets/' + file_name
+                scene_records.append((work_id, cg['name'], '关键CG', cg['cg_meta']['beat'][:500], file_name, file_path, url, 0, 'image/png', now()))
+                cg_generated_meta.append({'scene_name': cg['name'], 'chapter_index': cg['chapter_index'],
+                                          'node_id': cg['node_id'], 'node_index': cg['node_index'], 'url': url})
+
+        dialogue_tasks = [{'scene_id': sc.get('scene_id'), 'speakers': sc.get('cast') or [],
+                           'scene_goal': sc.get('purpose') or sc.get('goal') or '', 'obstacle': sc.get('obstacle') or '',
+                           'turn': sc.get('turn') or '', 'emotional_progression': [sc.get('mood') or ''],
+                           'canon_constraints': ['不改变原著关键事件与人物动机'],
+                           'output_fields': ['speaker', 'text', 'expression', 'action', 'shot', 'focus']} for ch in game_chapters for sc in (ch.get('scenePlan') or [])[:3]][:6]
 
         # Agent 5: DeepSeek QA review + deterministic engine assembly.
         log_step(db_path,job_id,'agent5','Agent 5 正在组装游戏并执行结构检查',92)
@@ -1018,7 +1003,35 @@ QA 错误：{json.dumps(issues,ensure_ascii=False)}
                 if node['type']=='choice':
                     for choice in node.get('choices',[]):
                         if choice.get('targetId') and choice['targetId'] not in ids: choice['targetId']=''
-        story={'version':4,'chapters':game_chapters,'characters':char_records,'worldBible':bible,'qaReport':qa,'adaptationReport':{'method':'plot_outline -> scene_plan -> screenplay -> QA','chapters':adaptation_reports},'generation':{'job_id':job_id,'source_filename':work['source_filename'],'adaptation':options.get('adaptation','faithful'),'created_at':now(),'art_style':style},'artPrompts':{'characters':[{'name':name,'prompt':prompt} for name,prompt in character_art_prompts.items()],'locations':[{'name':name,'prompt':prompt} for name,prompt in scene_art_prompts.items()]},'artReview':[{'id':x['id'],'category':x['category'],'name':x['name'],'prompt':x['prompt'],'prompt_cn':x.get('prompt_cn',''),'source_quote':x.get('source_quote',''),'edited':bool(x.get('edited')),'spec':x.get('spec',{}),'taxonomy':x.get('taxonomy',[]),'coverage':x.get('coverage',{})} for x in art_plan],'promptSpec':{'project':specs.get('project',{}),'characters':character_specs,'backgrounds':scene_specs},'dialogueTasks':specs.get('dialogue_tasks',[])}
+        story = {
+            'version': 4, 'chapters': game_chapters, 'characters': char_records, 'worldBible': bible, 'qaReport': qa,
+            'styleTemplate': {
+                'id': template_id, 'version': vt.template_version(), 'locked': True,
+                'nameZh': t_conf.get('name_zh', ''), 'nameEn': t_conf.get('name_en', ''),
+                'selectionReason': template_reason, 'styleBlockZh': t_style,
+                'palette': (t_conf.get('style') or {}).get('palette') or {},
+                'lighting': (t_conf.get('style') or {}).get('lighting') or {},
+                'stageRule': (vt.get_pack().get('shared') or {}).get('stage') or {},
+            },
+            'assetLedger': asset_ledger,
+            'adaptationReport': {'method': 'template_lock -> dramatic_beats -> goal_obstacle_turn_scenes -> playable_beats -> template_QA',
+                                 'template_id': template_id, 'chapters': adaptation_reports},
+            'generation': {'job_id': job_id, 'source_filename': work['source_filename'],
+                           'adaptation': options.get('adaptation', 'faithful'), 'created_at': now(),
+                           'template_id': template_id, 'art_style': style},
+            'artPrompts': {
+                'template_id': template_id,
+                'characters': [{'name': n, 'prompt': p, 'prompt_cn': bundle['char_prompts_cn'].get(n, ''), 'asset_role': 'character_master'} for n, p in character_art_prompts.items()],
+                'locations': [{'name': n, 'prompt': p, 'prompt_cn': bundle['scene_prompts_cn'].get(n, ''), 'asset_role': 'background_plate'} for n, p in scene_art_prompts.items()],
+            },
+            'artReview': [{'id': x['id'], 'kind': x['kind'], 'assetRole': x.get('asset_role'), 'templateId': template_id,
+                           'category': x['category'], 'name': x['name'], 'prompt': x['prompt'], 'prompt_cn': x.get('prompt_cn', ''),
+                           'source_quote': x.get('source_quote', ''), 'edited': bool(x.get('edited')),
+                           'spec': x.get('spec', {}), 'taxonomy': x.get('taxonomy', []), 'coverage': x.get('coverage', {})} for x in art_plan],
+            'promptSpec': {'project': {'template_id': template_id, 'style': t_style, 'stage': (vt.get_pack().get('shared') or {}).get('stage') or {}},
+                           'characters': character_specs, 'backgrounds': scene_specs},
+            'dialogueTasks': dialogue_tasks,
+        }
         # Deterministic Story Integrity Engine: provenance, continuity, and branch graph checks.
         normalize_story(story, chapters)
         integrity_report = audit_story(story, chapters)
@@ -1035,45 +1048,85 @@ QA 错误：{json.dumps(issues,ensure_ascii=False)}
 
         media_audit={}
         with sqlite3.connect(db_path) as c:
-            for row in scene_records: c.execute('''INSERT INTO scenes(work_id,name,category,description,file_name,file_path,preview_url,size,mime_type,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)''',row)
-            scene_map={r[0]:r[1] for r in c.execute('SELECT name,id FROM scenes WHERE work_id=?',(work_id,)).fetchall()}
-            character_map={c['name']:c['id'] for c in char_records}
-            for chapter in game_chapters:
+            bg_db_ids, cg_db_ids = {}, {}
+            for row in scene_records:
+                cur = c.execute('''INSERT INTO scenes(work_id,name,category,description,file_name,file_path,preview_url,size,mime_type,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)''', row)
+                if row[2] == '关键CG':
+                    cg_db_ids[row[1]] = str(cur.lastrowid)
+                else:
+                    bg_db_ids[row[1]] = str(cur.lastrowid)
+            scene_map = {r[0]: r[1] for r in c.execute("SELECT name,id FROM scenes WHERE work_id=? AND category!='关键CG' ORDER BY id ASC", (work_id,)).fetchall()}
+            for entry in asset_ledger:
+                if entry.get('assetRole') == 'background_plate' and entry['name'] in bg_db_ids:
+                    entry['assetDbId'] = bg_db_ids[entry['name']]
+                elif entry.get('assetRole') == 'cg' and entry['name'] in cg_db_ids:
+                    entry['assetDbId'] = cg_db_ids[entry['name']]
+            character_map = {ch['name']: ch['id'] for ch in char_records}
+            for ci, chapter in enumerate(game_chapters):
                 for node in chapter['nodes']:
-                    scene_name=node.get('scene_name') or (node.get('direction') or {}).get('background') or ''
-                    matched=match_scene_id(scene_name, scene_map)
-                    node['sceneId']=str(matched) if matched else ''
-                # Convert the screenplay's scene plan into real parallel media tracks.
-                chapter['backgroundTracks']=[]
-                chapter['characterTracks']=[]
-                node_list=chapter['nodes']
-                for scene in chapter.get('scenePlan',[]):
-                    sid=scene.get('scene_id','')
-                    indices=[i for i,n in enumerate(node_list) if n.get('scene_id')==sid]
+                    scene_name = node.get('scene_name') or (node.get('direction') or {}).get('background') or ''
+                    matched = match_scene_id(scene_name, scene_map)
+                    node['sceneId'] = str(matched) if matched else ''
+                    node['focusId'] = character_map.get(str(node.get('focus') or ''), '')
+                # 背景轨道来自分场计划；人物轨道不按 cast 整段铺满，只按当前焦点生成。
+                chapter['backgroundTracks'] = []
+                chapter['characterTracks'] = []
+                node_list = chapter['nodes']
+                for scene in chapter.get('scenePlan', []):
+                    sid = scene.get('scene_id', '')
+                    indices = [i for i, n in enumerate(node_list) if n.get('scene_id') == sid]
                     if not indices:
-                        scene_name=scene.get('location','')
-                        indices=[i for i,n in enumerate(node_list) if n.get('scene_name')==scene_name]
-                    if not indices: continue
-                    first,last=min(indices),max(indices)
-                    asset_id=match_scene_id(scene.get('location',''), scene_map)
+                        scene_name = scene.get('location', '')
+                        indices = [i for i, n in enumerate(node_list) if n.get('scene_name') == scene_name]
+                    if not indices:
+                        continue
+                    first, last = min(indices), max(indices)
+                    asset_id = match_scene_id(scene.get('location', ''), scene_map)
                     if asset_id:
-                        chapter['backgroundTracks'].append({'id':'track_'+uuid.uuid4().hex[:10],'assetId':str(asset_id),'startIndex':first,'duration':last-first+1})
-                    for person in scene.get('cast',[]):
-                        cid=character_map.get(person)
-                        if cid:
-                            chapter['characterTracks'].append({'id':'track_'+uuid.uuid4().hex[:10],'assetId':cid,'startIndex':first,'duration':last-first+1})
+                        chapter['backgroundTracks'].append({'id': 'track_' + uuid.uuid4().hex[:10], 'assetId': str(asset_id), 'startIndex': first, 'duration': last - first + 1})
                 _fill_track_gaps(chapter, character_map, {str(v): k for k, v in scene_map.items()})
+
+                # CG 只挂在对应高潮节点上；未成功出图的 shot=cg 回退为普通 medium 镜头。
+                cg_tracks = []
+                covered_beats = set()
+                for meta in cg_generated_meta:
+                    if meta['chapter_index'] != ci or meta['scene_name'] not in cg_db_ids:
+                        continue
+                    idx = next((k for k, n in enumerate(node_list) if n.get('id') == meta['node_id']), int(meta.get('node_index') or 0))
+                    if not (0 <= idx < len(node_list)):
+                        continue
+                    node = node_list[idx]
+                    start = int(node['timelineCol']) if node.get('timelineCol') not in (None, '') else idx
+                    cg_tracks.append({'id': 'track_' + uuid.uuid4().hex[:10], 'assetId': str(cg_db_ids[meta['scene_name']]),
+                                      'startIndex': start, 'duration': 1, 'lane': 0})
+                    node['shot'] = node['direction']['shot'] = 'cg'
+                    covered_beats.add(start)
+                chapter['cgTracks'] = cg_tracks
+                for idx, node in enumerate(node_list):
+                    beat = int(node['timelineCol']) if node.get('timelineCol') not in (None, '') else idx
+                    if node.get('shot') == 'cg' and beat not in covered_beats:
+                        node['shot'] = node['direction']['shot'] = 'medium'
+                chapter['characterTracks'] = vt.build_focus_character_tracks(chapter, character_map)
+                chapter['shots'] = [{
+                    'nodeId': n.get('id'), 'kind': n.get('shot') or 'medium',
+                    'focus': n.get('focus') or '', 'focusId': n.get('focusId') or '',
+                    'expressionId': n.get('expression') or 'neutral',
+                    'cgAssetId': next((t['assetId'] for t in cg_tracks if int(t['startIndex']) <= (int(n['timelineCol']) if n.get('timelineCol') not in (None, '') else idx) < int(t['startIndex']) + int(t.get('duration') or 1)), None),
+                } for idx, n in enumerate(node_list)]
             c.commit()
-            # Agent 6 媒体完整性自检：A 场景关联 / B 图片配额 / C 前端兜底，发现问题就地修复。
-            log_step(db_path,job_id,'agent5','Agent 6 正在自检：场景关联、图片配额与预览兜底',93)
+            log_step(db_path,job_id,'agent5','Agent 6 正在自检：场景关联、缺图补齐与预览兜底',93)
             try:
-                media_audit=audit_and_repair_media(db_path,job_id,work_id,game_chapters,scene_map,character_map,char_records,engine_on,engine_provider,character_art_prompts,scene_art_prompts,character_negative,scene_negative,image_warnings)
+                media_audit = audit_and_repair_media(db_path, job_id, work_id, game_chapters, scene_map, character_map, char_records, engine_on, engine_provider, character_art_prompts, scene_art_prompts, character_negative, scene_negative, image_warnings, template_id=template_id)
             except Exception as audit_error:
-                media_audit={'status':'error','error':str(audit_error)[:200],'scene_links_repaired':0,'images_repaired':0,'placeholders':0}
+                media_audit = {'status': 'error', 'error': str(audit_error)[:200], 'scene_links_repaired': 0, 'images_repaired': 0, 'placeholders': 0}
                 image_warnings.append(f'媒体自检异常：{str(audit_error)[:160]}')
-            lanes_fixed=assign_lanes(game_chapters)
-            media_audit['lanes_assigned']=lanes_fixed
-            story['mediaAudit']=media_audit
+            # Agent 6 补图/补轨后再次确保非 CG 舞台无多人残留轨道。
+            for chapter in game_chapters:
+                chapter['characterTracks'] = vt.build_focus_character_tracks(chapter, character_map)
+            lanes_fixed = assign_lanes(game_chapters)
+            media_audit['lanes_assigned'] = lanes_fixed
+            media_audit['single_focus_enforced'] = True
+            story['mediaAudit'] = media_audit
             from .studio_media import protect_draft
             c.execute("BEGIN IMMEDIATE")
             protect_draft(c, work_id)
@@ -1091,21 +1144,23 @@ QA 错误：{json.dumps(issues,ensure_ascii=False)}
             image_status='partial'
         else:
             image_status='generated'
-        result={'characters':len(char_records),'scenes':len(scene_records),'chapters':len(game_chapters),'nodes':sum(len(x['nodes']) for x in game_chapters),'images_enabled':engine_on,'image_provider':engine_provider,'image_status':image_status,'images_generated':len(produced_images)+repaired_images,'media_audit':media_audit,'image_warnings':image_warnings,'art_prompts_generated':True,'qa_issues':len(qa.get('issues',[])),'integrity_status':integrity_report['status'],'integrity_errors':integrity_report['summary']['errors'],'integrity_warnings':integrity_report['summary']['warnings']}
-        final_message='互动小说文字内容已生成，可以进入故事编辑器继续调整。'
+        result={'template_id':template_id,'template_name':t_conf.get('name_zh',''),'cg_generated':len(cg_generated_meta),'asset_ledger_count':len(asset_ledger),'characters':len(char_records),'scenes':len(scene_records),'chapters':len(game_chapters),'nodes':sum(len(x['nodes']) for x in game_chapters),'images_enabled':engine_on,'image_provider':engine_provider,'image_status':image_status,'images_generated':len(produced_images)+repaired_images,'media_audit':media_audit,'image_warnings':image_warnings,'art_prompts_generated':True,'qa_issues':len(qa.get('issues',[])),'integrity_status':integrity_report['status'],'integrity_errors':integrity_report['summary']['errors'],'integrity_warnings':integrity_report['summary']['warnings']}
+        final_message=f'已按锁定视觉模板 {template_id}（{t_conf.get("name_zh","")}）完成制作：单人焦点立绘、统一画风色板与节拍剧本已写入，可进入故事编辑器试玩。'
         if not engine_on:
-            final_message='文字流程已完成；未启用本地图片引擎（IMAGE_PROVIDER=none），图片生成已跳过。人物资料和美术提示词已保存。'
+            final_message='文字流程已完成；未启用图片引擎（IMAGE_PROVIDER=none），已跳过出图；模板化剧情与完整中英文绘图提示词已保存。'
         elif image_status=='failed':
             final_message='文字流程已完成；图片引擎（'+engine_provider+'）未能生成任何图片，已跳过。请检查 ComfyUI 是否启动、模型文件名是否正确。剧情与人物资料不受影响。'
         elif image_status=='partial':
             final_message=f'文字流程已完成；图片引擎（{engine_provider}）已生成 {len(produced_images)} 张图片，部分失败已跳过，不影响剧情和人物资料。'
         elif produced_images:
-            final_message=f'文字流程已完成；本地图片引擎已生成 {len(produced_images)} 张图片，可进入故事编辑器查看。'
+            final_message=f'图片引擎（{engine_provider}）已生成 {len(produced_images) + repaired_images} 张图片（含自检补图 {repaired_images} 张），模板 {template_id}，可进入故事编辑器查看或发布后试玩。'
         audit_repaired=int((media_audit or {}).get('scene_links_repaired') or 0)
         if audit_repaired or repaired_images or int((media_audit or {}).get('placeholders') or 0):
             final_message+=f"（Agent 6 自检：修复场景关联 {audit_repaired} 处、补齐图片 {repaired_images} 张、残留占位 {int((media_audit or {}).get('placeholders') or 0)} 处）"
         update_job(db_path,job_id,status='completed',stage='completed',progress=100,message=final_message,result_json=json.dumps(result,ensure_ascii=False),finished_at=now())
     except Exception as exc:
+        import traceback
+        traceback.print_exc()
         # Keep the last real stage instead of replacing it with the generic word
         # 'failed'; the UI can then point to the exact stage that stopped.
         failed_stage='unknown'

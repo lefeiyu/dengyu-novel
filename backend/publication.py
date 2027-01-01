@@ -14,12 +14,31 @@ from .studio_media import publish_media
 def image(url, folder):
     if re.fullmatch(r"data:image/(png|jpeg|webp|gif|bmp);base64,[A-Za-z0-9+/=]+", url):
         return url
-    if folder in ("characters", "scenes") and url.startswith("/uploads/ai_assets/"):
+    is_ai_master = url.startswith("/uploads/ai_assets/")
+    is_char = folder == "characters"
+    if folder in ("characters", "scenes") and is_ai_master:
         folder = "ai_assets"
     if re.fullmatch(rf"/uploads/{folder}/[\w-]+\.(png|jpe?g|webp|gif|bmp)", url, re.I):
         path = BASE / url[1:]
         if path.is_file():
-            return f"data:{mimetypes.guess_type(url)[0]};base64," + base64.b64encode(path.read_bytes()).decode()
+            raw = path.read_bytes()
+            if is_ai_master and path.suffix.lower() == ".png":
+                try:
+                    import io
+                    from PIL import Image
+                    with Image.open(path) as im:
+                        im.thumbnail((1024, 1536) if is_char else (1920, 1080), Image.Resampling.LANCZOS)
+                        buf = io.BytesIO()
+                        if is_char and (im.mode == "RGBA" or "transparency" in im.info):
+                            im.convert("RGBA").save(buf, format="WEBP", quality=90, method=6)
+                        else:
+                            im.convert("RGB").save(buf, format="WEBP", quality=86, method=6)
+                        data = buf.getvalue()
+                        if len(data) < len(raw):
+                            return "data:image/webp;base64," + base64.b64encode(data).decode()
+                except Exception:
+                    pass
+            return f"data:{mimetypes.guess_type(url)[0]};base64," + base64.b64encode(raw).decode()
     return ""
 
 
@@ -124,7 +143,7 @@ def chapter(data):
     ids = set()
     timeline = any(n.get("timelineCol") is not None for n in data["nodes"])
     for index, raw in enumerate(data["nodes"]):
-        n = pick(raw, "id type speaker text title sceneId sceneNodeId lane order nextId branchOnly videoId flowStop flowSkipId")
+        n = pick(raw, "id type speaker text title sceneId sceneNodeId lane order nextId branchOnly videoId flowStop flowSkipId shot focus focusId expression action")
         n.update(flag_rules(raw))
         if timeline:
             col = raw.get("timelineCol")
@@ -215,6 +234,9 @@ def snapshot(conn, work):
     summary = dict(pick(work, "id title description"), tags=work["tags"],
                    cover=image(work["cover_url"] or "", "covers"), version=uuid4().hex)
     story = dict(chapters=chapters, characters=cast, scenes=scenes)
+    st = data.get("styleTemplate")
+    if isinstance(st, dict) and st.get("id") in ("T1", "T2", "T3"):
+        story["styleTemplate"] = {"id": st["id"], "version": str(st.get("version") or "1.0.0"), "locked": bool(st.get("locked", True))}
     if graph:
         story['sceneNodes'] = graph
     if media:

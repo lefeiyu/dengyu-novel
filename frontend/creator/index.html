@@ -157,8 +157,16 @@ body[data-unified] .back-reader{display:inline-flex;align-items:center;padding:9
       <div class="ai-generate-options" id="aiGenerateOptions">
         <div><label for="aiScope">制作范围</label><select id="aiScope"><option value="first">先制作第一章（推荐）</option><option value="all">制作全部章节</option></select></div>
         <div><label for="aiAdaptation">改编程度</label><select id="aiAdaptation"><option value="faithful">忠于原著</option><option value="light">轻度互动</option><option value="deep">深度改编</option></select></div>
-        <div style="grid-column:1/-1"><label for="aiArtStyle">美术风格</label><input id="aiArtStyle" maxlength="300" value="日系二次元视觉小说插画，精致线稿，统一色彩体系"></div>
-        <div class="form-help" style="grid-column:1/-1">需要启动 Python 后端。图片生成默认调用本机 ComfyUI 本地引擎（免费，需先启动 ComfyUI 并放好模型）；也可在 .env 中把 IMAGE_PROVIDER 切回云端 Seedream（按张计费）。图片不可用时仍可先生成剧情和人物资料。</div>
+        <div style="grid-column:1/-1"><label for="aiTemplateId">视觉与叙事生产模板（同一作品锁定一套，不可中途混搭）</label><select id="aiTemplateId" onchange="highlightAiTemplate()"><option value="auto">自动匹配（按时代地域 → 画风媒介 → 情绪锁定 T1 / T2 / T3）</option><option value="T1">T1 晴日日常 Sunlit Days · 当代/都市/校园/轻恋爱 · 日系赛璐璐</option><option value="T2">T2 暗场电影 Nocturne Film · 悬疑/民国/暗黑/历史悲剧 · 半写实厚涂</option><option value="T3">T3 东方卷轴 Ink Scroll · 古风/仙侠/宫廷/江湖 · 工笔重彩</option></select></div>
+        <div style="grid-column:1/-1" id="aiTemplatePreviewBox">
+          <div class="tpl-common-rule"><b>三套模板共用的硬约束（由代码锁定，模型不可改写）：</b>角色只出 <b>2:3 半身母版</b>（头顶到胯部截断，不出现腿脚，人物占素材高 <b>95%</b>、头高 <b>27%</b>、头顶留白 5%、肩宽 44%–58%）；舞台框高 <b>93%</b>、顶部 7%、底部贴边、居中 <b>x=50%</b>；胸像直接裁同一母版上方 58%–65%（不重画脸）。背景 <b>16:9 无人无字</b>、平视 1.6m、中央 35%–65% 低对比站位带、底部 24% 对话安全区。非 CG 舞台<b>同一时刻只显示当前焦点一人</b>、换人不横移、旁白无焦点留空台；双人同框只进 16:9 关键 CG。</div>
+          <div class="tpl-cards">
+            <div class="tpl-card" data-tpl="T1"><div class="tpl-card-title">T1 晴日日常</div><div class="tpl-sub">晴日日常 · Sunlit Days</div><div class="tpl-swatches"><i style="background:#F5EBDD"></i><i style="background:#E8B49A"></i><i style="background:#936650"></i><i style="background:#4C7A8B"></i><i style="background:#C8DCE2"></i><i style="background:#29313A"></i><i style="background:#D96B55"></i></div><div class="tpl-desc">日系赛璐璐 + 暖棕细线稿；左上 45° 柔日光 5200–5600K。适合当代青春、都市轻恋爱、治愈。每场约 10–16 节点，对白 60%–70%，轻快温柔。</div></div>
+            <div class="tpl-card" data-tpl="T2"><div class="tpl-card-title">T2 暗场电影</div><div class="tpl-sub">暗场电影 · Nocturne Film</div><div class="tpl-swatches"><i style="background:#111014"></i><i style="background:#27232E"></i><i style="background:#44484E"></i><i style="background:#6D5842"></i><i style="background:#C3B18F"></i><i style="background:#6F8C91"></i><i style="background:#C2553A"></i></div><div class="tpl-desc">半写实油画厚涂 + 强明暗；左上/左后暖实际光 2900–3200K + 冷补光，阴影 55%–70%。适合悬疑、民国、暗黑、悲剧。每场 12–20 节点，对白像证词。</div></div>
+            <div class="tpl-card" data-tpl="T3"><div class="tpl-card-title">T3 东方卷轴</div><div class="tpl-sub">东方卷轴 · Ink Scroll</div><div class="tpl-swatches"><i style="background:#F2EBDD"></i><i style="background:#C7A463"></i><i style="background:#7D5B40"></i><i style="background:#435046"></i><i style="background:#8DA6A0"></i><i style="background:#211D19"></i><i style="background:#A84331"></i></div><div class="tpl-desc">工笔重彩 + 墨线矿物色 + 绢纸肌理；右上 45° 柔光 4500–5000K。适合古风、仙侠、宫廷、江湖。礼数与留白推进关系，严禁现代词与朝代混搭。</div></div>
+          </div>
+        </div>
+        <div class="form-help" style="grid-column:1/-1">出图前先定背景光位，再生成继承同一光位的角色母版，最后按需生成高潮 CG；画风、色板、构图比例与禁止项由程序注入。图片通道由 .env 的 IMAGE_PROVIDER 决定（seedream / local_comfyui），出图前可在提示词确认弹窗核对完整骨架。</div>
       </div>
     </div>
     <div class="form-help" id="modalError" style="color:var(--r);display:none"></div>
@@ -209,12 +217,13 @@ body[data-unified] .back-reader{display:inline-flex;align-items:center;padding:9
 .art-tax-neg>summary{list-style:none;cursor:pointer;padding:6px 10px;font-size:10px;font-weight:700;color:#6b7689}
 .art-tax-neg>summary::-webkit-details-marker{display:none}
 .art-tax-neg>div{padding:0 10px 8px;font-size:10px;color:#8b95a8;line-height:1.7;overflow-wrap:anywhere}
+.tpl-common-rule{font-size:11px;line-height:1.75;color:#3c4960;background:#f3f7ff;border:1px solid #dde8fb;border-radius:9px;padding:10px 12px;margin-bottom:8px}.tpl-common-rule b{color:#1f4e9c}.tpl-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.tpl-card{border:1px solid #e3eaf5;border-radius:9px;padding:9px 10px;background:#fff;transition:.15s}.tpl-card.active{border-color:#2563eb;box-shadow:0 0 0 2px #2563eb22;background:#f8fbff}.tpl-card-title{font-size:12px;font-weight:700;color:#25324a}.tpl-sub{font-size:10px;color:#6c7890;margin-top:2px}.tpl-swatches{display:flex;gap:4px;margin:7px 0}.tpl-swatches i{width:16px;height:10px;border-radius:3px;border:1px solid rgba(0,0,0,.08)}.tpl-desc{font-size:10px;line-height:1.6;color:#5b677c}@media(max-width:700px){.tpl-cards{grid-template-columns:1fr}}
 </style>
 <div class="modal-backdrop" id="artReviewBackdrop" onclick="if(event.target===this)closeArtReview()">
 <section class="modal art-review-modal" role="dialog" aria-modal="true" aria-labelledby="artReviewTitle">
-<div class="modal-head"><div><span class="mode-badge" id="artReviewBadge">图片提示词确认</span><h2 id="artReviewTitle">绘制前先确认提示词</h2><p id="artReviewSub">下面是从小说原文摘取、改写、润色后的提示词。确认无误可直接绘制，也可以修改后再画。</p></div><button class="modal-close" type="button" onclick="closeArtReview()" aria-label="关闭">×</button></div>
+<div class="modal-head"><div><span class="mode-badge" id="artReviewBadge">图片提示词确认</span><h2 id="artReviewTitle">绘制前先确认提示词</h2><p id="artReviewSub">提示词已按作品锁定的视觉模板注入画风、色板、光位、取景比例与禁止项。确认无误可直接绘制，也可只修改人物/场景事实描述。</p></div><button class="modal-close" type="button" onclick="closeArtReview()" aria-label="关闭">×</button></div>
 <div class="modal-body">
-<div class="art-review-tip" id="artReviewHint">本次共 <b id="artReviewCount">0</b> 张图片待绘制。每张图先列出「一级分类 → 二级项 → 三级字段」的分类取值（取自小说原文用的词），下面是「绘图提示词」和「中文说明」；未点「是」之前全部只读。</div>
+<div class="art-review-tip" id="artReviewHint">本次共 <b id="artReviewCount">0</b> 张图片待绘制。每张图先列出「一级分类 → 二级项 → 三级字段」的分类取值（取自小说原文用的词），下面是「绘图提示词」和「中文说明」；未点「是」之前全部只读。下方【画风】【镜头/SHOT】【光影/LIGHT】【色板/PALETTE】【禁止/AVOID】为锁定硬约束，修改人物外观或场景事实槽位即可。</div>
 <div class="art-review-list" id="artReviewList"></div>
 </div>
 <div class="modal-foot art-review-foot"><span class="modal-note" id="artReviewNote">选择「否」会按现有提示词立即绘制。</span><button type="button" class="modal-secondary" id="artReviewNo" onclick="submitArtReview('as_is')">否，直接绘制</button><button type="button" class="modal-submit" id="artReviewYes" onclick="enableArtEditing()">是，我要修改提示词</button><button type="button" class="modal-submit" id="artReviewSubmit" style="display:none" onclick="submitArtReview('edited')">按修改后的提示词绘制</button></div>
@@ -346,7 +355,7 @@ function openWorkModal(mode='create'){
  document.getElementById('coverPreview').textContent='尚未选择封面';
  document.getElementById('coverPreview').innerHTML='尚未选择封面';
  document.getElementById('modalError').style.display='none';
- document.getElementById('aiGenerateToggle').checked=false;document.getElementById('aiGenerateOptions').classList.remove('show');
+ document.getElementById('aiGenerateToggle').checked=false;document.getElementById('aiGenerateOptions').classList.remove('show');highlightAiTemplate();
  document.getElementById('novelField').style.display=mode==='import'?'block':'none';
  document.getElementById('workModeBadge').textContent=mode==='import'?'导入小说':'新建作品';
  document.getElementById('workModalTitle').textContent=mode==='import'?'导入小说并创建作品':'创建你的新作品';
@@ -442,14 +451,15 @@ function artTaxHtml(it){
   }).join('');
   return head+`<div class="art-tax-tree">${body}</div>`+((it&&it.negative)?`<details class="art-tax-neg"><summary>负向提示词（这张图不要出现的元素）</summary><div>${artEsc(it.negative)}</div></details>`:'');
 }
-function openArtReviewModal(opt){artReviewState={mode:opt.mode||'job',jobId:opt.jobId||'',items:(opt.items||[]).slice(),coverPayload:opt.coverPayload||null};artReviewDismissed=false;document.getElementById('artReviewCount').textContent=artReviewState.items.length;document.getElementById('artReviewBadge').textContent=artReviewState.mode==='cover'?'作品封面提示词':'图片提示词确认';document.getElementById('artReviewList').innerHTML=artReviewState.items.map((it,idx)=>{const size=(it.width&&it.height)?`${it.width}×${it.height}px`:'';const quote=it.source_quote?artEsc(it.source_quote):'（AI 没有摘到对应原句，可直接把提示词改成你想要的画面）';return `<div class="art-review-card" data-idx="${idx}"><div class="art-review-card-head"><span class="art-review-cat">${artEsc(it.category||'图片')}</span><span class="art-review-name">${artEsc(it.name||'')}</span>${size?`<span class="art-review-size">${size}</span>`:''}</div><div class="art-review-quote">原文依据：${quote}</div>${artTaxHtml(it)}<label>绘图提示词（引擎直接使用）</label><textarea data-field="prompt" readonly>${artEsc(it.prompt||'')}</textarea><label>中文说明（从原文润色而来）</label><textarea data-field="prompt_cn" readonly placeholder="（这次没有中文说明）">${artEsc(it.prompt_cn||'')}</textarea></div>`;}).join('');document.getElementById('artReviewYes').style.display='';document.getElementById('artReviewNo').style.display='';document.getElementById('artReviewSubmit').style.display='none';document.getElementById('artReviewNote').textContent='选择「否」会按现有提示词立即绘制；选择「是」后可逐条修改。';document.getElementById('artReviewBackdrop').classList.add('show');document.getElementById('artReviewList').scrollTop=0;}
-function enableArtEditing(){document.querySelectorAll('#artReviewList textarea').forEach(t=>{t.readOnly=false;});document.getElementById('artReviewYes').style.display='none';document.getElementById('artReviewNo').style.display='none';document.getElementById('artReviewSubmit').style.display='';document.getElementById('artReviewNote').textContent='改完点「按修改后的提示词绘制」；某条留空则沿用原提示词。';const first=document.querySelector('#artReviewList textarea[data-field="prompt"]');if(first){first.focus();}}
+function openArtReviewModal(opt){artReviewState={mode:opt.mode||'job',jobId:opt.jobId||'',items:(opt.items||[]).slice(),coverPayload:opt.coverPayload||null};artReviewDismissed=false;document.getElementById('artReviewCount').textContent=artReviewState.items.length;document.getElementById('artReviewBadge').textContent=artReviewState.mode==='cover'?'作品封面提示词':'图片提示词确认';document.getElementById('artReviewList').innerHTML=artReviewState.items.map((it,idx)=>{const size=(it.width&&it.height)?`${it.width}×${it.height}px`:'';const quote=it.source_quote?artEsc(it.source_quote):'（AI 没有摘到对应原句，可直接把提示词改成你想要的画面）';return `<div class="art-review-card" data-idx="${idx}"><div class="art-review-card-head"><span class="art-review-cat">${artEsc(it.category||'图片')}</span><span class="art-review-name">${artEsc(it.name||'')}</span>${size?`<span class="art-review-size">${size}</span>`:''}</div><div class="art-review-quote">原文依据：${quote}</div>${artTaxHtml(it)}<label>绘图提示词（当前引擎直接执行 · 含模板锁定段）</label><textarea data-field="prompt" readonly>${artEsc(it.prompt||'')}</textarea><label>中文完整模板骨架（供核对比例、光位、色板与禁止项）</label><textarea data-field="prompt_cn" readonly placeholder="（无中文骨架）">${artEsc(it.prompt_cn||'')}</textarea></div>`;}).join('');document.getElementById('artReviewYes').style.display='';document.getElementById('artReviewNo').style.display='';document.getElementById('artReviewSubmit').style.display='none';document.getElementById('artReviewNote').textContent='选择「否」会按现有提示词立即绘制；选择「是」后可逐条修改。';document.getElementById('artReviewBackdrop').classList.add('show');document.getElementById('artReviewList').scrollTop=0;}
+function enableArtEditing(){document.querySelectorAll('#artReviewList textarea[data-field="prompt"]').forEach(t=>{t.readOnly=false;});document.getElementById('artReviewYes').style.display='none';document.getElementById('artReviewNo').style.display='none';document.getElementById('artReviewSubmit').style.display='';document.getElementById('artReviewNote').textContent='改完点「按修改后的提示词绘制」；某条留空则沿用原提示词。';const first=document.querySelector('#artReviewList textarea[data-field="prompt"]');if(first){first.focus();}}
 function closeArtReview(){document.getElementById('artReviewBackdrop').classList.remove('show');if(artReviewState.mode==='job')artReviewDismissed=true;}
 function collectArtReviewItems(){return artReviewState.items.map((it,idx)=>{const card=document.querySelector('.art-review-card[data-idx="'+idx+'"]');const ta=card?card.querySelector('textarea[data-field="prompt"]'):null;const value=ta&&ta.value.trim()?ta.value.trim():(it.prompt||'');return {id:it.id,prompt:value};});}
 async function submitArtReview(action){if(artReviewSubmitting||!artReviewState.items.length)return;const items=collectArtReviewItems();artReviewSubmitting=true;const btns=['artReviewYes','artReviewNo','artReviewSubmit'].map(id=>document.getElementById(id));btns.forEach(b=>{b.disabled=true;});try{if(artReviewState.mode==='cover'){const payload=artReviewState.coverPayload||{};const finalPrompt=items[0]?items[0].prompt:'';document.getElementById('artReviewBackdrop').classList.remove('show');await generateCoverNow(payload,finalPrompt);}else{await apiFetch('/api/ai/jobs/'+artReviewState.jobId+'/art-decision',{method:'POST',body:JSON.stringify({action,items})});artReviewSubmitted.add(artReviewState.jobId);document.getElementById('artReviewBackdrop').classList.remove('show');toast(action==='edited'?'已按你修改的提示词开始绘制':'已确认提示词，开始绘制');}}catch(e){toast('提交失败：'+(e.message||'请确认后端已重启'));}finally{artReviewSubmitting=false;btns.forEach(b=>{b.disabled=false;});}}
 async function reopenArtReview(){if(!activeAIJob)return;try{const job=await apiFetch('/api/ai/jobs/'+activeAIJob);if(Array.isArray(job.art_pending)&&job.art_pending.length)openArtReviewModal({mode:'job',jobId:job.id,items:job.art_pending});else toast('当前没有待确认的图片提示词');}catch(e){toast('读取失败：'+(e.message||''));}}
 async function pollAIJob(){if(!activeAIJob)return;try{const job=await apiFetch('/api/ai/jobs/'+activeAIJob);renderAIProgress(job);const reopenBtn=document.getElementById('artReviewReopen');const waiting=job.stage==='art_review'&&Array.isArray(job.art_pending)&&job.art_pending.length&&!artReviewSubmitted.has(job.id);reopenBtn.style.display=waiting?'':'none';if(waiting&&!artReviewDismissed)openArtReviewModal({mode:'job',jobId:job.id,items:job.art_pending});if(job.status==='queued'||job.status==='running')aiPollTimer=setTimeout(pollAIJob,1800);}catch(e){document.getElementById('aiProgressMessage').textContent='读取制作进度失败：'+e.message;aiPollTimer=setTimeout(pollAIJob,3000);}}
-async function startAIGeneration(workId){document.getElementById('aiProgressBackdrop').classList.add('show');document.getElementById('aiProgressClose').disabled=true;document.getElementById('aiOpenStoryBtn').style.display='none';document.getElementById('aiProgressResult').textContent='请保持此页面打开。完成后，生成内容会自动保存到当前作品的人物库、场景库和故事编辑器。';document.getElementById('aiProgressSteps').innerHTML='';try{const result=await apiFetch(`/api/works/${workId}/ai-generate`,{method:'POST',body:JSON.stringify({scope:document.getElementById('aiScope').value,adaptation:document.getElementById('aiAdaptation').value,art_style:document.getElementById('aiArtStyle').value})});activeAIJob=result.job_id;pollAIJob();document.getElementById('aiProgressClose').onclick=()=>document.getElementById('aiProgressBackdrop').classList.remove('show');document.getElementById('aiOpenStoryBtn').onclick=async()=>{document.getElementById('aiProgressBackdrop').classList.remove('show');await loadWorks();openStoryChooser();};}catch(e){document.getElementById('aiProgressMessage').textContent='无法启动 AI 制作';document.getElementById('aiProgressResult').textContent=e.message;document.getElementById('aiProgressClose').disabled=false;document.getElementById('aiProgressClose').onclick=()=>document.getElementById('aiProgressBackdrop').classList.remove('show');}}
+function highlightAiTemplate(){const v=document.getElementById('aiTemplateId')?.value||'auto';document.querySelectorAll('#aiTemplatePreviewBox .tpl-card').forEach(el=>el.classList.toggle('active',el.dataset.tpl===v));}
+async function startAIGeneration(workId){document.getElementById('aiProgressBackdrop').classList.add('show');document.getElementById('aiProgressClose').disabled=true;document.getElementById('aiOpenStoryBtn').style.display='none';document.getElementById('aiProgressResult').textContent='请保持此页面打开。完成后，生成内容会自动保存到当前作品的人物库、场景库和故事编辑器。';document.getElementById('aiProgressSteps').innerHTML='';try{const result=await apiFetch(`/api/works/${workId}/ai-generate`,{method:'POST',body:JSON.stringify({scope:document.getElementById('aiScope').value,adaptation:document.getElementById('aiAdaptation').value,template_id:document.getElementById('aiTemplateId')?.value||'auto'})});activeAIJob=result.job_id;pollAIJob();document.getElementById('aiProgressClose').onclick=()=>document.getElementById('aiProgressBackdrop').classList.remove('show');document.getElementById('aiOpenStoryBtn').onclick=async()=>{document.getElementById('aiProgressBackdrop').classList.remove('show');await loadWorks();openStoryChooser();};}catch(e){document.getElementById('aiProgressMessage').textContent='无法启动 AI 制作';document.getElementById('aiProgressResult').textContent=e.message;document.getElementById('aiProgressClose').disabled=false;document.getElementById('aiProgressClose').onclick=()=>document.getElementById('aiProgressBackdrop').classList.remove('show');}}
 async function publishWork(button,id,status){
  const message=status==='draft'?'确认下架作品？':'发布已保存的版本？更新发布会使旧版阅读存档失效。';
  if(!confirm(message))return;
@@ -919,9 +929,12 @@ function paintLayers(bg,cast,node,scenes,placed,studio=false){
       el.append(new Image());
       cast.append(el);
     }
-    el.className=studio?'ts-char'+(p.speaking?' talking':''):'player-char-slot'+(p.speaking?' speaking':'');
-    el.style.left=p.pct+'%';
-    el.style.height=p.height+'%';
+    const lockedTpl=!!((studio?storyData:playerStory)?.styleTemplate?.locked);
+    const closeup=lockedTpl&&node?.shot==='close';
+    el.className=(studio?'ts-char'+(p.speaking&&!lockedTpl?' talking':''):'player-char-slot'+(p.speaking?' speaking':''))+(closeup?' closeup':'');
+    el.style.left=(lockedTpl?50:p.pct)+'%';
+    el.style.height=(lockedTpl?93:p.height)+'%';
+    if(lockedTpl) el.style.bottom='0%';
     const chapter=studio?activeChapter():playerChapter;
     el.style.transform=el.style.opacity='';
     SceneNodes.style(el,chapter,p.item,node,'translateX(-50%)');
@@ -933,9 +946,10 @@ function paintLayers(bg,cast,node,scenes,placed,studio=false){
   remaining.forEach(el=>el.remove());
 }
 function renderPlayer(){if(!playerChapter)return;const nodes=playerChapter.nodes||[];let guard=0;while(playerIndex>=0&&playerIndex<nodes.length&&!flagConditionsMet(nodes[playerIndex].conditions)&&guard++<nodes.length+1)playerIndex=linearIndex(nodes,playerIndex);if(playerIndex<0||playerIndex>=nodes.length){renderPlayerEnd();return;}const node=nodes[playerIndex];applyFlagEffects(node.effects);processPlayerAudio();playerVisited++;const beat=playerBeatIndex(node);document.getElementById('playerProgress').textContent=`${playerChapter.title} · ${beat+1}/${Math.max(nodes.length,Number(playerChapter.timelineColumnCount)||0)}`;
-const scenes=backgroundScenes(node,SceneNodes.active(playerChapter,playerChapter.backgroundTracks,beat,node));
-const chars=SceneNodes.active(playerChapter,playerChapter.characterTracks,beat,node);
-const placedChars=window.__sfPlaceChars(chars,node,playerStory.characters||[]);
+const cgScenes=SceneNodes.active(playerChapter,playerChapter.cgTracks||[],beat,node).map(t=>storyScenes.find(x=>String(x.id)===String(t.assetId))).filter(x=>resolveSceneUrl(x));
+const scenes=cgScenes.length?cgScenes:backgroundScenes(node,SceneNodes.active(playerChapter,playerChapter.backgroundTracks,beat,node));
+const chars=cgScenes.length?[]:SceneNodes.active(playerChapter,playerChapter.characterTracks,beat,node);
+const placedChars=cgScenes.length?[]:window.__sfPlaceChars(chars,node,playerStory.characters||[]);
 paintLayers(document.getElementById('playerBackgrounds'),document.getElementById('playerCharacters'),node,scenes,placedChars);
 drawMedia(document.querySelector('.player-stage'),playerChapter,beat,node,{
   asset:id=>Studio.url(playerWork.id,id),
@@ -1043,7 +1057,7 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
       out.push({ t: rest.shift(), slot: s2 });
     });
     var bt = Math.min(out.length, 3);
-    var height = bt <= 1 ? 84 : bt === 2 ? 74 : 64;
+    var height = bt <= 1 ? 93 : bt === 2 ? 74 : 64;
     var placed = out.map(function (x) {
       var c = charLookup(x.t.assetId) || {};
       return {
@@ -1098,6 +1112,7 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
       '.player-char-slot{position:absolute;bottom:0;transform:translateX(-50%);display:flex;align-items:flex-end;justify-content:center;transition:left .25s ease,height .25s ease}',
       '.player-char-slot img{height:100%;max-width:none;width:auto;object-fit:contain;object-position:bottom center;filter:drop-shadow(0 8px 20px rgba(0,0,0,.5))}',
       '.player-char-slot:not(.speaking){filter:brightness(.72) saturate(.88)}',
+      '.player-char-slot.closeup img,.ts-char.closeup img{transform:scale(1.58);transform-origin:50% 24%;}',
       '.player-char-slot.speaking{filter:drop-shadow(0 0 18px rgba(140,200,255,.5))}',
       '.ts-dialogue{position:absolute;left:5%;right:5%;bottom:5%;background:rgba(9,14,22,.84);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:10px 14px;color:#fff;backdrop-filter:blur(2px)}',
       '.ts-dialogue b{display:block;font-size:12px;color:#8ec6ff;margin-bottom:4px;letter-spacing:.4px}',
@@ -2068,8 +2083,9 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
     if (!stage) return;
     var info = compose(c, tsSel);
     var node = info.node || {};
-    var sc = backgroundScenes(node,SceneNodes.active(c,c.backgroundTracks,tsSel,node)).at(-1);
-    var laid = placeChars(SceneNodes.active(c,c.characterTracks,tsSel,node), node.speaker, charOf);
+    var cgSc=SceneNodes.active(c,c.cgTracks||[],tsSel,node).map(t=>storyScenes.find(x=>String(x.id)===String(t.assetId))).filter(x=>resolveSceneUrl(x));
+    var sc = cgSc.length?cgSc[0]:backgroundScenes(node,SceneNodes.active(c,c.backgroundTracks,tsSel,node)).at(-1);
+    var laid = cgSc.length?{placed:[],hidden:0}:placeChars(SceneNodes.active(c,c.characterTracks,tsSel,node), node.speaker, charOf);
     if(!stage.querySelector('.ts-bg')){
       stage.innerHTML='<div class="ts-bg"></div><div class="ts-chars"></div><div class="ts-dialogue"></div>';
     }

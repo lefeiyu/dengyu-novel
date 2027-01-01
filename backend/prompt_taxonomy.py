@@ -268,8 +268,15 @@ BACKGROUND_GROUPS = [
 
 GROUPS = {'character': CHARACTER_GROUPS, 'background': BACKGROUND_GROUPS}
 
-CHARACTER_DEFAULT_NEGATIVE = 'multiple people, cropped, out of frame, shadow, drop shadow, cast shadow, floor, background scenery'
-BACKGROUND_DEFAULT_NEGATIVE = 'people, character, person, portrait, text, subtitle, speech bubble, watermark, logo, distorted architecture'
+CHARACTER_DEFAULT_NEGATIVE = (
+    'full body, legs, knees, thighs, feet, shoes, multiple people, second person, group, '
+    'cropped head, cut off head, tiny figure, out of frame, ground shadow, drop shadow, '
+    'floor, background scenery, text, watermark'
+)
+BACKGROUND_DEFAULT_NEGATIVE = (
+    'people, character, person, human figure, silhouette, crowd, pedestrian, portrait, '
+    'readable text, lettering, signboard, logo, subtitle, speech bubble, watermark, UI, distorted architecture'
+)
 
 
 def groups(kind: str) -> list:
@@ -320,12 +327,40 @@ def codebook(kind: str) -> str:
     return '\n'.join(lines)
 
 
+# 锁定视觉模板后，以下字段不再参与图像提示词拼装（防止与 2:3 胯部立绘或 16:9 空景冲突）。
+CHARACTER_LOCKED_EXCLUDE = {
+    'proportion', 'stance', 'legs', 'interaction',
+    'scene place', 'time of day', 'weather',
+    'light direction', 'light quality', 'palette', 'saturation', 'filter',
+    'shot', 'angle', 'lens', 'depth of field', 'aperture', 'art style', 'quality',
+}
+BACKGROUND_LOCKED_EXCLUDE = {
+    'people activity', 'art style', 'filter', 'angle', 'lens', 'depth of field', 'aperture', 'quality',
+}
+
+
+def value_allowed_for_asset(kind: str, key: str, value: str = '') -> bool:
+    if kind == 'character':
+        if key in CHARACTER_LOCKED_EXCLUDE:
+            return False
+        return True
+    if kind == 'background':
+        if key in BACKGROUND_LOCKED_EXCLUDE:
+            return False
+        if key == 'effect' and value in {'fisheye distortion', 'glitch art'}:
+            return False
+        if key == 'shot' and value in {'close-up', 'aerial view'}:
+            return False
+        return True
+    return True
+
+
 def compose_en(kind: str, spec: dict) -> str:
     """把分类取值按固定顺序拼成英文 tag 串（SD1.5 / ComfyUI 用）。"""
     tags = []
     for key, _label, _options in fields(kind):
         value = (spec or {}).get(key, '')
-        if value and value not in tags:
+        if value and value_allowed_for_asset(kind, key, value) and value not in tags:
             tags.append(value)
     return ', '.join(tags)
 
@@ -339,7 +374,7 @@ def compose_cn(kind: str, spec: dict) -> str:
             values = []
             for key, _label, options in item['fields']:
                 value = (spec or {}).get(key, '')
-                if value:
+                if value and value_allowed_for_asset(kind, key, value):
                     values.append(options.get(value, value))
             if values:
                 parts.append(f"{item['label']}：" + '、'.join(values))

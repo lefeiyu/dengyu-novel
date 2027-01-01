@@ -90,18 +90,23 @@ body:has(.stage) { overflow: hidden; }
 .bg { object-fit: cover; }
 .cast {
   z-index: -4;
-  height: 91%;
-  top: auto;
-  mask-image: linear-gradient(black 78%, transparent);
+  top: 7%;
+  bottom: 0;
+  height: 93%;
+  mask-image: none;
 }
 .actor {
   position: absolute;
-  width: min(100%, 72dvh);
+  width: min(100%, 62dvh);
   height: 100%;
   transform-origin: bottom center;
 }
 .actor.listening { filter: brightness(.78) saturate(.86); }
-.sprite { object-fit: contain; object-position: bottom; }
+.sprite { object-fit: contain; object-position: bottom center; }
+.actor.closeup .sprite {
+  transform: scale(1.58);
+  transform-origin: 50% 24%;
+}
 .illustration { z-index: -3; }
 .cg-frame { background: #11101a; }
 .cg-fill { object-fit: cover; filter: blur(24px) brightness(.55); }

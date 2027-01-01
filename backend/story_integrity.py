@@ -102,6 +102,7 @@ def audit_story(story: dict[str, Any], source_chapters: list[dict[str, str]] | N
             # Chapter title may be modified in editor; use source_title aliases where possible.
             src_text = next((v for k, v in source_by_title.items() if k in title or title in k), "")
 
+        prev_narration = False
         for node in nodes:
             nid, typ = node.get("id", ""), node.get("type", "")
             text = (node.get("text") or "").strip()
@@ -148,10 +149,22 @@ def audit_story(story: dict[str, Any], source_chapters: list[dict[str, str]] | N
                        f"旁白长度为 {len(text)} 字，建议检查是否在复述画面。",
                        "优先把可视化信息交给背景、立绘和动作表现。")
 
+            locked_tpl = bool((story.get("styleTemplate") or {}).get("locked"))
+            if locked_tpl:
+                if typ == "dialogue" and len(text) > 60:
+                    _issue(issues, "warning", "DIALOGUE_OVER_60", title, nid,
+                           f"对白 {len(text)} 字超过模板 60 字硬上限。", "拆成发言—反应—再发言，或用镜头动作回应。")
+                if typ == "scene" and len(text) > 12:
+                    _issue(issues, "warning", "SCENE_TEXT_LONG", title, nid,
+                           f"场景节点文本 {len(text)} 字，超过模板建议的 12 字。", "场景节点只负责切场，设定交给画面与对白。")
             speaker = (node.get("speaker") or "").strip()
             if typ == "dialogue" and speaker and known_chars and speaker not in known_chars:
                 _issue(issues, "warning", "UNKNOWN_SPEAKER", title, nid,
                        f"对白说话者「{speaker}」不在人物档案中。", "核对角色名称、别名或补充人物档案。")
+            if (story.get("styleTemplate") or {}).get("locked") and typ == "narration" and prev_narration:
+                _issue(issues, "warning", "CONSECUTIVE_NARRATION", title, nid,
+                       "连续出现旁白节点，违反模板‘旁白不连续’规则。", "在两条旁白之间插入动作、镜头反应或角色对白。")
+            prev_narration = (typ == "narration")
             scene_name = (node.get("scene_name") or (node.get("direction") or {}).get("background") or "").strip()
             if scene_name and known_locations and scene_name not in known_locations:
                 _issue(issues, "info", "LOCATION_NOT_IN_BIBLE", title, nid,
@@ -242,9 +255,9 @@ def audit_story(story: dict[str, Any], source_chapters: list[dict[str, str]] | N
     issues.sort(key=lambda x: (SEVERITY_ORDER.get(x["severity"], 9), x.get("chapter", ""), x.get("node_id", "")))
     counts = {s: sum(1 for x in issues if x["severity"] == s) for s in ("error", "warning", "info")}
     layer_codes = {
-        "structure": {"UNKNOWN_NODE_TYPE", "EMPTY_TEXT", "UNREACHABLE_NODE"},
+        "structure": {"UNKNOWN_NODE_TYPE", "EMPTY_TEXT", "UNREACHABLE_NODE", "CONSECUTIVE_NARRATION", "SCENE_TEXT_LONG"},
         "provenance": {"SOURCE_QUOTE_UNVERIFIED", "AI_INTERACTION_HAS_REFERENCE"},
-        "character": {"UNKNOWN_SPEAKER", "UNKNOWN_RELATION_TARGET"},
+        "character": {"UNKNOWN_SPEAKER", "UNKNOWN_RELATION_TARGET", "DIALOGUE_OVER_60"},
         "timeline": {"MUST_PRESERVE_EVENT_NOT_MAPPED", "LOCATION_NOT_IN_BIBLE"},
         "causality": {"POSSIBLE_BRANCH_CYCLE"},
         "branching": {"CHOICE_TOO_FEW", "INVALID_CHOICE_TARGET", "CHOICES_SAME_TARGET", "CHOICE_NO_STATE_EFFECT", "INVALID_FLAG_FORMAT"},

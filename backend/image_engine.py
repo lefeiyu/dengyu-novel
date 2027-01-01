@@ -1,14 +1,11 @@
-"""StoryForge 图片引擎适配层 (v12.2)
+"""StoryForge 图片引擎适配层（接入视觉模板 v1.0）。
 
-把「美术提示词」转换成具体图片服务的调用，并统一返回可直接放进素材库的
-本地 URL。支持三种 provider：
-
-  local_comfyui : 本机 ComfyUI 服务（默认，免费，SD1.5 动漫模型）
-  seedream      : 火山方舟 ARK / Seedream 云端接口（付费，可选）
-  none          : 关闭图片生成
-
-所有配置只从 .env / 环境变量读取，任何 Key 都不会发给浏览器。
-只依赖标准库，不需要额外 pip 包。
+支持 local_comfyui（SD1.5 本地）、seedream（火山方舟云端）与 none。
+所有锁定模板的画风、镜头比例与禁止项由 visual_templates 确定性注入：
+- 角色母版 2:3 头到胯、人物占高 95%；本地 512x768 原生构图 + Hires 交付 1024x1536；
+- 背景与 CG 16:9；Seedream 传明确像素尺寸，若返回比例不符只做中心裁切、绝不拉伸；
+- Seedream 无独立 negative 参数，禁止项写入正向 prompt 的 Avoid 段；
+- 已有原生 Alpha 通道的立绘不再二次抠图。
 """
 from __future__ import annotations
 
@@ -21,14 +18,14 @@ import urllib.request
 import uuid
 from pathlib import Path
 
-BASE = Path(__file__).resolve().parent
+BASE_DIR = Path(__file__).resolve().parent
 try:
     from dotenv import load_dotenv
-    load_dotenv(BASE / '.env')
+    load_dotenv(BASE_DIR / '.env')
 except ImportError:
     pass
 
-BASE = Path(os.environ.get("STORYFORGE_DATA", BASE)).resolve()
+BASE = Path(os.environ.get("STORYFORGE_DATA", BASE_DIR)).resolve()
 ASSET_DIR = BASE / 'uploads' / 'ai_assets'
 COVER_DIR = BASE / 'uploads' / 'covers'
 
@@ -39,9 +36,6 @@ def last_cutout_note() -> str:
     return _LAST_CUTOUT_NOTE
 
 
-# --------------------------------------------------------------------------
-# 配置读取
-# --------------------------------------------------------------------------
 def _str(name: str, default: str = '') -> str:
     return (os.getenv(name) or default).strip()
 
@@ -54,15 +48,15 @@ def _int(name: str, default: int, low: int, high: int) -> int:
     return max(low, min(high, value))
 
 
-def _float(name: str, default: float) -> float:
+def _float(name: str, default: float, low: float = 0.0, high: float = 1.0) -> float:
     try:
-        return float(_str(name, str(default)))
+        value = float(_str(name, str(default)))
     except (TypeError, ValueError):
-        return default
+        value = default
+    return max(low, min(high, value))
 
 
 def provider() -> str:
-    """当前图片引擎。IMAGE_PROVIDER 未填时按是否有 ARK Key 自动判断。"""
     raw = _str('IMAGE_PROVIDER').lower()
     if raw in {'local_comfyui', 'comfyui', 'local'}:
         return 'local_comfyui'
@@ -70,7 +64,6 @@ def provider() -> str:
         return 'seedream'
     if raw in {'none', 'off', 'disabled', '0', 'false'}:
         return 'none'
-    # 未显式配置：有 ARK Key 用云端，否则看本机 ComfyUI 是否配置了地址
     if _str('ARK_API_KEY') and _str('ARK_API_KEY') != 'your_volcengine_ark_api_key':
         return 'seedream'
     if _str('COMFYUI_URL'):
@@ -83,42 +76,77 @@ def image_enabled() -> bool:
 
 
 def asset_limit() -> int:
-    """每类素材（角色 / 场景）最多生成多少张；0 表示不限制。"""
     return _int('IMAGE_ASSET_LIMIT', 0, 0, 100)
 
 
+def cg_asset_limit() -> int:
+    return _int('CG_ASSET_LIMIT', 1, 0, 12)
+
+
 def character_size() -> tuple[int, int]:
+    """本地 SD1.5 原生构图分辨率（2:3）。"""
     return (
         _int('COMFYUI_CHARACTER_WIDTH', 512, 256, 1536),
         _int('COMFYUI_CHARACTER_HEIGHT', 768, 256, 1536),
     )
 
 
-def scene_size() -> tuple[int, int]:
+def character_delivery_size() -> tuple[int, int]:
+    """本地 Hires Fix 后交付分辨率（2:3，供质检与高清阅读）。"""
     return (
-        _int('COMFYUI_SCENE_WIDTH', 768, 256, 1536),
-        _int('COMFYUI_SCENE_HEIGHT', 432, 256, 1536),
+        _int('COMFYUI_CHARACTER_DELIVERY_WIDTH', 1024, 512, 2048),
+        _int('COMFYUI_CHARACTER_DELIVERY_HEIGHT', 1536, 768, 3072),
     )
 
 
+def scene_size() -> tuple[int, int]:
+    return (
+        _int('COMFYUI_SCENE_WIDTH', 1216, 256, 1536),
+        _int('COMFYUI_SCENE_HEIGHT', 704, 256, 1024),
+    )
+
+
+def _parse_size(text: str, fallback: tuple[int, int]) -> tuple[int, int]:
+    try:
+        w, h = str(text).lower().split('x', 1)
+        return int(w), int(h)
+    except (ValueError, TypeError):
+        return fallback
+
+
 def size_for(kind: str) -> tuple[int, int]:
+    if provider() != 'local_comfyui':
+        default_px = {'character': (1664, 2496), 'cover': (1440, 2560), 'cg': (2560, 1440)}.get(kind, (2560, 1440))
+        return _parse_size(seedream_size(kind), default_px)
     if kind == 'character':
-        return character_size()
+        return character_delivery_size()
     if kind == 'cover':
         return (512, 768)
     return scene_size()
 
 
-STYLE_SUFFIX_DEFAULT = 'masterpiece, best quality, anime illustration, clean lineart, soft cel shading'
+def seedream_size(kind: str) -> str:
+    """Seedream 明确像素尺寸；通用 SEEDREAM_SIZE 仅在写成 WxH 时作为覆盖。"""
+    per_kind = {
+        'character': _str('SEEDREAM_CHARACTER_SIZE', '1664x2496'),
+        'cover': _str('SEEDREAM_COVER_SIZE', '1440x2560'),
+        'cg': _str('SEEDREAM_CG_SIZE', '2560x1440'),
+        'scene': _str('SEEDREAM_SCENE_SIZE', '2560x1440'),
+        'background': _str('SEEDREAM_SCENE_SIZE', '2560x1440'),
+    }.get(kind, _str('SEEDREAM_SCENE_SIZE', '2560x1440'))
+    generic = _str('SEEDREAM_SIZE')
+    if generic and 'x' in generic.lower():
+        return generic
+    return per_kind
+
+
+STYLE_SUFFIX_DEFAULT = 'high detail'
 NEGATIVE_BASE = (
-    'low quality, worst quality, jpeg artifacts, blurry, extra fingers, missing fingers, '
-    'bad hands, deformed anatomy, text, watermark, signature, username, logo, worst quality'
+    'low quality, worst quality, lowres, jpeg artifacts, blurry, extra fingers, missing fingers, '
+    'bad hands, deformed anatomy, text, watermark, signature, username, logo'
 )
 
 
-# --------------------------------------------------------------------------
-# ComfyUI 客户端
-# --------------------------------------------------------------------------
 def comfyui_url() -> str:
     return _str('COMFYUI_URL', 'http://127.0.0.1:8188').rstrip('/')
 
@@ -137,7 +165,6 @@ def _http_json(url: str, payload: dict | None = None, timeout: float = 30.0):
 
 
 def comfyui_checkpoints() -> list[str]:
-    """读取 ComfyUI 当前可见的 checkpoint 列表。"""
     info = _http_json(f'{comfyui_url()}/object_info/CheckpointLoaderSimple', timeout=15)
     node = info.get('CheckpointLoaderSimple') or {}
     try:
@@ -156,14 +183,15 @@ def comfyui_serving() -> bool:
 
 
 def describe() -> dict:
-    """给前端 / 调试接口用的引擎状态。"""
     current = provider()
     info = {
-        'provider': current,
-        'enabled': current != 'none',
-        'asset_limit': asset_limit(),
-        'character_size': list(character_size()),
+        'provider': current, 'enabled': current != 'none', 'asset_limit': asset_limit(),
+        'cg_asset_limit': cg_asset_limit(),
+        'character_size': list(character_size() if current == 'local_comfyui' else (1024, 1536)),
+        'character_delivery_size': list(character_delivery_size()),
         'scene_size': list(scene_size()),
+        'seedream_sizes': {k: seedream_size(k) for k in ('character', 'scene', 'cg', 'cover')},
+        'visual_templates': ['T1', 'T2', 'T3'],
     }
     try:
         from . import cutout
@@ -190,32 +218,96 @@ def describe() -> dict:
         info['model'] = _str('SEEDREAM_MODEL')
         info['key_configured'] = bool(_str('ARK_API_KEY')) and _str('ARK_API_KEY') != 'your_volcengine_ark_api_key'
     else:
-        info['hint'] = '图片生成已关闭：在 .env 中设置 IMAGE_PROVIDER=local_comfyui'
+        info['hint'] = '图片生成已关闭：在 .env 中设置 IMAGE_PROVIDER=local_comfyui 或 seedream'
     return info
 
 
-def _build_workflow(prompt: str, negative: str, width: int, height: int, seed: int) -> dict:
-    """SD1.5 文生图基础工作流（ComfyUI API 格式）。"""
-    return {
+def _build_workflow(prompt: str, negative: str, width: int, height: int, seed: int,
+                    delivery_size: tuple[int, int] | None = None) -> dict:
+    """SD1.5 文生图工作流；character 默认追加 2x Latent Hires Fix（低重绘幅度保构图）。"""
+    ksampler = {
+        'steps': _int('COMFYUI_STEPS', 26, 1, 150),
+        'cfg': _float('COMFYUI_CFG', 7.5, 1.0, 30.0),
+        'sampler_name': _str('COMFYUI_SAMPLER', 'dpmpp_2m'),
+        'scheduler': _str('COMFYUI_SCHEDULER', 'karras'),
+        'denoise': 1.0,
+        'model': ['1', 0], 'positive': ['2', 0], 'negative': ['3', 0], 'latent_image': ['4', 0],
+    }
+    decode_samples = ['5', 0]
+    nodes = {
         '1': {'class_type': 'CheckpointLoaderSimple', 'inputs': {'ckpt_name': comfyui_checkpoint()}},
         '2': {'class_type': 'CLIPTextEncode', 'inputs': {'text': prompt, 'clip': ['1', 1]}},
         '3': {'class_type': 'CLIPTextEncode', 'inputs': {'text': negative, 'clip': ['1', 1]}},
         '4': {'class_type': 'EmptyLatentImage', 'inputs': {'width': width, 'height': height, 'batch_size': 1}},
-        '5': {'class_type': 'KSampler', 'inputs': {
-            'seed': seed,
-            'steps': _int('COMFYUI_STEPS', 26, 1, 150),
-            'cfg': _float('COMFYUI_CFG', 7.5),
-            'sampler_name': _str('COMFYUI_SAMPLER', 'dpmpp_2m'),
-            'scheduler': _str('COMFYUI_SCHEDULER', 'karras'),
-            'denoise': 1.0,
-            'model': ['1', 0],
-            'positive': ['2', 0],
-            'negative': ['3', 0],
-            'latent_image': ['4', 0],
-        }},
-        '6': {'class_type': 'VAEDecode', 'inputs': {'samples': ['5', 0], 'vae': ['1', 2]}},
+        '5': {'class_type': 'KSampler', 'inputs': ksampler},
+        '6': {'class_type': 'VAEDecode', 'inputs': {'samples': decode_samples, 'vae': ['1', 2]}},
         '7': {'class_type': 'SaveImage', 'inputs': {'images': ['6', 0], 'filename_prefix': 'storyforge'}},
     }
+    if delivery_size and _str('COMFYUI_HIRES_FIX', '1').lower() not in {'0', 'false', 'off', 'no'}:
+        dw, dh = delivery_size
+        scale = max(1.0, min(dw / float(width), dh / float(height)))
+        hires_inputs = dict(ksampler)
+        hires_inputs.update({
+            'steps': _int('COMFYUI_HIRES_STEPS', 18, 5, 80),
+            'denoise': _float('COMFYUI_HIRES_DENOISE', 0.32, 0.15, 0.55),
+            'latent_image': ['8', 0],
+        })
+        nodes['8'] = {'class_type': 'LatentUpscaleBy', 'inputs': {
+            'upscale_method': _str('COMFYUI_HIRES_METHOD', 'nearest-exact'), 'scale_by': round(scale, 4),
+            'samples': ['5', 0],
+        }}
+        nodes['9'] = {'class_type': 'KSampler', 'inputs': hires_inputs}
+        nodes['6']['inputs']['samples'] = ['9', 0]
+    return nodes
+
+
+# --- COMFY_AND_SEED ---
+def _generate_comfyui(prompt: str, kind: str, save_dir: Path, negative: str, seed: int | None,
+                      style_locked: bool = False) -> str:
+    base = comfyui_url()
+    if not comfyui_serving():
+        raise RuntimeError(f'连接不上 ComfyUI（{base}）：请先启动 run_nvidia_gpu.bat，并确认浏览器能打开该地址；修改 .env 后需重启 StoryForge')
+    checkpoint = comfyui_checkpoint()
+    names = comfyui_checkpoints()
+    if names and checkpoint not in names:
+        raise RuntimeError(f'ComfyUI 中找不到模型「{checkpoint}」。请把 .safetensors 放入 ComfyUI/models/checkpoints，并让 COMFYUI_CHECKPOINT 与文件名完全一致。当前可用：{", ".join(names[:8])}')
+
+    width, height = character_size() if kind == 'character' else size_for(kind)
+    seed = _int('COMFYUI_SEED', 0, -(2 ** 31), 2 ** 31 - 1) if seed is None else seed
+    if seed <= 0:
+        seed = uuid.uuid4().int % (2 ** 31)
+
+    # 模板提示词已含完整画风段时，绝不再叠加 .env 里的 anime style suffix（防止 T2/T3 被拉成赛璐璐）。
+    has_template_lock = style_locked or ('cut at hip' in prompt) or ('胯部' in prompt) or ('from top of head to hip' in prompt)
+    style = '' if has_template_lock else _str('COMFYUI_STYLE_SUFFIX', STYLE_SUFFIX_DEFAULT)
+    full_prompt = f'{prompt.strip()}, {style}' if style else prompt.strip()
+    neg_extra = _str('COMFYUI_NEGATIVE_EXTRA')
+    full_negative = ', '.join(dict.fromkeys(x.strip() for x in (neg_extra, negative.strip(), NEGATIVE_BASE) if x.strip()))
+
+    delivery = character_delivery_size() if kind == 'character' else None
+    workflow = _build_workflow(full_prompt, full_negative, width, height, seed, delivery_size=delivery)
+    try:
+        submitted = _http_json(f'{base}/prompt', {'prompt': workflow, 'client_id': 'storyforge'}, timeout=60)
+    except urllib.error.HTTPError as exc:
+        body = exc.read().decode('utf-8', 'replace')[:400]
+        raise RuntimeError(f'ComfyUI 拒绝了该工作流（HTTP {exc.code}）：{body}') from exc
+    problems = submitted.get('node_errors') or {}
+    if problems:
+        raise RuntimeError(f'ComfyUI 工作流节点报错：{json.dumps(problems, ensure_ascii=False)[:300]}')
+    prompt_id = submitted.get('prompt_id')
+    if not prompt_id:
+        raise RuntimeError(f'ComfyUI 没有返回 prompt_id：{json.dumps(submitted, ensure_ascii=False)[:200]}')
+
+    timeout = float(_int('COMFYUI_TIMEOUT', 600, 30, 3600))
+    images = _wait_for_images(prompt_id, timeout)
+    data = _download_comfyui_image(images[0])
+    if len(data) < 1024:
+        raise RuntimeError('ComfyUI 返回的图片数据异常（过小）')
+
+    save_dir.mkdir(parents=True, exist_ok=True)
+    filename = f'{uuid.uuid4().hex}.png'
+    (save_dir / filename).write_bytes(data)
+    return f'/uploads/{save_dir.name}/{filename}'
 
 
 def _wait_for_images(prompt_id: str, timeout: float) -> list[dict]:
@@ -260,55 +352,65 @@ def _download_comfyui_image(image: dict) -> bytes:
         return response.read()
 
 
-def _generate_comfyui(prompt: str, kind: str, save_dir: Path, negative: str, seed: int | None) -> str:
-    base = comfyui_url()
-    if not comfyui_serving():
-        raise RuntimeError(f'连接不上 ComfyUI（{base}）：请先启动 run_nvidia_gpu.bat，并确认浏览器能打开该地址；修改 .env 后需重启 StoryForge')
-    checkpoint = comfyui_checkpoint()
-    names = comfyui_checkpoints()
-    if names and checkpoint not in names:
-        raise RuntimeError(f'ComfyUI 中找不到模型「{checkpoint}」。请把 .safetensors 放入 ComfyUI/models/checkpoints，并让 COMFYUI_CHECKPOINT 与文件名完全一致。当前可用：{", ".join(names[:8])}')
+def _image_target_ratio(kind: str) -> float | None:
+    return {'character': 2.0 / 3.0, 'scene': 16.0 / 9.0, 'background': 16.0 / 9.0,
+            'cg': 16.0 / 9.0, 'cover': 9.0 / 16.0}.get(kind)
 
-    width, height = size_for(kind)
-    seed = _int('COMFYUI_SEED', 0, -(2 ** 31), 2 ** 31 - 1) if seed is None else seed
-    if seed <= 0:
-        seed = uuid.uuid4().int % (2 ** 31)
 
-    style = _str('COMFYUI_STYLE_SUFFIX', STYLE_SUFFIX_DEFAULT)
-    full_prompt = f'{prompt.strip()}, {style}' if style else prompt.strip()
-    neg_extra = _str('COMFYUI_NEGATIVE_EXTRA')
-    full_negative = ', '.join(x for x in [neg_extra, negative.strip(), NEGATIVE_BASE] if x)
-
-    workflow = _build_workflow(full_prompt, full_negative, width, height, seed)
+def _enforce_aspect(path: Path, kind: str) -> None:
+    """比例偏差超过 2% 时中心裁切（绝不拉伸；人物优先保留头顶与胯部纵向构图）。"""
+    target = _image_target_ratio(kind)
+    if not target:
+        return
     try:
-        submitted = _http_json(f'{base}/prompt', {'prompt': workflow, 'client_id': 'storyforge'}, timeout=60)
-    except urllib.error.HTTPError as exc:
-        body = exc.read().decode('utf-8', 'replace')[:400]
-        raise RuntimeError(f'ComfyUI 拒绝了该工作流（HTTP {exc.code}）：{body}') from exc
-    problems = submitted.get('node_errors') or {}
-    if problems:
-        raise RuntimeError(f'ComfyUI 工作流节点报错：{json.dumps(problems, ensure_ascii=False)[:300]}')
-    prompt_id = submitted.get('prompt_id')
-    if not prompt_id:
-        raise RuntimeError(f'ComfyUI 没有返回 prompt_id：{json.dumps(submitted, ensure_ascii=False)[:200]}')
+        from PIL import Image
+        with Image.open(path) as im:
+            w, h = im.size
+            current = w / float(h)
+            if abs(current - target) / target <= 0.02:
+                return
+            if current > target:
+                new_w = max(1, int(round(h * target)))
+                left = max(0, (w - new_w) // 2)
+                box = (left, 0, left + new_w, h)
+            else:
+                new_h = max(1, int(round(w / target)))
+                # 竖幅人物顶部少裁，避免切头；横向背景居中略偏上。
+                bias = 0.08 if kind == 'character' else 0.45
+                top = max(0, int(round((h - new_h) * bias)))
+                box = (0, top, w, top + new_h)
+            cropped = im.crop(box)
+            if cropped.mode not in ('RGB', 'RGBA'):
+                cropped = cropped.convert('RGBA' if 'transparency' in im.info else 'RGB')
+            cropped.save(path, format='PNG')
+    except Exception:
+        # PIL 不可用时保持原图；提示词比例约束仍然生效。
+        return
 
-    timeout = float(_int('COMFYUI_TIMEOUT', 600, 30, 3600))
-    images = _wait_for_images(prompt_id, timeout)
-    data = _download_comfyui_image(images[0])
-    if len(data) < 1024:
-        raise RuntimeError('ComfyUI 返回的图片数据异常（过小）')
 
-    save_dir.mkdir(parents=True, exist_ok=True)
-    filename = f'{uuid.uuid4().hex}.png'
-    (save_dir / filename).write_bytes(data)
-    folder = save_dir.name
-    return f'/uploads/{folder}/{filename}'
+def _has_real_alpha(path: Path) -> bool:
+    try:
+        from PIL import Image
+        with Image.open(path) as im:
+            if im.mode != 'RGBA' and not (im.mode == 'P' and 'transparency' in im.info):
+                return False
+            rgba = im.convert('RGBA')
+            alpha = rgba.getchannel('A')
+            lo, hi = alpha.getextrema()
+            if lo >= 245 or hi < 250:
+                return False
+            # 抽样统计透明像素比例，避免仅 1px 噪点误判为原生透明底。
+            hist = alpha.histogram()
+            transparent_px = sum(hist[:200])
+            total = max(1, rgba.size[0] * rgba.size[1])
+            return transparent_px / total > 0.01
+    except Exception:
+        return False
 
 
-# --------------------------------------------------------------------------
-# Seedream 云端（保留原有能力，作为可选备用通道）
-# --------------------------------------------------------------------------
-def _generate_seedream(prompt: str, kind: str, save_dir: Path, transparent: bool) -> str:
+def _generate_seedream(prompt: str, kind: str, save_dir: Path, transparent: bool,
+                       negative_prompt: str = '') -> tuple[str, bool]:
+    """返回 (url, 是否已按原生透明请求成功生成)。禁止项附加到 prompt 末尾 Avoid 段。"""
     key = _str('ARK_API_KEY')
     if not key or key == 'your_volcengine_ark_api_key':
         raise RuntimeError('未配置 ARK_API_KEY，无法使用 Seedream 云端图片服务')
@@ -316,38 +418,74 @@ def _generate_seedream(prompt: str, kind: str, save_dir: Path, transparent: bool
         from openai import OpenAI
     except ImportError:
         raise RuntimeError('缺少 openai 依赖，请运行 pip install openai')
+
+    timeout_sec = _int('SEEDREAM_TIMEOUT', 300, 30, 1200)
     client = OpenAI(api_key=key, base_url=_str('ARK_BASE_URL', 'https://ark.cn-beijing.volces.com/api/v3'),
-                    timeout=300, max_retries=1)
+                    timeout=timeout_sec, max_retries=0)
     model = _str('SEEDREAM_MODEL', 'doubao-seedream-4-0-250828')
-    result = client.images.generate(
-        model=model,
-        prompt=prompt,
-        size='2K',
-        output_format='png',
-        response_format='url',
-        extra_body={'watermark': False, 'background': 'transparent' if transparent else 'opaque'},
-    )
+    watermark = _str('SEEDREAM_WATERMARK', 'false').lower() in {'1', 'true', 'yes', 'on'}
+
+    final_prompt = prompt.strip()
+    if negative_prompt and '【禁止】' not in final_prompt and '[AVOID]' not in final_prompt:
+        # 模板骨架自带【禁止】段时不重复堆砌；自定义测试提示词则补一段短 Avoid。
+        compact_neg = ', '.join(negative_prompt.split(', ')[:30])
+        final_prompt += f"\n\nAvoid（以下元素禁止出现在画面中）：{compact_neg}。"
+
+    alpha_mode = _str('SEEDREAM_ALPHA', 'auto').lower()
+    use_transparent = bool(transparent and kind == 'character' and alpha_mode not in {'off', '0', 'false', 'no'})
+    if kind == 'character' and not use_transparent and '透明背景' not in final_prompt:
+        # 无法使用原生透明底时给纯色中灰底，方便 rembg 抠图且与浅发/深衣均有明度差。
+        final_prompt += "\n背景：纯色均匀的中性灰背景（RGB 约 150,150,150），无环境、无地面、无投影、无渐变。"
+
+    req_size = seedream_size(kind)
+    candidates: list[tuple[str, bool]] = []
+    if use_transparent:
+        candidates.append((req_size, True))
+    candidates.append((req_size, False))
+    if req_size != '2K':
+        candidates.append(('2K', False))
+
+    last_exc: Exception | None = None
+    result = None
+    used_size, used_alpha = req_size, False
+    for cand_size, cand_alpha in candidates:
+        extra = {'watermark': watermark}
+        if cand_alpha:
+            extra['background'] = 'transparent'
+        try:
+            result = client.images.generate(
+                model=model, prompt=final_prompt, size=cand_size,
+                output_format='png', response_format='url', extra_body=extra,
+            )
+            used_size, used_alpha = cand_size, cand_alpha
+            break
+        except Exception as exc:
+            last_exc = exc
+            msg = str(exc).lower()
+            # 参数错误才降级重试；余额、鉴权、限流等直接抛出明确错误。
+            param_related = any(w in msg for w in ('background', 'transparent', 'size', 'invalid', 'parameter', 'param', '400', 'bad request'))
+            if not param_related:
+                raise
+    if result is None:
+        raise RuntimeError(f'Seedream 请求失败：{str(last_exc)[:260]}') from last_exc
+
     image_url = result.data[0].url
     request = urllib.request.Request(image_url, headers={'User-Agent': 'StoryForge/1.0'})
     data = urllib.request.urlopen(request, timeout=90).read()
     save_dir.mkdir(parents=True, exist_ok=True)
     filename = f'{uuid.uuid4().hex}.png'
-    (save_dir / filename).write_bytes(data)
-    return f'/uploads/{save_dir.name}/{filename}'
+    target = save_dir / filename
+    target.write_bytes(data)
+    if used_size == '2K' or kind in {'character', 'scene', 'background', 'cg'}:
+        _enforce_aspect(target, kind)
+    native_alpha_ok = used_alpha and _has_real_alpha(target)
+    return f'/uploads/{save_dir.name}/{filename}', native_alpha_ok
 
 
-# --------------------------------------------------------------------------
-# 对外统一入口
-# --------------------------------------------------------------------------
 def generate_image(prompt: str, kind: str = 'scene', *, transparent: bool = False,
                    negative_prompt: str = '', save_dir: Path | None = None,
-                   seed: int | None = None) -> str:
-    """生成一张图片，返回素材库 URL；provider=none 时返回空字符串。
-
-    kind: character | scene | cover
-    character 会走本地抠图，输出带 Alpha 的透明 PNG。
-    transparent: 仅云端 Seedream 生效（本地 SD1.5 靠抠图实现透明）。
-    """
+                   seed: int | None = None, template_id: str = '') -> str:
+    """生成一张图片并返回素材库 URL；kind 支持 character | scene | cg | cover。"""
     global _LAST_CUTOUT_NOTE
     _LAST_CUTOUT_NOTE = ''
     if not prompt or not prompt.strip():
@@ -355,44 +493,47 @@ def generate_image(prompt: str, kind: str = 'scene', *, transparent: bool = Fals
     current = provider()
     if current == 'none':
         return ''
-    target = Path(save_dir) if save_dir else (COVER_DIR if kind == 'cover' else ASSET_DIR)
+    folder_kind = 'scene' if kind in {'scene', 'background', 'cg'} else kind
+    target = Path(save_dir) if save_dir else (COVER_DIR if folder_kind == 'cover' else ASSET_DIR)
+    native_alpha = False
     if current == 'local_comfyui':
-        url = _generate_comfyui(prompt, kind, target, negative_prompt, seed)
+        url = _generate_comfyui(prompt, 'scene' if kind in {'scene', 'background'} else kind, target,
+                                negative_prompt, seed, style_locked=bool(template_id))
     else:
-        url = _generate_seedream(prompt, kind, target, transparent)
-    if kind == 'character' and url:
+        url, native_alpha = _generate_seedream(prompt, folder_kind if folder_kind == 'cg' else kind,
+                                               target, transparent, negative_prompt)
+    if kind == 'character' and url and not native_alpha:
         _LAST_CUTOUT_NOTE = _apply_cutout(url)
     return url
 
 
 def _apply_cutout(url: str) -> str:
-    """人物立绘就地抠成透明 PNG；失败只返回提示文本，不打断流程。"""
+    """人物立绘就地抠成透明 PNG；已带原生 Alpha 的立绘直接保留。"""
+    rel = url.lstrip('/')
+    path = next((p for p in (BASE / rel, BASE_DIR / rel) if p.exists()), None)
+    if path is None:
+        return '抠图跳过：图片文件不存在'
+    if _has_real_alpha(path):
+        return ''
     try:
         from .cutout import cutout_file, last_error
     except Exception as exc:
         return f'抠图模块不可用：{str(exc)[:120]}'
-    path = BASE / url.lstrip('/').replace('/', '\\')
-    if not path.exists():
-        return '抠图跳过：图片文件不存在'
     if cutout_file(path):
         return ''
-    return f'抠图未生效（保留白底原图）：{last_error()}'
+    return f'抠图未生效（保留原图背景）：{last_error()}'
 
 
-def default_negative(kind: str) -> str:
-    if kind == 'character':
-        return ('multiple people, cropped, out of frame, bad proportions, text, '
-                'shadow, drop shadow, cast shadow, ground shadow, floor, background scenery')
+def default_negative(kind: str, template_id: str = 'T1', prompt: str = '') -> str:
+    from . import visual_templates
     if kind == 'cover':
-        return 'text, letters, signature, watermark, low quality, blurry'
-    return 'people, character, person, text, logo, watermark, blurry, distorted perspective'
+        return 'text, letters, signature, watermark, logo, low quality, blurry, frame border'
+    return visual_templates.negative_for(kind, template_id, prompt=prompt)
 
 
-def build_prompt(kind: str, prompt: str) -> str:
-    """给本地 SD1.5 补一条最基础的主体约束，避免模型画出多人 / 裁切。"""
-    base = prompt.strip().rstrip(',')
-    if kind == 'character':
-        return f'{base}, solo, one character, full body, standing, plain white background, no shadow, isolated, centered'
-    if kind == 'cover':
-        return f'{base}, vertical composition, cinematic lighting, poster art, no text'
-    return f'{base}, no humans, wide shot, visual novel background, cinematic composition'
+def build_prompt(kind: str, prompt: str, template_id: str = '') -> str:
+    """统一出图入口前的模板硬约束封装（不再强制 full body）。"""
+    from . import visual_templates
+    tid = template_id or visual_templates.choose_template({'art_style': ''}, sample_text=prompt)[0]
+    pos, _neg = visual_templates.finalize_prompt(kind, prompt, tid, provider=provider())
+    return pos

@@ -48,14 +48,24 @@ class CoverPrompt(BaseModel):
     final_prompt: str = ""
 
 class ImageTestRequest(BaseModel):
-    prompt: str = Field(default="", max_length=1200)
-    kind: str = Field(default="character", pattern="^(character|scene|cover)$")
+    prompt: str = Field(default="", max_length=8000)
+    kind: str = Field(default="character", pattern="^(character|scene|cover|cg)$")
     transparent: bool = False
+    template_id: str = Field(default="T1", pattern="^(T1|T2|T3)$")
 
 class AIGenerationOptions(BaseModel):
     scope: str = Field(default="first", pattern="^(first|all)$")
     adaptation: str = Field(default="faithful", pattern="^(faithful|light|deep)$")
-    art_style: str = Field(default="日系二次元视觉小说插画，精致线稿，统一色彩体系", max_length=300)
+    template_id: str = Field(default="auto", pattern="^(auto|T1|T2|T3)$")
+    art_style: str = Field(default="", max_length=300)
+
+
+@api.get("/api/visual-templates")
+def list_visual_templates():
+    """返回锁定的 T1/T2/T3 视觉模板目录与舞台共用参数，供创建页预览。"""
+    from . import visual_templates as vt
+    pack = vt.get_pack()
+    return {"version": vt.template_version(), "templates": vt.public_catalog(), "stage": (pack.get("shared") or {}).get("stage") or {}}
 
 def work_dict(row):
     item = dict(row)
@@ -446,17 +456,22 @@ def test_image_generation(data: ImageTestRequest):
         raise HTTPException(503, "图片引擎未启用：请在 .env 设置 IMAGE_PROVIDER=local_comfyui 并重启服务")
     prompt = (data.prompt or "").strip()
     if not prompt:
+        from . import visual_templates as vt
         prompt = {
-            "character": "1girl, anime style, long black hair, blue eyes, school uniform, full body, standing, plain white background",
-            "scene": "anime background, quiet school library, bookshelves, large windows, afternoon sunlight, no humans",
-            "cover": "anime key visual, dramatic lighting, mysterious figure in dark coat, misty street, poster composition",
+            "character": vt.build_character_prompt(data.template_id, {"name": "测试角色", "appearance": "长发，简洁日常服装"}, lang="zh" if image_engine.provider() != "local_comfyui" else "en"),
+            "scene": vt.build_background_prompt(data.template_id, {"name": "场景背景", "description": "安静的室内空间"}, lang="zh" if image_engine.provider() != "local_comfyui" else "en")[0],
+            "cg": "",
+            "cover": "anime key visual, vertical poster composition, expressive face, dramatic lighting, no text, no watermark",
         }[data.kind]
+        if data.kind == "cg":
+            prompt = vt.build_cg_prompt(data.template_id, {"beat": "关键剧情瞬间", "emotion": "情绪张力", "composition_intent": "电影感中近景"}, [{"name": "主角", "appearance": "原著主角外貌"}], lang="zh" if image_engine.provider() != "local_comfyui" else "en")
     try:
         url = image_engine.generate_image(
-            image_engine.build_prompt(data.kind, prompt),
+            image_engine.build_prompt(data.kind, prompt, data.template_id),
             data.kind,
             transparent=data.transparent,
-            negative_prompt=image_engine.default_negative(data.kind),
+            negative_prompt=image_engine.default_negative(data.kind, data.template_id, prompt),
+            template_id=data.template_id,
         )
     except Exception as exc:
         raise HTTPException(502, f"图片生成失败：{str(exc)[:400]}")

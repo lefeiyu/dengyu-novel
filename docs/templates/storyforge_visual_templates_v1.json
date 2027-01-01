@@ -1,0 +1,1463 @@
+{
+  "schema": "storyforge.visual-production-template-pack",
+  "schema_version": "1.0.0",
+  "generated_at": "2027-01-01",
+  "brand": {
+    "name": "灯屿 · StoryForge",
+    "short_name": "StoryForge",
+    "document_title": "互动小说视觉生产模板",
+    "subtitle": "三套通用制作规范与模型约束手册",
+    "version": "v1.0",
+    "date": "2027-01-01",
+    "status": "production-standard"
+  },
+  "status": "production-standard",
+  "locale": "zh-CN",
+  "thesis": "成熟互动小说真正稳定的，不是每一张图都更华丽，而是每一帧都遵守同一套注意力语法：先把读者的目光放在一张清晰、可信、有情绪的脸上，再用镜头、留白和台词推动故事。",
+  "principles": [
+    "一部作品只锁定一套视觉模板，角色、背景、特写、CG 全部继承同一画风与色板。",
+    "角色只生成头顶到胯部的半身母版；同一张母版通过裁切承担胸像特写，不再单独生成另一张脸。",
+    "非 CG 画面同一时刻只出现当前焦点角色；双人同框只由 CG 承担。",
+    "画风统一不靠反复描述，而靠“画风锁、光位锁、身份锁、资产账本”，并辅以参考图、合成与验收。",
+    "台词改编的单位是“可演出的节拍”，不是原文段落：一个节点只承载一个意图、一个动作或一个信息点。"
+  ],
+  "shared": {
+    "stage": {
+      "aspect": "16:9",
+      "design_resolution": [
+        2560,
+        1440
+      ],
+      "preview_resolution": [
+        1920,
+        1080
+      ],
+      "actor_frame_height_pct": 93,
+      "actor_frame_top_pct": 7,
+      "actor_anchor_x_pct": 50,
+      "dialogue_occlusion_bottom_pct": 24,
+      "top_hud_safe_pct": 10,
+      "background_staging_band_x_pct": [
+        35,
+        65
+      ],
+      "background_staging_band_y_pct": [
+        18,
+        80
+      ],
+      "rule_zh": "人物舞台框占视口高度 93%，顶部从 7% 开始，底部贴住画面底边；x=50% 居中，anchor=bottom-center。对话框覆盖底部约 24%，属于舞台前景，不属于角色素材。"
+    },
+    "asset_roles": [
+      {
+        "id": "background_plate",
+        "name_zh": "场景背景",
+        "name_en": "Background Plate",
+        "uses": "L0 建立镜头、换场、旁白空镜",
+        "allowed_people": 0,
+        "ratio": "16:9",
+        "notes": "无人物、无剪影、无可读文字；中央预留单人站位带。"
+      },
+      {
+        "id": "character_master",
+        "name_zh": "角色半身母版",
+        "name_en": "Character Master",
+        "uses": "L1 常规对白；所有表情变体的唯一身份源",
+        "allowed_people": 1,
+        "ratio": "2:3",
+        "notes": "从头顶到胯部，胯部截断；不生成腿、脚、鞋。"
+      },
+      {
+        "id": "character_expression",
+        "name_zh": "表情变体",
+        "name_en": "Expression Variant",
+        "uses": "同一角色的情绪切换",
+        "allowed_people": 1,
+        "ratio": "2:3",
+        "notes": "只编辑已批准母版的脸部区域；不得改变发型、服装、体型、构图与光位。"
+      },
+      {
+        "id": "closeup_crop",
+        "name_zh": "胸像特写",
+        "name_en": "Bust Crop",
+        "uses": "L2 情绪高点与决定性台词",
+        "allowed_people": 1,
+        "ratio": "由母版裁切",
+        "notes": "取同一母版（或表情变体）的上方 58%–65% 裁切并放大；不重新生成脸。"
+      },
+      {
+        "id": "insert",
+        "name_zh": "物件 / 证据插入",
+        "name_en": "Insert / Evidence",
+        "uses": "L2.5 推理证据、关键道具、章节扉页",
+        "allowed_people": 0,
+        "ratio": "16:9 或 1:1",
+        "notes": "可选；同一底材、同一光位；不生成可读文字。"
+      },
+      {
+        "id": "cg",
+        "name_zh": "CG 叙事插图",
+        "name_en": "CG Key Visual",
+        "uses": "L3 章节高潮、对峙、揭示、结局",
+        "allowed_people": "1–3，允许同框",
+        "ratio": "16:9",
+        "notes": "唯一允许两名及以上命名角色同框的资产；人物与环境一次成图，不用立绘拼贴。"
+      }
+    ],
+    "character_master": {
+      "aspect": "2:3",
+      "cloud_px": [
+        1664,
+        2496
+      ],
+      "cloud_note": "云端按 2:3 竖幅交付；若供应商只能给固定尺寸，先保比例生成，再中心裁切，绝不拉伸。",
+      "local_base_px": [
+        512,
+        768
+      ],
+      "local_delivery_px": [
+        1024,
+        1536
+      ],
+      "local_note": "SD1.5 先在原生分辨率锁定构图，再用 Hires fix / 超分交付到 1024×1536；不要直接用 512×768 充当成品质检图。",
+      "framing_zh": "从头顶至胯部，在胯部截断；不生成腿、膝、大腿、脚、鞋。",
+      "top_margin_pct": [
+        4,
+        5
+      ],
+      "subject_height_pct": [
+        95,
+        96
+      ],
+      "head_height_pct": [
+        27,
+        28
+      ],
+      "shoulder_width_pct": [
+        44,
+        58
+      ],
+      "horizontal_center_pct": 50,
+      "head_top_stage_pct": [
+        10.72,
+        11.65
+      ],
+      "effective_stage_subject_height_pct": [
+        88.35,
+        89.28
+      ],
+      "effective_stage_head_height_pct": [
+        25.11,
+        26.04
+      ],
+      "hands": "手部可省略；若出现，只能位于胸前、腰侧或画面内，且不得为复杂手势。",
+      "shadow": "不要地面投影、外投影或脚底接触阴影；保留衣物与脸部的形体阴影。",
+      "matte": "优先原生透明底；需要抠图时使用与头发、服装轮廓均有明度差的纯色底，避免白底浅发或黑底深衣；合成后检查白边、绿边和半透明边缘。",
+      "forbidden": [
+        "legs",
+        "knees",
+        "thighs",
+        "feet",
+        "shoes",
+        "full body",
+        "second person",
+        "ground shadow",
+        "drop shadow",
+        "background scenery",
+        "text",
+        "watermark",
+        "frame border",
+        "cropped head",
+        "tiny figure"
+      ]
+    },
+    "closeup": {
+      "crop_top_pct": [
+        58,
+        65
+      ],
+      "effective_head_height_pct": [
+        38.6,
+        45.44
+      ],
+      "rule_zh": "取已批准母版或表情变体的上方 58%–65%，保持 x=50% 与顶部对齐；这是镜头推近，不是重新画一张胸像。",
+      "max_uses_per_scene": 2,
+      "notes": "每场最多 2 次，优先放在“决定性问题”“真相揭示”“关系转折”三处；不要连续两镜使用。"
+    },
+    "background_plate": {
+      "aspect": "16:9",
+      "delivery_px": [
+        2560,
+        1440
+      ],
+      "camera_height_m": 1.6,
+      "lens_mm": [
+        24,
+        28
+      ],
+      "depth_planes": 3,
+      "horizon_pct": [
+        55,
+        60
+      ],
+      "horizon_note": "只有在画面中能看到地平线时才约束到 55%–60%；室内与仰俯拍改用墙地交界、透视线或纵深层次，不硬套地平线。",
+      "staging_band": "中央竖向 35%–65% 宽度、18%–80% 高度为单人站位带，保持低对比、低频率，不放高对比纹理、强逆光或复杂纹样。",
+      "dialogue_zone": "底部 24% 简洁并略压暗，供对话框覆盖；顶部 10% 保持安静。",
+      "people": 0,
+      "text": "不可出现可读文字、商标、UI、水印；建筑招牌只保留不可辨识的形制。"
+    },
+    "cg": {
+      "aspect": "16:9",
+      "delivery_px": [
+        2560,
+        1440
+      ],
+      "allowed_people": [
+        1,
+        3
+      ],
+      "rule_zh": "CG 是完整叙事画面，不是立绘贴图；所有人物必须共享同一光位、色温和接触关系。文字仍由阅读器 UI 渲染，画面内不得生成文字。",
+      "frequency": {
+        "T1": "每 2 章 0–1 张；优先贴纸式心动瞬间或章节扉页",
+        "T2": "每章最多 1 张；优先对峙、发现、追逐、悬念揭示",
+        "T3": "每 1–2 章 1 张；优先花下重逢、雨夜赠伞、城楼回望等仪式性镜头"
+      }
+    },
+    "lighting_fields": [
+      "key_direction",
+      "key_quality",
+      "key_temperature_k",
+      "fill",
+      "rim",
+      "shadow_density_pct",
+      "time_weather",
+      "practical_lights"
+    ],
+    "palette_rule": "每套模板定义 6 个核心色 + 1 个强调色。核心色负责环境、服装、肤色与阴影；强调色只用于配饰、信号物、灯光或剧情焦点，面积不超过画面的 10%。提示词写颜色名称，不依赖十六进制色值；十六进制用于合成校色和验收。",
+    "style_consistency_layers": [
+      {
+        "id": "style_lock",
+        "name_zh": "画风锁",
+        "rule": "全作品只使用一个 template_id 与对应 style_block；LLM 只能填写角色与场景事实，不得改写、翻译或混搭画风段。"
+      },
+      {
+        "id": "light_lock",
+        "name_zh": "光位锁",
+        "rule": "先生成背景并确定 LightSpec；角色母版、表情、CG 继承主光方向、色温、补光与阴影密度；合成层只做统一，不制造第二套光。"
+      },
+      {
+        "id": "identity_lock",
+        "name_zh": "身份锁",
+        "rule": "每个角色先有一张经人工批准的定妆母版；后续表情只编辑脸部，脸型、发型、发色、瞳色、体型和标志特征不得漂移。"
+      },
+      {
+        "id": "asset_ledger",
+        "name_zh": "资产账本",
+        "rule": "每个资产记录 template_id、version、asset_role、character_id/scene_id、父资产、seed、provider/model、LightSpec、审核状态；没有账本的图片不得发布。"
+      }
+    ],
+    "generation_order": [
+      "选择并锁定模板",
+      "生成风格定场图（Style Frame），人工批准",
+      "生成并批准背景版（先定光位）",
+      "生成并批准主要角色母版（继承光位）",
+      "从母版派生表情变体",
+      "按章节节拍生成 CG 与物件插入",
+      "合成、统一校色、验收与入库"
+    ]
+  },
+  "template_selection": [
+    {
+      "criterion": "先看时代与地域",
+      "T1": "当代/现代都市、校园、海边小镇",
+      "T2": "近代、民国、工业时代、暗黑奇幻、历史悲剧",
+      "T3": "古代东方、仙侠、宫廷、江湖、神话"
+    },
+    {
+      "criterion": "再看媒介气质",
+      "T1": "动画赛璐璐、干净线稿、空气感",
+      "T2": "半写实厚涂、油画笔触、电影暗部",
+      "T3": "工笔重彩、墨线、矿物色、绢纸"
+    },
+    {
+      "criterion": "最后看情绪",
+      "T1": "亲密、轻快、温柔",
+      "T2": "压迫、怀疑、危机、代价",
+      "T3": "含蓄、宿命、礼义、怅然"
+    }
+  ],
+  "templates": [
+    {
+      "id": "T1",
+      "slug": "sunlit_days",
+      "name_zh": "晴日日常",
+      "name_en": "Sunlit Days",
+      "tagline": "把普通的一天，拍成一次被看见的心动。",
+      "positioning": "明亮、通透、克制的当代日系视觉小说。靠清澈的色彩、细腻的脸和日常动作里的停顿建立亲密感。",
+      "best_for": [
+        "青春成长",
+        "都市日常",
+        "轻恋爱",
+        "治愈陪伴",
+        "校园（成年角色）",
+        "温柔向现实题材"
+      ],
+      "avoid_for": [
+        "硬核悬疑",
+        "哥特恐怖",
+        "厚重历史悲剧",
+        "赛博朋克",
+        "高对比暴力",
+        "需要大量多人同框的群像"
+      ],
+      "reference_lessons": [
+        {
+          "work": "ATRI -My Dear Moments-",
+          "source": "https://atri-mdm.com/",
+          "lesson": "单一美术世界观与清澈氛围形成长期记忆；故事、角色、场景应当像来自同一个世界。"
+        },
+        {
+          "work": "《光与夜之恋》 / 《恋与制作人》",
+          "source": "https://love.qq.com/",
+          "lesson": "头部女性向产品的共同点是角色第一识别：脸、发型、色彩记忆点、服装质感先于场景细节；高情绪时刻交给特写与 CG。"
+        },
+        {
+          "work": "Choices: Stories You Play",
+          "source": "https://www.pixelberrystudios.com/blog/2026/3/10/lets-talk-art",
+          "lesson": "Pixelberry 公开承认 AI 辅助后出现“表情不自然、脸僵硬、背景不协调”，并把“更精修、更一致、更强角色/服装/地点”作为新标准；一致性是生产与质检问题，不只是提示词问题。"
+        }
+      ],
+      "style": {
+        "style_block_en": "contemporary anime visual novel illustration, clean fine warm-brown lineart, soft cel shading with gentle gradient transitions, airy luminous lighting, delicate natural skin and hair highlights, crisp silhouettes, restrained detail, subtle paper-grain finish, consistent facial construction across the whole cast",
+        "style_block_zh": "当代日系二次元视觉小说插画；干净细腻的暖棕线稿；柔和赛璐璐明暗与少量渐变过渡；通透明亮但不过曝；肌肤与发丝高光细腻；轮廓清晰；细节克制；轻微纸感；全角色统一五官构造。",
+        "line": "细而干净、偏暖棕的线稿；外轮廓略清晰，五官线条轻，不用粗黑描边，不用写实油画笔触。",
+        "shading": "2–3 阶赛璐璐软明暗；阴影边界柔和但不脏；亮部与中间调拉开，阴影不压成纯黑。",
+        "texture": "轻微纸感与细颗粒；皮肤干净，不要油亮塑料感；布料纹理可见但不抢脸。",
+        "finish_en": "crisp silhouette, delicate hair strands, clean fabric folds, light paper-grain finish",
+        "finish_zh": "清晰轮廓、细腻发丝、干净布料褶皱、轻微纸感",
+        "lighting": {
+          "key_direction": "画面左上方 45°",
+          "key_direction_en": "upper left 45 degrees",
+          "key_quality": "柔和日光 / 窗光",
+          "key_quality_en": "soft daylight or window light",
+          "key_temperature_k": [
+            5200,
+            5600
+          ],
+          "fill": "右侧天空冷漫反射补光，15%–25% 强度",
+          "fill_en": "cool sky bounce from the right, 15–25% intensity",
+          "rim": "右侧肩发一圈很淡的暖金轮廓光，不超过 15% 强度",
+          "rim_en": "a very faint warm-gold rim on the right shoulder and hair, under 15% intensity",
+          "shadow_density_pct": [
+            15,
+            30
+          ],
+          "shadow_tint": "蓝紫或暖棕的半透明阴影；宁可浅，不要脏黑",
+          "shadow_tint_en": "translucent blue-violet or warm brown shadows; keep them light, never dirty black",
+          "avoid": "正午顶光、硬闪光、整个画面加黄滤镜、把阴影压到纯黑"
+        },
+        "palette": {
+          "core": [
+            {
+              "name_zh": "暖纸白",
+              "name_en": "warm paper",
+              "hex": "#F5EBDD",
+              "role": "高光、云、墙面、UI 负空间"
+            },
+            {
+              "name_zh": "蜜桃",
+              "name_en": "peach skin",
+              "hex": "#E8B49A",
+              "role": "肤色暖部、木器、被阳光照到的衣料"
+            },
+            {
+              "name_zh": "栗棕",
+              "name_en": "chestnut",
+              "hex": "#936650",
+              "role": "头发、木、皮革、暖部次要阴影"
+            },
+            {
+              "name_zh": "海盐蓝",
+              "name_en": "sea-salt blue",
+              "hex": "#4C7A8B",
+              "role": "主冷色、海、牛仔、玻璃反射"
+            },
+            {
+              "name_zh": "雾青",
+              "name_en": "mist teal",
+              "hex": "#C8DCE2",
+              "role": "天空、远山、空气、冷部高光"
+            },
+            {
+              "name_zh": "墨蓝灰",
+              "name_en": "ink blue-grey",
+              "hex": "#29313A",
+              "role": "线稿、最深的阴影，不用纯黑"
+            }
+          ],
+          "accent": {
+            "name_zh": "珊瑚",
+            "name_en": "coral",
+            "hex": "#D96B55",
+            "role": "发带、围巾、果实、关键信号物；≤10%"
+          },
+          "distribution": "暖纸与暖中性约 55%，海盐蓝与雾青约 25%，栗棕与墨蓝灰约 12%，珊瑚 ≤8%。"
+        }
+      },
+      "character": {
+        "example": {
+          "name": "林栀",
+          "canon_zh": "成年女性，24 岁，鹅蛋脸，暖琥珀棕杏眼，柔和弧眉，小鼻，左颊有浅酒窝，齐肩栗棕色头发、侧分刘海，暖白肤色",
+          "canon_en": "adult woman, 24, oval face, warm amber-brown almond eyes, softly arched brows, small nose, faint dimple on the left cheek, shoulder-length chestnut-brown hair with side-swept bangs, fair warm skin",
+          "wardrobe_zh": "米白色针织开衫内搭白棉衬衫，斜挎棕色皮质书包带",
+          "wardrobe_en": "cream knitted cardigan over a white cotton blouse, brown leather satchel strap worn across the shoulder",
+          "signature_zh": "银色小花发簪",
+          "signature_en": "small silver flower hairpin",
+          "expression_zh": "柔和的闭口微笑，眼睛微微弯起",
+          "expression_en": "soft closed-mouth smile, eyes gently curved"
+        },
+        "pose": "平视；身体向左/右转 15–20°，脸回正看镜头；肩线放松，不要正面证件照；双手自然垂放或一只手轻放在胸前，手部可省略。",
+        "gaze": "看向镜头或镜头旁 5–10°，像在听玩家说话；不要仰视、俯视或过度侧脸。",
+        "master_prompt_en": "[STYLE] $style_block\n[SUBJECT] $canon, $wardrobe, $signature, $expression; adult, same face, hair and body build as the approved character sheet; no redesign.\n[SHOT] one person only, upper-body visual-novel sprite, from top of head to hip, cut at hip, no legs, no knees, no thighs, no feet and no shoes; figure fills 95% of image height, head height 27% of image height, centered at x=50%, top margin 5%, shoulder width 48% of image width, eye-level camera, body turned 15–20 degrees, face toward viewer, relaxed arms or one hand near the chest.\n[LIGHT] $light\n[PALETTE] $palette\n[FINISH] crisp silhouette, clean hair strands, readable fabric folds, consistent eye highlights, light paper-grain finish.\n[AVOID] full body, legs, knees, thighs, feet, shoes, second person, group, background scenery, room, sky, floor, ground shadow, drop shadow, text, watermark, border, cropped head, tiny figure, extra fingers, deformed hands, glossy 3D render.\n",
+        "master_prompt_zh": "【画风】$style_block\n【人物】$canon，$wardrobe，$signature，$expression；成年角色，脸型、发型、体型与已确认的角色定妆稿一致，不重新设计。\n【镜头】仅一人，视觉小说半身立绘，从头顶画到胯部，在胯部截断；不出现腿、膝、大腿、脚、鞋；人物占画面高度约 95%，头高约占画面高度 27%，水平居中，头顶留白约 5%，肩宽约占画面宽度 48%；平视机位，身体侧转 15–20°，脸转向镜头；手臂自然放松，或一只手轻放在胸前。\n【光影】$light\n【色板】$palette\n【完成度】清晰的轮廓、干净的发丝、可读的布料褶皱、统一的眼神高光、轻微纸感。\n【禁止】全身、双腿、膝盖、大腿、脚、鞋、第二个人、多人、任何背景场景、室内、天空、地板、地面投影、外投影、文字、水印、边框、头部被裁、人物过小、多余手指、手部畸形、塑料 3D 感。\n",
+        "expressions": [
+          {
+            "id": "neutral",
+            "label_zh": "平静",
+            "cue_en": "calm relaxed gaze, natural closed mouth, face held softly toward the viewer",
+            "cue_zh": "平静放松的目光，自然闭口，脸部柔和地朝向镜头"
+          },
+          {
+            "id": "happy",
+            "label_zh": "开心",
+            "cue_en": "soft genuine closed-mouth smile, eyes gently curved, cheeks lifted slightly",
+            "cue_zh": "真诚而克制的闭口微笑，眼睛微微弯起，脸颊轻轻提起"
+          },
+          {
+            "id": "sad",
+            "label_zh": "难过",
+            "cue_en": "eyes lowered and slightly glossy, lips gently pressed, restrained sadness",
+            "cue_zh": "眼睑微垂、眼中略有水光，嘴唇轻抿，克制的难过"
+          },
+          {
+            "id": "angry",
+            "label_zh": "生气",
+            "cue_en": "brows lightly knitted, jaw set, restrained displeasure rather than shouting",
+            "cue_zh": "眉头轻蹙，下颌收紧，克制的愠怒而不是大喊"
+          },
+          {
+            "id": "surprised",
+            "label_zh": "惊讶",
+            "cue_en": "eyes opened a little wider, lips softly parted, brief caught-off-guard look",
+            "cue_zh": "眼睛略微睁大，嘴唇轻启，短暂地猝不及防"
+          },
+          {
+            "id": "worried",
+            "label_zh": "担忧",
+            "cue_en": "inner brows lifted, gaze uncertain, lips slightly pursed",
+            "cue_zh": "眉头内侧上提，目光不确定，嘴唇轻轻抿起"
+          }
+        ],
+        "expression_prompt_en": "[EDIT] Keep the approved character master unchanged. Preserve exactly: face shape, eye color, hair, body build, clothing, accessories, body pose, framing, 2:3 canvas, x=50% placement, head height 27% of image height, top margin 5%, line weight, lighting, palette and matte. Change only the facial expression to: $cue. Same camera and same light. Do not change hairstyle, outfit, age, head size, pose or background. Do not zoom out, do not add legs, do not add text. [AVOID] identity drift, different hairstyle, different clothes, different light, changed crop, full body, second person, text, watermark.",
+        "expression_prompt_zh": "【编辑】保持已批准的角色母版不变。严格保留脸型、瞳色、发型、体型、服装、配饰、身体姿势、构图、2:3 画幅、水平居中、头高约占画面 27%、头顶留白约 5%、线宽、光影、色板和透明边缘。只把表情改为：$cue。机位与光线完全不变。不要改变发型、服装、年龄、头部大小、姿势或背景；不要拉远镜头，不要增加双腿，不要出现文字。【禁止】身份漂移、换发型、换衣服、换光位、改变裁切、全身、第二个人、文字、水印。"
+      },
+      "background": {
+        "example": {
+          "name_zh": "潮声咖啡馆露台",
+          "era_anchor_zh": "当代东亚海边小镇，夏季",
+          "era_anchor_en": "contemporary East Asian coastal town, summer, present day",
+          "scene_zh": "海边小镇二层咖啡馆的露天木平台，雨后放晴的傍晚，湿润木板映着暖光，远处是堤岸与层叠的屋顶；空气里有海盐和咖啡香",
+          "scene_en": "an open wooden terrace of a small seaside café on the second floor, late afternoon after rain, damp boards reflecting warm light, a low seawall and layered rooftops in the distance, salt air and a faint coffee aroma",
+          "time_zh": "雨后傍晚",
+          "time_en": "late afternoon after rain",
+          "weather_zh": "刚放晴，地面微湿",
+          "weather_en": "newly cleared, wet ground",
+          "materials_zh": "湿木、旧白墙、玻璃、亚麻遮阳篷、铁艺栏杆",
+          "materials_en": "wet wood, worn white plaster, glass, linen awning, wrought-iron railings",
+          "horizon_zh": "地平线约在画面高度 57%",
+          "horizon_en": "horizon line at about 57% of frame height",
+          "light_spec_zh": "左上方 45° 柔和傍晚日光，5200K，右侧天空冷漫反射补光，肩发边缘有淡暖金轮廓光",
+          "light_spec_en": "soft late-afternoon daylight from upper left 45 degrees, 5200K, cool sky bounce from the right, faint warm-gold rim light",
+          "atmosphere_zh": "薄薄的水汽与远处微雾，不用明显光柱",
+          "atmosphere_en": "thin post-rain haze, no dramatic light shafts"
+        },
+        "prompt_en": "[STYLE] $style_block\n[SCENE] $scene, empty, no people, $era_anchor, $time, $weather, materials: $materials.\n[SHOT] 16:9 wide establishing shot, eye-level camera at 1.6 m, 26 mm lens, deep but soft focus, three clear depth planes.\n[COMPOSITION] $horizon; central vertical band 35%–65% of width and 18%–80% of height is low-frequency and low-contrast, reserved for one centered character; bottom 24% is simple and slightly darker for the dialogue UI; top 10% is calm and uncluttered; landmarks sit on the outer thirds; no foreground object across the center band.\n[LIGHT] $light; $atmosphere.\n[PALETTE] $palette\n[FINISH] crisp background painting, soft atmospheric perspective, restrained detail in the staging band, no photorealistic photo texture.\n[AVOID] people, person, silhouette, crowd, readable text, lettering, signboard with words, logo, watermark, UI, frame, fisheye, tilted horizon, high-contrast clutter in the center band, 3D render.\n",
+        "prompt_zh": "【画风】$style_block\n【场景】$scene，空无一人，无人物，$era_anchor，$time，$weather，材质：$materials。\n【镜头】16:9 横向建立镜头，平视机位高度约 1.6 米，26mm 镜头，景深较深但不过分锐利，前中后三层空间明确。\n【构图】$horizon；画面中央竖向 35%–65% 宽度、18%–80% 高度保持低频率、低对比，预留给一名居中的角色；底部 24% 简洁并略压暗，供对话框覆盖；顶部 10% 安静；地标放在外侧三分线；中央站位带前方不放遮挡物。\n【光影】$light；$atmosphere。\n【色板】$palette\n【完成度】干净的背景绘画，空气透视柔和，站位带细节克制，不要照片质感。\n【禁止】人、人物、剪影、人群、可读文字、招牌文字、商标、水印、界面、边框、鱼眼、倾斜地平线、中央站位带高对比杂物、3D 渲染。\n"
+      },
+      "cg": {
+        "usage": "每 2 章 0–1 张。心跳瞬间、两人第一次真正靠近、章节扉页。",
+        "prompt_en": "[STYLE] $style_block\n[SCENE] $beat; $characters_in_frame; shared environment, one clear action, $emotion.\n[SHOT] 16:9 full-bleed cinematic key visual, $composition; natural body interaction, correct hands, every visible face readable, characters integrated into the environment with correct occlusion and contact shadows; no panel split.\n[LIGHT] $light; both characters share the exact same key and fill.\n[PALETTE] $palette\n[FINISH] $style_finish; atmospheric particles, subtle foreground depth, no text.\n[AVOID] text, lettering, watermark, logo, UI, speech bubble, split panel, extra person, duplicated face, pasted-on cutout, mismatched color temperature, flat lighting, deformed hands, glossy 3D.\n",
+        "prompt_zh": "【画风】$style_block\n【场景】$beat；$characters_in_frame；共享环境，一个明确动作，$emotion。\n【镜头】16:9 满幅电影感主视觉，$composition；肢体互动自然，手部正确，每一张可见的脸都可辨；人物与环境有正确的遮挡与接触关系，不分割画面。\n【光影】$light；两名角色使用完全相同的主光与补光。\n【色板】$palette\n【完成度】$style_finish；空气微粒、轻微前景纵深，无文字。\n【禁止】文字、招牌字、水印、商标、界面、对话气泡、分屏、多余人物、重复脸、贴图感、色温冲突、平光、手部畸形、塑料 3D。\n"
+      },
+      "script": {
+        "tone": "温柔、轻快、生活化；幽默来自角色反应，不来自网络梗；亲密来自停顿、眼神和具体的小动作。",
+        "rhythm": {
+          "nodes_per_scene": [
+            10,
+            16
+          ],
+          "dialogue_share_pct": [
+            60,
+            70
+          ],
+          "narration_share_pct": [
+            15,
+            20
+          ],
+          "action_choice_share_pct": [
+            15,
+            20
+          ],
+          "choices_every_nodes": [
+            12,
+            18
+          ],
+          "cg": "每 2 章 0–1 张",
+          "sfx_per_scene": [
+            1,
+            2
+          ]
+        },
+        "rules": [
+          "用一件具体小事承载情绪：一杯饮料、一把伞、一句迟到七分钟的抱怨，比“她感到很温暖”有效。",
+          "对白短而有来有回；一个回合至少有一次“没直接回答”，让关系有潜台词。",
+          "选项改变态度、观察重点或一个微小动作，不改变原著关键结果；每个选项都有一句不同的即时反馈。",
+          "日常场景允许闲笔，但闲笔必须回扣人物欲望或关系变化；删掉不改变任何东西的寒暄。"
+        ],
+        "example": {
+          "setup": "旧书店门口，傍晚，突降阵雨；两人只有一把伞。",
+          "nodes": [
+            {
+              "type": "scene",
+              "shot": "establishing",
+              "text": ""
+            },
+            {
+              "type": "dialogue",
+              "speaker": "角色A",
+              "expression": "neutral",
+              "action": "把伞往自己这边收了收",
+              "text": "你明明带了伞。"
+            },
+            {
+              "type": "dialogue",
+              "speaker": "你",
+              "expression": "worried",
+              "action": "把书往怀里护了护",
+              "text": "它现在只遮得住一个人。"
+            },
+            {
+              "type": "dialogue",
+              "speaker": "角色A",
+              "expression": "happy",
+              "action": "把伞偏回去",
+              "text": "那就走慢一点。"
+            },
+            {
+              "type": "choice",
+              "text": "你怎么办？",
+              "options": [
+                "接过伞，把伞柄握稳",
+                "靠近半步，肩碰到一起",
+                "把书举过头顶，先走一步"
+              ]
+            }
+          ]
+        }
+      },
+      "qa_focus": [
+        "避免色彩过饱和、天空过蓝、角色与背景各有一套饱和度。",
+        "浅发、白衣角色优先检查轮廓与白边；不要用纯白底抠图。",
+        "背景中央站位带不能被树枝、栏杆、招牌或高对比砖纹穿过脸部。",
+        "T1 的“生气”是克制的不悦，不出现夸张咆哮或扭曲表情。",
+        "不要出现现代品牌、手机 UI、网络梗文字；角色服装尽量无 logo。"
+      ],
+      "prompts": {
+        "character_master": {
+          "template_en": "[STYLE] contemporary anime visual novel illustration, clean fine warm-brown lineart, soft cel shading with gentle gradient transitions, airy luminous lighting, delicate natural skin and hair highlights, crisp silhouettes, restrained detail, subtle paper-grain finish, consistent facial construction across the whole cast\n[SUBJECT] $canon, $wardrobe, $signature, $expression; adult, same face, hair and body build as the approved character sheet; no redesign.\n[SHOT] one person only, upper-body visual-novel sprite, from top of head to hip, cut at hip, no legs, no knees, no thighs, no feet and no shoes; figure fills 95% of image height, head height 27% of image height, centered at x=50%, top margin 5%, shoulder width 48% of image width, eye-level camera, body turned 15–20 degrees, face toward viewer, relaxed arms or one hand near the chest.\n[LIGHT] key light from upper left 45 degrees, soft daylight or window light, 5200–5600K; fill: cool sky bounce from the right, 15–25% intensity; rim: a very faint warm-gold rim on the right shoulder and hair, under 15% intensity; shadow density 15–30%, tinted translucent blue-violet or warm brown shadows; keep them light, never dirty black\n[PALETTE] warm paper, peach skin, chestnut, sea-salt blue, mist teal, ink blue-grey, with a restrained coral accent used only for a small focal detail\n[FINISH] crisp silhouette, clean hair strands, readable fabric folds, consistent eye highlights, light paper-grain finish.\n[AVOID] full body, legs, knees, thighs, feet, shoes, second person, group, background scenery, room, sky, floor, ground shadow, drop shadow, text, watermark, border, cropped head, tiny figure, extra fingers, deformed hands, glossy 3D render.\n",
+          "template_zh": "【画风】当代日系二次元视觉小说插画；干净细腻的暖棕线稿；柔和赛璐璐明暗与少量渐变过渡；通透明亮但不过曝；肌肤与发丝高光细腻；轮廓清晰；细节克制；轻微纸感；全角色统一五官构造。\n【人物】$canon，$wardrobe，$signature，$expression；成年角色，脸型、发型、体型与已确认的角色定妆稿一致，不重新设计。\n【镜头】仅一人，视觉小说半身立绘，从头顶画到胯部，在胯部截断；不出现腿、膝、大腿、脚、鞋；人物占画面高度约 95%，头高约占画面高度 27%，水平居中，头顶留白约 5%，肩宽约占画面宽度 48%；平视机位，身体侧转 15–20°，脸转向镜头；手臂自然放松，或一只手轻放在胸前。\n【光影】主光来自画面左上方 45°，柔和日光 / 窗光，色温 5200–5600K；补光：右侧天空冷漫反射补光，15%–25% 强度；轮廓光：右侧肩发一圈很淡的暖金轮廓光，不超过 15% 强度；阴影密度 15%–30%，阴影带蓝紫或暖棕的半透明阴影；宁可浅，不要脏黑\n【色板】暖纸白、蜜桃、栗棕、海盐蓝、雾青、墨蓝灰；只允许少量珊瑚作焦点强调\n【完成度】清晰的轮廓、干净的发丝、可读的布料褶皱、统一的眼神高光、轻微纸感。\n【禁止】全身、双腿、膝盖、大腿、脚、鞋、第二个人、多人、任何背景场景、室内、天空、地板、地面投影、外投影、文字、水印、边框、头部被裁、人物过小、多余手指、手部畸形、塑料 3D 感。\n",
+          "example_en": "[STYLE] contemporary anime visual novel illustration, clean fine warm-brown lineart, soft cel shading with gentle gradient transitions, airy luminous lighting, delicate natural skin and hair highlights, crisp silhouettes, restrained detail, subtle paper-grain finish, consistent facial construction across the whole cast\n[SUBJECT] adult woman, 24, oval face, warm amber-brown almond eyes, softly arched brows, small nose, faint dimple on the left cheek, shoulder-length chestnut-brown hair with side-swept bangs, fair warm skin, cream knitted cardigan over a white cotton blouse, brown leather satchel strap worn across the shoulder, small silver flower hairpin, soft closed-mouth smile, eyes gently curved; adult, same face, hair and body build as the approved character sheet; no redesign.\n[SHOT] one person only, upper-body visual-novel sprite, from top of head to hip, cut at hip, no legs, no knees, no thighs, no feet and no shoes; figure fills 95% of image height, head height 27% of image height, centered at x=50%, top margin 5%, shoulder width 48% of image width, eye-level camera, body turned 15–20 degrees, face toward viewer, relaxed arms or one hand near the chest.\n[LIGHT] key light from upper left 45 degrees, soft daylight or window light, 5200–5600K; fill: cool sky bounce from the right, 15–25% intensity; rim: a very faint warm-gold rim on the right shoulder and hair, under 15% intensity; shadow density 15–30%, tinted translucent blue-violet or warm brown shadows; keep them light, never dirty black\n[PALETTE] warm paper, peach skin, chestnut, sea-salt blue, mist teal, ink blue-grey, with a restrained coral accent used only for a small focal detail\n[FINISH] crisp silhouette, clean hair strands, readable fabric folds, consistent eye highlights, light paper-grain finish.\n[AVOID] full body, legs, knees, thighs, feet, shoes, second person, group, background scenery, room, sky, floor, ground shadow, drop shadow, text, watermark, border, cropped head, tiny figure, extra fingers, deformed hands, glossy 3D render.\n",
+          "example_zh": "【画风】当代日系二次元视觉小说插画；干净细腻的暖棕线稿；柔和赛璐璐明暗与少量渐变过渡；通透明亮但不过曝；肌肤与发丝高光细腻；轮廓清晰；细节克制；轻微纸感；全角色统一五官构造。\n【人物】成年女性，24 岁，鹅蛋脸，暖琥珀棕杏眼，柔和弧眉，小鼻，左颊有浅酒窝，齐肩栗棕色头发、侧分刘海，暖白肤色，米白色针织开衫内搭白棉衬衫，斜挎棕色皮质书包带，银色小花发簪，柔和的闭口微笑，眼睛微微弯起；成年角色，脸型、发型、体型与已确认的角色定妆稿一致，不重新设计。\n【镜头】仅一人，视觉小说半身立绘，从头顶画到胯部，在胯部截断；不出现腿、膝、大腿、脚、鞋；人物占画面高度约 95%，头高约占画面高度 27%，水平居中，头顶留白约 5%，肩宽约占画面宽度 48%；平视机位，身体侧转 15–20°，脸转向镜头；手臂自然放松，或一只手轻放在胸前。\n【光影】主光来自画面左上方 45°，柔和日光 / 窗光，色温 5200–5600K；补光：右侧天空冷漫反射补光，15%–25% 强度；轮廓光：右侧肩发一圈很淡的暖金轮廓光，不超过 15% 强度；阴影密度 15%–30%，阴影带蓝紫或暖棕的半透明阴影；宁可浅，不要脏黑\n【色板】暖纸白、蜜桃、栗棕、海盐蓝、雾青、墨蓝灰；只允许少量珊瑚作焦点强调\n【完成度】清晰的轮廓、干净的发丝、可读的布料褶皱、统一的眼神高光、轻微纸感。\n【禁止】全身、双腿、膝盖、大腿、脚、鞋、第二个人、多人、任何背景场景、室内、天空、地板、地面投影、外投影、文字、水印、边框、头部被裁、人物过小、多余手指、手部畸形、塑料 3D 感。\n"
+        },
+        "background": {
+          "template_en": "[STYLE] contemporary anime visual novel illustration, clean fine warm-brown lineart, soft cel shading with gentle gradient transitions, airy luminous lighting, delicate natural skin and hair highlights, crisp silhouettes, restrained detail, subtle paper-grain finish, consistent facial construction across the whole cast\n[SCENE] $scene, empty, no people, $era_anchor, $time, $weather, materials: $materials.\n[SHOT] 16:9 wide establishing shot, eye-level camera at 1.6 m, 26 mm lens, deep but soft focus, three clear depth planes.\n[COMPOSITION] $horizon; central vertical band 35%–65% of width and 18%–80% of height is low-frequency and low-contrast, reserved for one centered character; bottom 24% is simple and slightly darker for the dialogue UI; top 10% is calm and uncluttered; landmarks sit on the outer thirds; no foreground object across the center band.\n[LIGHT] key light from upper left 45 degrees, soft daylight or window light, 5200–5600K; fill: cool sky bounce from the right, 15–25% intensity; rim: a very faint warm-gold rim on the right shoulder and hair, under 15% intensity; shadow density 15–30%, tinted translucent blue-violet or warm brown shadows; keep them light, never dirty black; $atmosphere.\n[PALETTE] warm paper, peach skin, chestnut, sea-salt blue, mist teal, ink blue-grey, with a restrained coral accent used only for a small focal detail\n[FINISH] crisp background painting, soft atmospheric perspective, restrained detail in the staging band, no photorealistic photo texture.\n[AVOID] people, person, silhouette, crowd, readable text, lettering, signboard with words, logo, watermark, UI, frame, fisheye, tilted horizon, high-contrast clutter in the center band, 3D render.\n",
+          "template_zh": "【画风】当代日系二次元视觉小说插画；干净细腻的暖棕线稿；柔和赛璐璐明暗与少量渐变过渡；通透明亮但不过曝；肌肤与发丝高光细腻；轮廓清晰；细节克制；轻微纸感；全角色统一五官构造。\n【场景】$scene，空无一人，无人物，$era_anchor，$time，$weather，材质：$materials。\n【镜头】16:9 横向建立镜头，平视机位高度约 1.6 米，26mm 镜头，景深较深但不过分锐利，前中后三层空间明确。\n【构图】$horizon；画面中央竖向 35%–65% 宽度、18%–80% 高度保持低频率、低对比，预留给一名居中的角色；底部 24% 简洁并略压暗，供对话框覆盖；顶部 10% 安静；地标放在外侧三分线；中央站位带前方不放遮挡物。\n【光影】主光来自画面左上方 45°，柔和日光 / 窗光，色温 5200–5600K；补光：右侧天空冷漫反射补光，15%–25% 强度；轮廓光：右侧肩发一圈很淡的暖金轮廓光，不超过 15% 强度；阴影密度 15%–30%，阴影带蓝紫或暖棕的半透明阴影；宁可浅，不要脏黑；$atmosphere。\n【色板】暖纸白、蜜桃、栗棕、海盐蓝、雾青、墨蓝灰；只允许少量珊瑚作焦点强调\n【完成度】干净的背景绘画，空气透视柔和，站位带细节克制，不要照片质感。\n【禁止】人、人物、剪影、人群、可读文字、招牌文字、商标、水印、界面、边框、鱼眼、倾斜地平线、中央站位带高对比杂物、3D 渲染。\n",
+          "example_en": "[STYLE] contemporary anime visual novel illustration, clean fine warm-brown lineart, soft cel shading with gentle gradient transitions, airy luminous lighting, delicate natural skin and hair highlights, crisp silhouettes, restrained detail, subtle paper-grain finish, consistent facial construction across the whole cast\n[SCENE] an open wooden terrace of a small seaside café on the second floor, late afternoon after rain, damp boards reflecting warm light, a low seawall and layered rooftops in the distance, salt air and a faint coffee aroma, empty, no people, contemporary East Asian coastal town, summer, present day, late afternoon after rain, newly cleared, wet ground, materials: wet wood, worn white plaster, glass, linen awning, wrought-iron railings.\n[SHOT] 16:9 wide establishing shot, eye-level camera at 1.6 m, 26 mm lens, deep but soft focus, three clear depth planes.\n[COMPOSITION] horizon line at about 57% of frame height; central vertical band 35%–65% of width and 18%–80% of height is low-frequency and low-contrast, reserved for one centered character; bottom 24% is simple and slightly darker for the dialogue UI; top 10% is calm and uncluttered; landmarks sit on the outer thirds; no foreground object across the center band.\n[LIGHT] soft late-afternoon daylight from upper left 45 degrees, 5200K, cool sky bounce from the right, faint warm-gold rim light; thin post-rain haze, no dramatic light shafts.\n[PALETTE] warm paper, peach skin, chestnut, sea-salt blue, mist teal, ink blue-grey, with a restrained coral accent used only for a small focal detail\n[FINISH] crisp background painting, soft atmospheric perspective, restrained detail in the staging band, no photorealistic photo texture.\n[AVOID] people, person, silhouette, crowd, readable text, lettering, signboard with words, logo, watermark, UI, frame, fisheye, tilted horizon, high-contrast clutter in the center band, 3D render.\n",
+          "example_zh": "【画风】当代日系二次元视觉小说插画；干净细腻的暖棕线稿；柔和赛璐璐明暗与少量渐变过渡；通透明亮但不过曝；肌肤与发丝高光细腻；轮廓清晰；细节克制；轻微纸感；全角色统一五官构造。\n【场景】海边小镇二层咖啡馆的露天木平台，雨后放晴的傍晚，湿润木板映着暖光，远处是堤岸与层叠的屋顶；空气里有海盐和咖啡香，空无一人，无人物，当代东亚海边小镇，夏季，雨后傍晚，刚放晴，地面微湿，材质：湿木、旧白墙、玻璃、亚麻遮阳篷、铁艺栏杆。\n【镜头】16:9 横向建立镜头，平视机位高度约 1.6 米，26mm 镜头，景深较深但不过分锐利，前中后三层空间明确。\n【构图】地平线约在画面高度 57%；画面中央竖向 35%–65% 宽度、18%–80% 高度保持低频率、低对比，预留给一名居中的角色；底部 24% 简洁并略压暗，供对话框覆盖；顶部 10% 安静；地标放在外侧三分线；中央站位带前方不放遮挡物。\n【光影】左上方 45° 柔和傍晚日光，5200K，右侧天空冷漫反射补光，肩发边缘有淡暖金轮廓光；薄薄的水汽与远处微雾，不用明显光柱。\n【色板】暖纸白、蜜桃、栗棕、海盐蓝、雾青、墨蓝灰；只允许少量珊瑚作焦点强调\n【完成度】干净的背景绘画，空气透视柔和，站位带细节克制，不要照片质感。\n【禁止】人、人物、剪影、人群、可读文字、招牌文字、商标、水印、界面、边框、鱼眼、倾斜地平线、中央站位带高对比杂物、3D 渲染。\n"
+        },
+        "cg": {
+          "template_en": "[STYLE] contemporary anime visual novel illustration, clean fine warm-brown lineart, soft cel shading with gentle gradient transitions, airy luminous lighting, delicate natural skin and hair highlights, crisp silhouettes, restrained detail, subtle paper-grain finish, consistent facial construction across the whole cast\n[SCENE] $beat; $characters_in_frame; shared environment, one clear action, $emotion.\n[SHOT] 16:9 full-bleed cinematic key visual, $composition; natural body interaction, correct hands, every visible face readable, characters integrated into the environment with correct occlusion and contact shadows; no panel split.\n[LIGHT] key light from upper left 45 degrees, soft daylight or window light, 5200–5600K; fill: cool sky bounce from the right, 15–25% intensity; rim: a very faint warm-gold rim on the right shoulder and hair, under 15% intensity; shadow density 15–30%, tinted translucent blue-violet or warm brown shadows; keep them light, never dirty black; both characters share the exact same key and fill.\n[PALETTE] warm paper, peach skin, chestnut, sea-salt blue, mist teal, ink blue-grey, with a restrained coral accent used only for a small focal detail\n[FINISH] crisp silhouette, delicate hair strands, clean fabric folds, light paper-grain finish; atmospheric particles, subtle foreground depth, no text.\n[AVOID] text, lettering, watermark, logo, UI, speech bubble, split panel, extra person, duplicated face, pasted-on cutout, mismatched color temperature, flat lighting, deformed hands, glossy 3D.\n",
+          "template_zh": "【画风】当代日系二次元视觉小说插画；干净细腻的暖棕线稿；柔和赛璐璐明暗与少量渐变过渡；通透明亮但不过曝；肌肤与发丝高光细腻；轮廓清晰；细节克制；轻微纸感；全角色统一五官构造。\n【场景】$beat；$characters_in_frame；共享环境，一个明确动作，$emotion。\n【镜头】16:9 满幅电影感主视觉，$composition；肢体互动自然，手部正确，每一张可见的脸都可辨；人物与环境有正确的遮挡与接触关系，不分割画面。\n【光影】主光来自画面左上方 45°，柔和日光 / 窗光，色温 5200–5600K；补光：右侧天空冷漫反射补光，15%–25% 强度；轮廓光：右侧肩发一圈很淡的暖金轮廓光，不超过 15% 强度；阴影密度 15%–30%，阴影带蓝紫或暖棕的半透明阴影；宁可浅，不要脏黑；两名角色使用完全相同的主光与补光。\n【色板】暖纸白、蜜桃、栗棕、海盐蓝、雾青、墨蓝灰；只允许少量珊瑚作焦点强调\n【完成度】清晰轮廓、细腻发丝、干净布料褶皱、轻微纸感；空气微粒、轻微前景纵深，无文字。\n【禁止】文字、招牌字、水印、商标、界面、对话气泡、分屏、多余人物、重复脸、贴图感、色温冲突、平光、手部畸形、塑料 3D。\n"
+        },
+        "expression_edit": {
+          "template_en": "[EDIT] Keep the approved character master unchanged. Preserve exactly: face shape, eye color, hair, body build, clothing, accessories, body pose, framing, 2:3 canvas, x=50% placement, head height 27% of image height, top margin 5%, line weight, lighting, palette and matte. Change only the facial expression to: $cue. Same camera and same light. Do not change hairstyle, outfit, age, head size, pose or background. Do not zoom out, do not add legs, do not add text. [AVOID] identity drift, different hairstyle, different clothes, different light, changed crop, full body, second person, text, watermark.",
+          "template_zh": "【编辑】保持已批准的角色母版不变。严格保留脸型、瞳色、发型、体型、服装、配饰、身体姿势、构图、2:3 画幅、水平居中、头高约占画面 27%、头顶留白约 5%、线宽、光影、色板和透明边缘。只把表情改为：$cue。机位与光线完全不变。不要改变发型、服装、年龄、头部大小、姿势或背景；不要拉远镜头，不要增加双腿，不要出现文字。【禁止】身份漂移、换发型、换衣服、换光位、改变裁切、全身、第二个人、文字、水印。"
+        }
+      },
+      "palette_prompt_en": "warm paper, peach skin, chestnut, sea-salt blue, mist teal, ink blue-grey, with a restrained coral accent used only for a small focal detail",
+      "palette_prompt_zh": "暖纸白、蜜桃、栗棕、海盐蓝、雾青、墨蓝灰；只允许少量珊瑚作焦点强调",
+      "light_prompt_en": "key light from upper left 45 degrees, soft daylight or window light, 5200–5600K; fill: cool sky bounce from the right, 15–25% intensity; rim: a very faint warm-gold rim on the right shoulder and hair, under 15% intensity; shadow density 15–30%, tinted translucent blue-violet or warm brown shadows; keep them light, never dirty black",
+      "light_prompt_zh": "主光来自画面左上方 45°，柔和日光 / 窗光，色温 5200–5600K；补光：右侧天空冷漫反射补光，15%–25% 强度；轮廓光：右侧肩发一圈很淡的暖金轮廓光，不超过 15% 强度；阴影密度 15%–30%，阴影带蓝紫或暖棕的半透明阴影；宁可浅，不要脏黑"
+    },
+    {
+      "id": "T2",
+      "slug": "nocturne_film",
+      "name_zh": "暗场电影",
+      "name_en": "Nocturne Film",
+      "tagline": "让沉默也有光，让每一句台词都像证词。",
+      "positioning": "电影感半写实厚涂。用大面积暗部、单一暖色实际光源和冷色环境光组织画面，靠眼神、停顿和物件制造压迫感。",
+      "best_for": [
+        "悬疑推理",
+        "惊悚志怪",
+        "民国 / 近代",
+        "暗黑奇幻",
+        "历史悲剧",
+        "犯罪与伦理",
+        "需要强烈氛围的成人向故事"
+      ],
+      "avoid_for": [
+        "明亮校园日常",
+        "甜宠轻喜剧",
+        "清新治愈",
+        "高饱和赛博",
+        "儿童向",
+        "需要一眼明亮的欢快封面"
+      ],
+      "reference_lessons": [
+        {
+          "work": "《魔法使之夜》",
+          "source": "https://typemoon.com/products/mahoyo/product/",
+          "lesson": "静态素材的冲击力来自镜头、留白、切入时机与文字演出，而不是每帧都堆新图；StoryForge 用镜头语法和 CG 频率复制这种方法。"
+        },
+        {
+          "work": "《饿殍：明末千里行》",
+          "source": "https://store.steampowered.com/app/2593370/",
+          "lesson": "官方页面明确以“写实厚涂”与“考究明代服饰、建筑、环境”建立辨识度；年代感来自结构、材质和制度细节，不是“古风/暗黑”两个词。"
+        },
+        {
+          "work": "Choices: Stories You Play",
+          "source": "https://www.pixelberrystudios.com/blog/2026/3/10/lets-talk-art",
+          "lesson": "AI 辅助后用户最敏感的是表情僵硬、脸不对、背景不协调；暗调风格会放大这些问题，因此更需要脸部保真、光位继承与严格质检。"
+        }
+      ],
+      "style": {
+        "style_block_en": "cinematic semi-realistic painterly illustration, controlled visible oil brushwork, deep chiaroscuro, sharp selective detail on faces and hands, textured fabrics and surfaces, muted desaturated palette, subtle 35 mm film grain, consistent stylized facial construction, no photorealistic skin, no glossy 3D render",
+        "style_block_zh": "电影感半写实厚涂插画；可见但克制的油画笔触；深度明暗对比；脸与手有选择性锐度；布料与物体表面有真实肌理；低饱和、克制的色域；轻微 35mm 胶片颗粒；全角色统一风格化五官；不要照片级皮肤，不要光亮塑料 3D 感。",
+        "line": "以厚涂塑形为主，不依赖动漫式均匀线稿；关键轮廓、眼窝、指节、衣领用深色结构线压住，笔触可见但不凌乱。",
+        "shading": "大面积明暗塑形；暗部保留可读细节，不压成死黑；脸部用中等明度与单侧轮廓光从背景中分离。",
+        "texture": "油彩、呢料、皮革、湿木头、旧纸、金属氧化物；轻微胶片颗粒。不要赛璐璐平涂，不要照片级磨皮。",
+        "finish_en": "controlled brushwork, selective sharpness on the face, subtle 35 mm film grain",
+        "finish_zh": "克制的笔触、脸部选择性清晰、轻微 35mm 胶片颗粒",
+        "lighting": {
+          "key_direction": "画面左上方或左后方 45°",
+          "key_direction_en": "upper left or back-left 45 degrees",
+          "key_quality": "单一暖色实际光源（台灯 / 烛火 / 钠灯 / 壁炉），硬光与柔光混合",
+          "key_quality_en": "one warm practical source (desk lamp, candle, sodium lamp or fireplace), a mixed hard-and-soft key",
+          "key_temperature_k": [
+            2900,
+            3200
+          ],
+          "fill": "右侧冷色环境漫反射，6500K，15%–25% 强度，用来撑住脸部暗侧",
+          "fill_en": "cold ambient bounce from the right, 6500K, 15–25%, enough to hold the dark side of the face",
+          "rim": "冷青或冷灰蓝的窄轮廓光，沿肩、发丝、下颌一侧",
+          "rim_en": "a narrow cold teal or blue-grey rim along one side of the shoulders, hair and jaw",
+          "shadow_density_pct": [
+            55,
+            70
+          ],
+          "shadow_tint": "冷紫、冷青或深褐，不用中性纯黑",
+          "shadow_tint_en": "cold violet, cold teal or deep umber, never neutral pure black",
+          "avoid": "平光、霓虹多色、全画面死黑、无来源的强补光、把肤色调成灰白"
+        },
+        "palette": {
+          "core": [
+            {
+              "name_zh": "墨夜",
+              "name_en": "night ink",
+              "hex": "#111014",
+              "role": "最深的背景与阴影，仍保留极少量冷色信息"
+            },
+            {
+              "name_zh": "炭紫",
+              "name_en": "charcoal violet",
+              "hex": "#27232E",
+              "role": "暗部中间调、墙面、外套"
+            },
+            {
+              "name_zh": "冷石板",
+              "name_en": "cold slate",
+              "hex": "#44484E",
+              "role": "金属、石、玻璃、冷雾"
+            },
+            {
+              "name_zh": "旧铜褐",
+              "name_en": "aged umber",
+              "hex": "#6D5842",
+              "role": "木器、皮革、暗部暖调"
+            },
+            {
+              "name_zh": "羊皮纸",
+              "name_en": "parchment",
+              "hex": "#C3B18F",
+              "role": "脸部中间调、灯下纸面、暖色高光"
+            },
+            {
+              "name_zh": "冷雾青",
+              "name_en": "cold fog blue",
+              "hex": "#6F8C91",
+              "role": "环境补光、雨、玻璃反射、轮廓光"
+            }
+          ],
+          "accent": {
+            "name_zh": "铁锈红",
+            "name_en": "rust red",
+            "hex": "#C2553A",
+            "role": "灯芯、危险信号、血迹或关键物件；≤8%"
+          },
+          "distribution": "墨夜、炭紫、冷石板约 55%，旧铜褐与羊皮纸约 20%，冷雾青约 15%，铁锈红 ≤8%。"
+        }
+      },
+      "character": {
+        "example": {
+          "name": "沈砚",
+          "canon_zh": "成年男性，31 岁，瘦削有棱角的脸，眼窝较深，钢灰色眼睛，直鼻，薄唇，短黑发，额前有几缕碎发，偏冷的浅肤色",
+          "canon_en": "adult man, 31, lean angular face, deep-set steel-gray eyes, straight nose, thin lips, short black hair with a few strands falling over the forehead, pale cool skin",
+          "wardrobe_zh": "炭灰色羊毛长风衣，黑色高领针织衫，磨旧的棕色皮手套",
+          "wardrobe_en": "charcoal wool trench coat, black high-collar knit, worn brown leather gloves",
+          "signature_zh": "银色长方形领针",
+          "signature_en": "narrow rectangular silver tie pin",
+          "expression_zh": "克制而审视的平静，嘴唇轻抿，目光像在衡量对方",
+          "expression_en": "guarded, measuring calm, lips pressed, gaze fixed on the viewer as if reading them"
+        },
+        "pose": "平视略低机位；身体转 20–25°，一侧肩膀朝向镜头；一只手插在大衣口袋或垂在身侧，另一只手不可见；不要夸张动作。",
+        "gaze": "直视镜头或略偏 5°，眼神有重量；不能完全藏在阴影里。",
+        "master_prompt_en": "[STYLE] $style_block\n[SUBJECT] $canon, $wardrobe, $signature, $expression; adult, same face, hair and body build as the approved character sheet; no redesign.\n[SHOT] one person only, upper-body visual-novel sprite, from top of head to hip, cut at hip, no legs, no knees, no thighs, no feet and no shoes; figure fills 95% of image height, head height 27% of image height, centered at x=50%, top margin 5%, shoulder width 54% of image width, eye-level camera, body turned 20 degrees, face toward viewer, one hand in a coat pocket or relaxed, other hand not visible.\n[LIGHT] $light\n[PALETTE] $palette\n[FINISH] controlled visible brushwork, selective sharpness on the eyes, readable face in shadow, balanced rim light, subtle 35 mm film grain, no plastic sheen.\n[AVOID] full body, legs, knees, thighs, feet, shoes, second person, group, background scenery, room, sky, floor, ground shadow, drop shadow, text, watermark, border, cropped head, tiny figure, extra fingers, deformed hands, smooth anime cel shading, glossy 3D render, crushed black face.\n",
+        "master_prompt_zh": "【画风】$style_block\n【人物】$canon，$wardrobe，$signature，$expression；成年角色，脸型、发型、体型与已确认的角色定妆稿一致，不重新设计。\n【镜头】仅一人，视觉小说半身立绘，从头顶画到胯部，在胯部截断；不出现腿、膝、大腿、脚、鞋；人物占画面高度约 95%，头高约占画面高度 27%，水平居中，头顶留白约 5%，肩宽约占画面宽度 54%；平视机位，身体侧转约 20°，脸转向镜头，一只手插在大衣口袋或自然垂放，另一只手不入画。\n【光影】$light\n【色板】$palette\n【完成度】克制而可见的笔触，眼睛选择性锐利，暗部中的脸仍可读，轮廓光平衡，轻微 35mm 胶片颗粒，不要塑料光泽。\n【禁止】全身、双腿、膝盖、大腿、脚、鞋、第二个人、多人、任何背景场景、室内、天空、地板、地面投影、外投影、文字、水印、边框、头部被裁、人物过小、多余手指、手部畸形、平滑赛璐璐动画感、塑料 3D 感、脸部死黑。\n",
+        "expressions": [
+          {
+            "id": "neutral",
+            "label_zh": "冷静",
+            "cue_en": "guarded calm, lips pressed, eyes fixed on the viewer",
+            "cue_zh": "警觉的冷静，嘴唇轻抿，目光固定在镜头方向"
+          },
+          {
+            "id": "happy",
+            "label_zh": "冷笑",
+            "cue_en": "the faintest one-sided smile, eyes still watchful, no warmth in the brow",
+            "cue_zh": "嘴角极轻地单侧上扬，眼神仍警觉，眉宇没有温度"
+          },
+          {
+            "id": "sad",
+            "label_zh": "压抑的难过",
+            "cue_en": "gaze lowered for a second, jaw tight, grief held behind the eyes",
+            "cue_zh": "目光短暂下垂，下颌紧绷，悲伤压在眼底"
+          },
+          {
+            "id": "angry",
+            "label_zh": "压迫的怒意",
+            "cue_en": "brows lowered, eyes hard and still, mouth set; quiet threat rather than shouting",
+            "cue_zh": "眉头压低，眼神坚冷不动，嘴唇紧抿；是无声威胁而非咆哮"
+          },
+          {
+            "id": "surprised",
+            "label_zh": "警觉",
+            "cue_en": "eyes widen slightly, head still, pupils sharp, caught by an unexpected clue",
+            "cue_zh": "眼睛微微睁大，头不动，瞳孔收紧，像被意外线索击中"
+          },
+          {
+            "id": "worried",
+            "label_zh": "不安",
+            "cue_en": "inner brows tense, gaze flicking to the side, lips slightly parted",
+            "cue_zh": "眉头内侧绷紧，目光往一侧游移，嘴唇微启"
+          }
+        ],
+        "expression_prompt_en": "[EDIT] Keep the approved character master unchanged. Preserve exactly: face shape, eye color, hair, body build, clothing, accessories, body pose, framing, 2:3 canvas, x=50% placement, head height 27% of image height, top margin 5%, line weight, lighting, palette and matte. Change only the facial expression to: $cue. Same camera and same light. Do not change hairstyle, outfit, age, head size, pose or background. Do not zoom out, do not add legs, do not add text. [AVOID] identity drift, different hairstyle, different clothes, different light, changed crop, full body, second person, text, watermark.",
+        "expression_prompt_zh": "【编辑】保持已批准的角色母版不变。严格保留脸型、瞳色、发型、体型、服装、配饰、身体姿势、构图、2:3 画幅、水平居中、头高约占画面 27%、头顶留白约 5%、线宽、光影、色板和透明边缘。只把表情改为：$cue。机位与光线完全不变。不要改变发型、服装、年龄、头部大小、姿势或背景；不要拉远镜头，不要增加双腿，不要出现文字。【禁止】身份漂移、换发型、换衣服、换光位、改变裁切、全身、第二个人、文字、水印。"
+      },
+      "background": {
+        "example": {
+          "name_zh": "旧档案馆·雨夜",
+          "era_anchor_zh": "近代港口城市，旧市政档案馆，年代设定以原著为准",
+          "era_anchor_en": "early twentieth-century port city, municipal archive, period details locked to the source",
+          "scene_zh": "旧市档案馆二层，高书架与铁柜之间的狭长通道，尽头是一张阅读桌和一盏琥珀色台灯；雨水沿高窗流下，空气里有潮纸和冷铁的气味",
+          "scene_en": "an old municipal archive on the second floor, a narrow aisle between tall wooden shelves and iron cabinets, a reading table with one amber desk lamp at the far end, rain running down tall windows, the smell of damp paper and cold iron",
+          "time_zh": "深夜",
+          "time_en": "late night",
+          "weather_zh": "持续降雨",
+          "weather_en": "steady rain",
+          "materials_zh": "深色木、氧化铁、湿玻璃、旧纸、厚呢窗帘",
+          "materials_en": "dark wood, oxidized iron, wet glass, aged paper, heavy wool curtains",
+          "horizon_zh": "画面内不露出地平线；书架、铁柜与地板的透视线在画面深处汇聚",
+          "horizon_en": "no visible horizon; shelf, cabinet and floor lines converge deep in the frame",
+          "light_spec_zh": "左侧一盏琥珀色台灯作为 3000K 暖主光，右窗雨夜天光提供 6500K 冷补光与窄轮廓光，暗部占约 65%，脸部明度保留",
+          "light_spec_en": "one amber desk lamp on the left as a 3000K warm key, cold 6500K rain light from the right window as fill and narrow rim, about 65% deep shadow with readable midtones",
+          "atmosphere_zh": "雨声、薄雾与极少量浮尘，不要夸张光束",
+          "atmosphere_en": "rain haze and a few dust motes, no theatrical light shafts"
+        },
+        "prompt_en": "[STYLE] $style_block\n[SCENE] $scene, empty, no people, $era_anchor, $time, $weather, materials: $materials.\n[SHOT] 16:9 wide establishing shot, eye-level camera at 1.6 m, 28 mm lens, deep focus with a soft far plane, three clear depth planes.\n[COMPOSITION] $horizon; central vertical band 35%–65% of width and 18%–80% of height is low-frequency and low-contrast, reserved for one centered character; keep a subtle lighter edge or haze there so a dark-clad figure still separates; bottom 24% is simple and dark for the dialogue UI; top 10% is quiet; lamps, windows and key props sit on the outer thirds.\n[LIGHT] $light; $atmosphere; single motivated source, physically plausible bounce.\n[PALETTE] $palette\n[FINISH] controlled oil texture, deep but readable shadows, wet reflections, sharp only where the eye should go, subtle 35 mm grain.\n[AVOID] people, person, silhouette, crowd, readable text, lettering, logo, watermark, UI, frame, fisheye, tilted horizon, flat evenly lit room, neon rainbow, pure black void, high-contrast clutter in the center band, 3D render.\n",
+        "prompt_zh": "【画风】$style_block\n【场景】$scene，空无一人，无人物，$era_anchor，$time，$weather，材质：$materials。\n【镜头】16:9 横向建立镜头，平视机位高度约 1.6 米，28mm 镜头，景深较深但远层柔和，前中后三层空间明确。\n【构图】$horizon；画面中央竖向 35%–65% 宽度、18%–80% 高度保持低频率、低对比，预留给一名居中的角色；在该带保留一点较亮的边缘或薄雾，使深色人物也能分离；底部 24% 简洁偏暗，供对话框覆盖；顶部 10% 安静；台灯、窗与关键道具放在外侧三分线。\n【光影】$light；$atmosphere；单一有来源的主光，合理的环境反弹。\n【色板】$palette\n【完成度】克制的油画肌理，暗部深但可读，湿润反光，锐度只放在视线焦点，轻微 35mm 颗粒。\n【禁止】人、人物、剪影、人群、可读文字、招牌字、商标、水印、界面、边框、鱼眼、倾斜地平线、平光均亮的房间、多彩霓虹、纯黑虚空、中央站位带高对比杂物、3D 渲染。\n"
+      },
+      "cg": {
+        "usage": "每章最多 1 张。对峙、发现、追逐、真相揭示、章节悬崖。",
+        "prompt_en": "[STYLE] $style_block\n[SCENE] $beat; $characters_in_frame; shared environment, one clear action, $emotion.\n[SHOT] 16:9 full-bleed cinematic key visual, $composition; natural body interaction, correct hands, every visible face readable, characters integrated into the environment with correct occlusion and contact shadows; no panel split.\n[LIGHT] $light; both characters share the exact same key and fill.\n[PALETTE] $palette\n[FINISH] $style_finish; atmospheric particles, subtle foreground depth, no text.\n[AVOID] text, lettering, watermark, logo, UI, speech bubble, split panel, extra person, duplicated face, pasted-on cutout, mismatched color temperature, flat lighting, deformed hands, glossy 3D.\n",
+        "prompt_zh": "【画风】$style_block\n【场景】$beat；$characters_in_frame；共享环境，一个明确动作，$emotion。\n【镜头】16:9 满幅电影感主视觉，$composition；肢体互动自然，手部正确，每一张可见的脸都可辨；人物与环境有正确的遮挡与接触关系，不分割画面。\n【光影】$light；两名角色使用完全相同的主光与补光。\n【色板】$palette\n【完成度】$style_finish；空气微粒、轻微前景纵深，无文字。\n【禁止】文字、招牌字、水印、商标、界面、对话气泡、分屏、多余人物、重复脸、贴图感、色温冲突、平光、手部畸形、塑料 3D。\n"
+      },
+      "script": {
+        "tone": "克制、短促、带压迫感；对白像证词，停顿像证据；不靠形容词制造气氛。",
+        "rhythm": {
+          "nodes_per_scene": [
+            12,
+            20
+          ],
+          "dialogue_share_pct": [
+            55,
+            65
+          ],
+          "narration_share_pct": [
+            5,
+            12
+          ],
+          "action_choice_share_pct": [
+            20,
+            25
+          ],
+          "choices_every_nodes": [
+            8,
+            12
+          ],
+          "cg": "每章最多 1 张",
+          "sfx_per_scene": [
+            2,
+            3
+          ]
+        },
+        "rules": [
+          "把信息藏进行动和物件：推档案、关灯、擦眼镜、看表，都比“他觉得不对劲”更有压迫感。",
+          "对白短，允许答非所问；关键信息至少延迟一个节拍再给。",
+          "每场至少有一个“沉默节拍”（动作、环境声或空镜）；不要用旁白填满所有空白。",
+          "选择是调查方向或道德代价，不只是态度；反馈立即出现，但不要马上解释全部真相。",
+          "对峙戏优先用“单人半身交替 + 胸像裁切 + CG”形成正反打，不把两个人并排贴在舞台上。"
+        ],
+        "example": {
+          "setup": "旧档案馆，雨夜，只开一盏台灯；一份不该出现在这里的档案。",
+          "nodes": [
+            {
+              "type": "scene",
+              "shot": "establishing",
+              "text": ""
+            },
+            {
+              "type": "narration",
+              "text": "雨声把走廊填满了。"
+            },
+            {
+              "type": "dialogue",
+              "speaker": "沈砚",
+              "expression": "neutral",
+              "action": "没有抬头",
+              "text": "你比约定早到。"
+            },
+            {
+              "type": "dialogue",
+              "speaker": "你",
+              "expression": "worried",
+              "action": "把伞靠在门边",
+              "text": "门没锁。"
+            },
+            {
+              "type": "dialogue",
+              "speaker": "沈砚",
+              "expression": "neutral",
+              "action": "把档案推到灯下",
+              "text": "你要找的，不是这个。"
+            },
+            {
+              "type": "choice",
+              "text": "你怎么办？",
+              "options": [
+                "翻开档案",
+                "先问他为什么撒谎",
+                "伸手关掉台灯"
+              ]
+            }
+          ]
+        }
+      },
+      "qa_focus": [
+        "先看脸：缩小到 320×180 时，眼睛和表情仍要可辨；如果脸被暗部吃掉，直接退回重做。",
+        "不要全画面纯黑；暗部必须保留冷色或纹理信息，人物轮廓与背景要分离。",
+        "暖主光与冷补光只能有一套方向；禁止左边暖灯、右边又来一束无来源的暖光。",
+        "不要滑向平滑赛璐璐或照片级超写实；T2 是“半写实厚涂”，不是两种风格之间的随机摇摆。",
+        "有明确年代设定时，建立 era_anchor：建筑、服装结构、发型、器物、称谓都要核对；不要用“民国/古风/维多利亚”一个词代替。"
+      ],
+      "prompts": {
+        "character_master": {
+          "template_en": "[STYLE] cinematic semi-realistic painterly illustration, controlled visible oil brushwork, deep chiaroscuro, sharp selective detail on faces and hands, textured fabrics and surfaces, muted desaturated palette, subtle 35 mm film grain, consistent stylized facial construction, no photorealistic skin, no glossy 3D render\n[SUBJECT] $canon, $wardrobe, $signature, $expression; adult, same face, hair and body build as the approved character sheet; no redesign.\n[SHOT] one person only, upper-body visual-novel sprite, from top of head to hip, cut at hip, no legs, no knees, no thighs, no feet and no shoes; figure fills 95% of image height, head height 27% of image height, centered at x=50%, top margin 5%, shoulder width 54% of image width, eye-level camera, body turned 20 degrees, face toward viewer, one hand in a coat pocket or relaxed, other hand not visible.\n[LIGHT] key light from upper left or back-left 45 degrees, one warm practical source (desk lamp, candle, sodium lamp or fireplace), a mixed hard-and-soft key, 2900–3200K; fill: cold ambient bounce from the right, 6500K, 15–25%, enough to hold the dark side of the face; rim: a narrow cold teal or blue-grey rim along one side of the shoulders, hair and jaw; shadow density 55–70%, tinted cold violet, cold teal or deep umber, never neutral pure black\n[PALETTE] night ink, charcoal violet, cold slate, aged umber, parchment, cold fog blue, with a restrained rust red accent used only for a small focal detail\n[FINISH] controlled visible brushwork, selective sharpness on the eyes, readable face in shadow, balanced rim light, subtle 35 mm film grain, no plastic sheen.\n[AVOID] full body, legs, knees, thighs, feet, shoes, second person, group, background scenery, room, sky, floor, ground shadow, drop shadow, text, watermark, border, cropped head, tiny figure, extra fingers, deformed hands, smooth anime cel shading, glossy 3D render, crushed black face.\n",
+          "template_zh": "【画风】电影感半写实厚涂插画；可见但克制的油画笔触；深度明暗对比；脸与手有选择性锐度；布料与物体表面有真实肌理；低饱和、克制的色域；轻微 35mm 胶片颗粒；全角色统一风格化五官；不要照片级皮肤，不要光亮塑料 3D 感。\n【人物】$canon，$wardrobe，$signature，$expression；成年角色，脸型、发型、体型与已确认的角色定妆稿一致，不重新设计。\n【镜头】仅一人，视觉小说半身立绘，从头顶画到胯部，在胯部截断；不出现腿、膝、大腿、脚、鞋；人物占画面高度约 95%，头高约占画面高度 27%，水平居中，头顶留白约 5%，肩宽约占画面宽度 54%；平视机位，身体侧转约 20°，脸转向镜头，一只手插在大衣口袋或自然垂放，另一只手不入画。\n【光影】主光来自画面左上方或左后方 45°，单一暖色实际光源（台灯 / 烛火 / 钠灯 / 壁炉），硬光与柔光混合，色温 2900–3200K；补光：右侧冷色环境漫反射，6500K，15%–25% 强度，用来撑住脸部暗侧；轮廓光：冷青或冷灰蓝的窄轮廓光，沿肩、发丝、下颌一侧；阴影密度 55%–70%，阴影带冷紫、冷青或深褐，不用中性纯黑\n【色板】墨夜、炭紫、冷石板、旧铜褐、羊皮纸、冷雾青；只允许少量铁锈红作焦点强调\n【完成度】克制而可见的笔触，眼睛选择性锐利，暗部中的脸仍可读，轮廓光平衡，轻微 35mm 胶片颗粒，不要塑料光泽。\n【禁止】全身、双腿、膝盖、大腿、脚、鞋、第二个人、多人、任何背景场景、室内、天空、地板、地面投影、外投影、文字、水印、边框、头部被裁、人物过小、多余手指、手部畸形、平滑赛璐璐动画感、塑料 3D 感、脸部死黑。\n",
+          "example_en": "[STYLE] cinematic semi-realistic painterly illustration, controlled visible oil brushwork, deep chiaroscuro, sharp selective detail on faces and hands, textured fabrics and surfaces, muted desaturated palette, subtle 35 mm film grain, consistent stylized facial construction, no photorealistic skin, no glossy 3D render\n[SUBJECT] adult man, 31, lean angular face, deep-set steel-gray eyes, straight nose, thin lips, short black hair with a few strands falling over the forehead, pale cool skin, charcoal wool trench coat, black high-collar knit, worn brown leather gloves, narrow rectangular silver tie pin, guarded, measuring calm, lips pressed, gaze fixed on the viewer as if reading them; adult, same face, hair and body build as the approved character sheet; no redesign.\n[SHOT] one person only, upper-body visual-novel sprite, from top of head to hip, cut at hip, no legs, no knees, no thighs, no feet and no shoes; figure fills 95% of image height, head height 27% of image height, centered at x=50%, top margin 5%, shoulder width 54% of image width, eye-level camera, body turned 20 degrees, face toward viewer, one hand in a coat pocket or relaxed, other hand not visible.\n[LIGHT] key light from upper left or back-left 45 degrees, one warm practical source (desk lamp, candle, sodium lamp or fireplace), a mixed hard-and-soft key, 2900–3200K; fill: cold ambient bounce from the right, 6500K, 15–25%, enough to hold the dark side of the face; rim: a narrow cold teal or blue-grey rim along one side of the shoulders, hair and jaw; shadow density 55–70%, tinted cold violet, cold teal or deep umber, never neutral pure black\n[PALETTE] night ink, charcoal violet, cold slate, aged umber, parchment, cold fog blue, with a restrained rust red accent used only for a small focal detail\n[FINISH] controlled visible brushwork, selective sharpness on the eyes, readable face in shadow, balanced rim light, subtle 35 mm film grain, no plastic sheen.\n[AVOID] full body, legs, knees, thighs, feet, shoes, second person, group, background scenery, room, sky, floor, ground shadow, drop shadow, text, watermark, border, cropped head, tiny figure, extra fingers, deformed hands, smooth anime cel shading, glossy 3D render, crushed black face.\n",
+          "example_zh": "【画风】电影感半写实厚涂插画；可见但克制的油画笔触；深度明暗对比；脸与手有选择性锐度；布料与物体表面有真实肌理；低饱和、克制的色域；轻微 35mm 胶片颗粒；全角色统一风格化五官；不要照片级皮肤，不要光亮塑料 3D 感。\n【人物】成年男性，31 岁，瘦削有棱角的脸，眼窝较深，钢灰色眼睛，直鼻，薄唇，短黑发，额前有几缕碎发，偏冷的浅肤色，炭灰色羊毛长风衣，黑色高领针织衫，磨旧的棕色皮手套，银色长方形领针，克制而审视的平静，嘴唇轻抿，目光像在衡量对方；成年角色，脸型、发型、体型与已确认的角色定妆稿一致，不重新设计。\n【镜头】仅一人，视觉小说半身立绘，从头顶画到胯部，在胯部截断；不出现腿、膝、大腿、脚、鞋；人物占画面高度约 95%，头高约占画面高度 27%，水平居中，头顶留白约 5%，肩宽约占画面宽度 54%；平视机位，身体侧转约 20°，脸转向镜头，一只手插在大衣口袋或自然垂放，另一只手不入画。\n【光影】主光来自画面左上方或左后方 45°，单一暖色实际光源（台灯 / 烛火 / 钠灯 / 壁炉），硬光与柔光混合，色温 2900–3200K；补光：右侧冷色环境漫反射，6500K，15%–25% 强度，用来撑住脸部暗侧；轮廓光：冷青或冷灰蓝的窄轮廓光，沿肩、发丝、下颌一侧；阴影密度 55%–70%，阴影带冷紫、冷青或深褐，不用中性纯黑\n【色板】墨夜、炭紫、冷石板、旧铜褐、羊皮纸、冷雾青；只允许少量铁锈红作焦点强调\n【完成度】克制而可见的笔触，眼睛选择性锐利，暗部中的脸仍可读，轮廓光平衡，轻微 35mm 胶片颗粒，不要塑料光泽。\n【禁止】全身、双腿、膝盖、大腿、脚、鞋、第二个人、多人、任何背景场景、室内、天空、地板、地面投影、外投影、文字、水印、边框、头部被裁、人物过小、多余手指、手部畸形、平滑赛璐璐动画感、塑料 3D 感、脸部死黑。\n"
+        },
+        "background": {
+          "template_en": "[STYLE] cinematic semi-realistic painterly illustration, controlled visible oil brushwork, deep chiaroscuro, sharp selective detail on faces and hands, textured fabrics and surfaces, muted desaturated palette, subtle 35 mm film grain, consistent stylized facial construction, no photorealistic skin, no glossy 3D render\n[SCENE] $scene, empty, no people, $era_anchor, $time, $weather, materials: $materials.\n[SHOT] 16:9 wide establishing shot, eye-level camera at 1.6 m, 28 mm lens, deep focus with a soft far plane, three clear depth planes.\n[COMPOSITION] $horizon; central vertical band 35%–65% of width and 18%–80% of height is low-frequency and low-contrast, reserved for one centered character; keep a subtle lighter edge or haze there so a dark-clad figure still separates; bottom 24% is simple and dark for the dialogue UI; top 10% is quiet; lamps, windows and key props sit on the outer thirds.\n[LIGHT] key light from upper left or back-left 45 degrees, one warm practical source (desk lamp, candle, sodium lamp or fireplace), a mixed hard-and-soft key, 2900–3200K; fill: cold ambient bounce from the right, 6500K, 15–25%, enough to hold the dark side of the face; rim: a narrow cold teal or blue-grey rim along one side of the shoulders, hair and jaw; shadow density 55–70%, tinted cold violet, cold teal or deep umber, never neutral pure black; $atmosphere; single motivated source, physically plausible bounce.\n[PALETTE] night ink, charcoal violet, cold slate, aged umber, parchment, cold fog blue, with a restrained rust red accent used only for a small focal detail\n[FINISH] controlled oil texture, deep but readable shadows, wet reflections, sharp only where the eye should go, subtle 35 mm grain.\n[AVOID] people, person, silhouette, crowd, readable text, lettering, logo, watermark, UI, frame, fisheye, tilted horizon, flat evenly lit room, neon rainbow, pure black void, high-contrast clutter in the center band, 3D render.\n",
+          "template_zh": "【画风】电影感半写实厚涂插画；可见但克制的油画笔触；深度明暗对比；脸与手有选择性锐度；布料与物体表面有真实肌理；低饱和、克制的色域；轻微 35mm 胶片颗粒；全角色统一风格化五官；不要照片级皮肤，不要光亮塑料 3D 感。\n【场景】$scene，空无一人，无人物，$era_anchor，$time，$weather，材质：$materials。\n【镜头】16:9 横向建立镜头，平视机位高度约 1.6 米，28mm 镜头，景深较深但远层柔和，前中后三层空间明确。\n【构图】$horizon；画面中央竖向 35%–65% 宽度、18%–80% 高度保持低频率、低对比，预留给一名居中的角色；在该带保留一点较亮的边缘或薄雾，使深色人物也能分离；底部 24% 简洁偏暗，供对话框覆盖；顶部 10% 安静；台灯、窗与关键道具放在外侧三分线。\n【光影】主光来自画面左上方或左后方 45°，单一暖色实际光源（台灯 / 烛火 / 钠灯 / 壁炉），硬光与柔光混合，色温 2900–3200K；补光：右侧冷色环境漫反射，6500K，15%–25% 强度，用来撑住脸部暗侧；轮廓光：冷青或冷灰蓝的窄轮廓光，沿肩、发丝、下颌一侧；阴影密度 55%–70%，阴影带冷紫、冷青或深褐，不用中性纯黑；$atmosphere；单一有来源的主光，合理的环境反弹。\n【色板】墨夜、炭紫、冷石板、旧铜褐、羊皮纸、冷雾青；只允许少量铁锈红作焦点强调\n【完成度】克制的油画肌理，暗部深但可读，湿润反光，锐度只放在视线焦点，轻微 35mm 颗粒。\n【禁止】人、人物、剪影、人群、可读文字、招牌字、商标、水印、界面、边框、鱼眼、倾斜地平线、平光均亮的房间、多彩霓虹、纯黑虚空、中央站位带高对比杂物、3D 渲染。\n",
+          "example_en": "[STYLE] cinematic semi-realistic painterly illustration, controlled visible oil brushwork, deep chiaroscuro, sharp selective detail on faces and hands, textured fabrics and surfaces, muted desaturated palette, subtle 35 mm film grain, consistent stylized facial construction, no photorealistic skin, no glossy 3D render\n[SCENE] an old municipal archive on the second floor, a narrow aisle between tall wooden shelves and iron cabinets, a reading table with one amber desk lamp at the far end, rain running down tall windows, the smell of damp paper and cold iron, empty, no people, early twentieth-century port city, municipal archive, period details locked to the source, late night, steady rain, materials: dark wood, oxidized iron, wet glass, aged paper, heavy wool curtains.\n[SHOT] 16:9 wide establishing shot, eye-level camera at 1.6 m, 28 mm lens, deep focus with a soft far plane, three clear depth planes.\n[COMPOSITION] no visible horizon; shelf, cabinet and floor lines converge deep in the frame; central vertical band 35%–65% of width and 18%–80% of height is low-frequency and low-contrast, reserved for one centered character; keep a subtle lighter edge or haze there so a dark-clad figure still separates; bottom 24% is simple and dark for the dialogue UI; top 10% is quiet; lamps, windows and key props sit on the outer thirds.\n[LIGHT] one amber desk lamp on the left as a 3000K warm key, cold 6500K rain light from the right window as fill and narrow rim, about 65% deep shadow with readable midtones; rain haze and a few dust motes, no theatrical light shafts; single motivated source, physically plausible bounce.\n[PALETTE] night ink, charcoal violet, cold slate, aged umber, parchment, cold fog blue, with a restrained rust red accent used only for a small focal detail\n[FINISH] controlled oil texture, deep but readable shadows, wet reflections, sharp only where the eye should go, subtle 35 mm grain.\n[AVOID] people, person, silhouette, crowd, readable text, lettering, logo, watermark, UI, frame, fisheye, tilted horizon, flat evenly lit room, neon rainbow, pure black void, high-contrast clutter in the center band, 3D render.\n",
+          "example_zh": "【画风】电影感半写实厚涂插画；可见但克制的油画笔触；深度明暗对比；脸与手有选择性锐度；布料与物体表面有真实肌理；低饱和、克制的色域；轻微 35mm 胶片颗粒；全角色统一风格化五官；不要照片级皮肤，不要光亮塑料 3D 感。\n【场景】旧市档案馆二层，高书架与铁柜之间的狭长通道，尽头是一张阅读桌和一盏琥珀色台灯；雨水沿高窗流下，空气里有潮纸和冷铁的气味，空无一人，无人物，近代港口城市，旧市政档案馆，年代设定以原著为准，深夜，持续降雨，材质：深色木、氧化铁、湿玻璃、旧纸、厚呢窗帘。\n【镜头】16:9 横向建立镜头，平视机位高度约 1.6 米，28mm 镜头，景深较深但远层柔和，前中后三层空间明确。\n【构图】画面内不露出地平线；书架、铁柜与地板的透视线在画面深处汇聚；画面中央竖向 35%–65% 宽度、18%–80% 高度保持低频率、低对比，预留给一名居中的角色；在该带保留一点较亮的边缘或薄雾，使深色人物也能分离；底部 24% 简洁偏暗，供对话框覆盖；顶部 10% 安静；台灯、窗与关键道具放在外侧三分线。\n【光影】左侧一盏琥珀色台灯作为 3000K 暖主光，右窗雨夜天光提供 6500K 冷补光与窄轮廓光，暗部占约 65%，脸部明度保留；雨声、薄雾与极少量浮尘，不要夸张光束；单一有来源的主光，合理的环境反弹。\n【色板】墨夜、炭紫、冷石板、旧铜褐、羊皮纸、冷雾青；只允许少量铁锈红作焦点强调\n【完成度】克制的油画肌理，暗部深但可读，湿润反光，锐度只放在视线焦点，轻微 35mm 颗粒。\n【禁止】人、人物、剪影、人群、可读文字、招牌字、商标、水印、界面、边框、鱼眼、倾斜地平线、平光均亮的房间、多彩霓虹、纯黑虚空、中央站位带高对比杂物、3D 渲染。\n"
+        },
+        "cg": {
+          "template_en": "[STYLE] cinematic semi-realistic painterly illustration, controlled visible oil brushwork, deep chiaroscuro, sharp selective detail on faces and hands, textured fabrics and surfaces, muted desaturated palette, subtle 35 mm film grain, consistent stylized facial construction, no photorealistic skin, no glossy 3D render\n[SCENE] $beat; $characters_in_frame; shared environment, one clear action, $emotion.\n[SHOT] 16:9 full-bleed cinematic key visual, $composition; natural body interaction, correct hands, every visible face readable, characters integrated into the environment with correct occlusion and contact shadows; no panel split.\n[LIGHT] key light from upper left or back-left 45 degrees, one warm practical source (desk lamp, candle, sodium lamp or fireplace), a mixed hard-and-soft key, 2900–3200K; fill: cold ambient bounce from the right, 6500K, 15–25%, enough to hold the dark side of the face; rim: a narrow cold teal or blue-grey rim along one side of the shoulders, hair and jaw; shadow density 55–70%, tinted cold violet, cold teal or deep umber, never neutral pure black; both characters share the exact same key and fill.\n[PALETTE] night ink, charcoal violet, cold slate, aged umber, parchment, cold fog blue, with a restrained rust red accent used only for a small focal detail\n[FINISH] controlled brushwork, selective sharpness on the face, subtle 35 mm film grain; atmospheric particles, subtle foreground depth, no text.\n[AVOID] text, lettering, watermark, logo, UI, speech bubble, split panel, extra person, duplicated face, pasted-on cutout, mismatched color temperature, flat lighting, deformed hands, glossy 3D.\n",
+          "template_zh": "【画风】电影感半写实厚涂插画；可见但克制的油画笔触；深度明暗对比；脸与手有选择性锐度；布料与物体表面有真实肌理；低饱和、克制的色域；轻微 35mm 胶片颗粒；全角色统一风格化五官；不要照片级皮肤，不要光亮塑料 3D 感。\n【场景】$beat；$characters_in_frame；共享环境，一个明确动作，$emotion。\n【镜头】16:9 满幅电影感主视觉，$composition；肢体互动自然，手部正确，每一张可见的脸都可辨；人物与环境有正确的遮挡与接触关系，不分割画面。\n【光影】主光来自画面左上方或左后方 45°，单一暖色实际光源（台灯 / 烛火 / 钠灯 / 壁炉），硬光与柔光混合，色温 2900–3200K；补光：右侧冷色环境漫反射，6500K，15%–25% 强度，用来撑住脸部暗侧；轮廓光：冷青或冷灰蓝的窄轮廓光，沿肩、发丝、下颌一侧；阴影密度 55%–70%，阴影带冷紫、冷青或深褐，不用中性纯黑；两名角色使用完全相同的主光与补光。\n【色板】墨夜、炭紫、冷石板、旧铜褐、羊皮纸、冷雾青；只允许少量铁锈红作焦点强调\n【完成度】克制的笔触、脸部选择性清晰、轻微 35mm 胶片颗粒；空气微粒、轻微前景纵深，无文字。\n【禁止】文字、招牌字、水印、商标、界面、对话气泡、分屏、多余人物、重复脸、贴图感、色温冲突、平光、手部畸形、塑料 3D。\n"
+        },
+        "expression_edit": {
+          "template_en": "[EDIT] Keep the approved character master unchanged. Preserve exactly: face shape, eye color, hair, body build, clothing, accessories, body pose, framing, 2:3 canvas, x=50% placement, head height 27% of image height, top margin 5%, line weight, lighting, palette and matte. Change only the facial expression to: $cue. Same camera and same light. Do not change hairstyle, outfit, age, head size, pose or background. Do not zoom out, do not add legs, do not add text. [AVOID] identity drift, different hairstyle, different clothes, different light, changed crop, full body, second person, text, watermark.",
+          "template_zh": "【编辑】保持已批准的角色母版不变。严格保留脸型、瞳色、发型、体型、服装、配饰、身体姿势、构图、2:3 画幅、水平居中、头高约占画面 27%、头顶留白约 5%、线宽、光影、色板和透明边缘。只把表情改为：$cue。机位与光线完全不变。不要改变发型、服装、年龄、头部大小、姿势或背景；不要拉远镜头，不要增加双腿，不要出现文字。【禁止】身份漂移、换发型、换衣服、换光位、改变裁切、全身、第二个人、文字、水印。"
+        }
+      },
+      "palette_prompt_en": "night ink, charcoal violet, cold slate, aged umber, parchment, cold fog blue, with a restrained rust red accent used only for a small focal detail",
+      "palette_prompt_zh": "墨夜、炭紫、冷石板、旧铜褐、羊皮纸、冷雾青；只允许少量铁锈红作焦点强调",
+      "light_prompt_en": "key light from upper left or back-left 45 degrees, one warm practical source (desk lamp, candle, sodium lamp or fireplace), a mixed hard-and-soft key, 2900–3200K; fill: cold ambient bounce from the right, 6500K, 15–25%, enough to hold the dark side of the face; rim: a narrow cold teal or blue-grey rim along one side of the shoulders, hair and jaw; shadow density 55–70%, tinted cold violet, cold teal or deep umber, never neutral pure black",
+      "light_prompt_zh": "主光来自画面左上方或左后方 45°，单一暖色实际光源（台灯 / 烛火 / 钠灯 / 壁炉），硬光与柔光混合，色温 2900–3200K；补光：右侧冷色环境漫反射，6500K，15%–25% 强度，用来撑住脸部暗侧；轮廓光：冷青或冷灰蓝的窄轮廓光，沿肩、发丝、下颌一侧；阴影密度 55%–70%，阴影带冷紫、冷青或深褐，不用中性纯黑"
+    },
+    {
+      "id": "T3",
+      "slug": "ink_scroll",
+      "name_zh": "东方卷轴",
+      "name_en": "Ink Scroll",
+      "tagline": "留白不是空，是让情绪有地方落下。",
+      "positioning": "当代工笔重彩与水墨空气感结合的东方幻想。靠细墨线、矿物色、绢纸肌理和克制留白建立古典气韵；不追求西方厚涂的体积感。",
+      "best_for": [
+        "古风言情",
+        "仙侠志怪",
+        "宫廷权谋",
+        "江湖",
+        "东方神话",
+        "历史传奇",
+        "诗词与意境驱动的情感故事"
+      ],
+      "avoid_for": [
+        "现代都市",
+        "赛博科幻",
+        "硬核推理",
+        "西式哥特",
+        "高饱和热血战斗",
+        "需要照片级写实的题材"
+      ],
+      "reference_lessons": [
+        {
+          "work": "《饿殍：明末千里行》",
+          "source": "https://store.steampowered.com/app/2593370/",
+          "lesson": "历史氛围的根基是“服饰、建筑、环境”的考究，而不是堆砌古风符号；T3 的东方卷轴可以抒情，但不能把年代画错。"
+        },
+        {
+          "work": "橙光 / 易次元平台上的头部古风作品",
+          "source": "https://www.66rpg.com/",
+          "lesson": "平台生态里，“独家视觉/定制立绘”经常是头部作品的卖点；模板化不是压低美术，而是让非美术作者也能稳定达到可发布底线。"
+        },
+        {
+          "work": "《魔法使之夜》",
+          "source": "https://typemoon.com/products/mahoyo/product/",
+          "lesson": "克制与停顿比堆满画面更有力量；T3 的留白、空镜与单句旁白应该服务节奏，而不是成为静止的壁纸。"
+        }
+      ],
+      "style": {
+        "style_block_en": "contemporary Chinese gongbi-inspired illustration, fine ink linework with modulated weight, mineral pigment washes, silk and aged rice-paper texture, restrained decorative patterns, soft ink-wash atmospheric depth, stylized refined anatomy, consistent facial construction, no 3D render, no glossy anime cel shading",
+        "style_block_zh": "当代工笔重彩与水墨空气感结合的东方插画；细而有提按的墨线；矿物色薄染；绢本与旧宣纸肌理；纹样克制；水墨晕染形成柔和空气纵深；风格化而精致的造型；全角色统一五官构造；不要 3D 渲染，不要光亮的赛璐璐动画感。",
+        "line": "细墨线，有提按与书写性；衣纹、发丝与建筑轮廓线条连贯；不要粗黑动漫描边，也不要完全无线。",
+        "shading": "矿物色平涂与薄染结合；暗部用水墨透明层，不以厚涂塑造体积；亮部干净，阴影透气。",
+        "texture": "绢丝、旧宣纸、石青石绿的金石感与纸纤维；纹样精巧但克制；不要照片纹理、脏污噪点或数字油画厚涂。",
+        "finish_en": "fine modulated ink contours, mineral-pigment washes, silk and paper grain, translucent shadows",
+        "finish_zh": "有提按的细墨轮廓、矿物色薄染、绢纸肌理、通透阴影",
+        "lighting": {
+          "key_direction": "画面右上方 45°",
+          "key_direction_en": "upper right 45 degrees",
+          "key_quality": "柔和天光或纸灯漫射光，低对比",
+          "key_quality_en": "soft sky light or diffused paper-lantern light, low contrast",
+          "key_temperature_k": [
+            4500,
+            5000
+          ],
+          "fill": "左侧青瓷色冷漫反射，约 20% 强度",
+          "fill_en": "celadon cool ambient bounce from the left, about 20% intensity",
+          "rim": "发丝与肩线一层很淡的暖金轮廓光，约 10% 强度",
+          "rim_en": "a very faint warm-gold rim on the hair and shoulder line, about 10% intensity",
+          "shadow_density_pct": [
+            20,
+            35
+          ],
+          "shadow_tint": "淡墨、花青或赭石，不用纯黑",
+          "shadow_tint_en": "diluted ink, indigo or ochre, never pure black",
+          "avoid": "浓重伦勃朗光、硬闪光、霓虹、把阴影压黑、过度橙黄怀旧滤镜"
+        },
+        "palette": {
+          "core": [
+            {
+              "name_zh": "绢本米白",
+              "name_en": "silk ivory",
+              "hex": "#F2EBDD",
+              "role": "留白、纸面、云气、高光"
+            },
+            {
+              "name_zh": "石金",
+              "name_en": "mineral gold",
+              "hex": "#C7A463",
+              "role": "金饰、灯、边线、温润高光"
+            },
+            {
+              "name_zh": "赭石",
+              "name_en": "ochre",
+              "hex": "#7D5B40",
+              "role": "木、土墙、皮肤暖部、暖阴影"
+            },
+            {
+              "name_zh": "松烟绿",
+              "name_en": "pine-soot green",
+              "hex": "#435046",
+              "role": "松、苔、深衣、墨绿层次"
+            },
+            {
+              "name_zh": "青瓷",
+              "name_en": "celadon",
+              "hex": "#8DA6A0",
+              "role": "瓷、雾、冷补光、远景"
+            },
+            {
+              "name_zh": "墨",
+              "name_en": "ink",
+              "hex": "#211D19",
+              "role": "线、发、最深阴影"
+            }
+          ],
+          "accent": {
+            "name_zh": "朱砂",
+            "name_en": "cinnabar",
+            "hex": "#A84331",
+            "role": "印、穗、灯芯、唇色或关键信物；≤8%"
+          },
+          "distribution": "绢白与青瓷约 50%，松烟绿约 20%，金与赭约 22%，朱砂 ≤8%。"
+        }
+      },
+      "character": {
+        "example": {
+          "name": "谢青梧",
+          "canon_zh": "成年女性，25 岁，清瘦鹅蛋脸，丹凤眼，乌黑长发半挽、以青玉簪固定，肤色冷白，神情沉静",
+          "canon_en": "adult woman, 25, slender oval face, dark phoenix eyes, long black hair half-tied with a celadon jade pin, pale skin, quiet composure",
+          "wardrobe_zh": "青瓷色与牙白交领宽袖长衣，克制的云纹刺绣，朱砂色丝绦束腰，系一只小药囊",
+          "wardrobe_en": "celadon and ivory cross-collar robe with wide sleeves, restrained cloud-pattern embroidery, cinnabar silk cord at the waist, a small medicine sachet",
+          "signature_zh": "青玉簪",
+          "signature_en": "celadon jade hairpin",
+          "expression_zh": "沉静，目光略低，嘴唇放松",
+          "expression_en": "quiet composure, gaze slightly lowered, lips relaxed"
+        },
+        "pose": "平视；身体转 12–18°，脸回正；双手多数藏在宽袖或只露一只手轻持小物；站姿松弛，不要用力摆拍。",
+        "gaze": "先略低于镜头，再抬眼看向镜头；整体含蓄，不直勾勾凝视。",
+        "master_prompt_en": "[STYLE] $style_block\n[SUBJECT] $canon, $wardrobe, $signature, $expression; adult, same face, hair and body build as the approved character sheet; no redesign.\n[SHOT] one person only, upper-body visual-novel sprite, from top of head to hip, cut at hip, no legs, no knees, no thighs, no feet and no shoes; figure fills 95% of image height, head height 27% of image height, centered at x=50%, top margin 5%, shoulder width 46% of image width, eye-level camera, body turned 15 degrees, face toward viewer, arms resting inside wide sleeves or one hand near the chest.\n[LIGHT] $light\n[PALETTE] $palette\n[FINISH] fine modulated ink contours, mineral-pigment washes, silk and paper grain, crisp silhouette, restrained embroidery, consistent eye highlights, translucent shadows, no thick oil impasto.\n[AVOID] full body, legs, knees, thighs, feet, shoes, second person, group, background scenery, room, sky, floor, ground shadow, drop shadow, text, watermark, border, cropped head, tiny figure, extra fingers, deformed hands, modern clothing, glasses, wristwatch, zipper, western oil impasto, glossy 3D render, anime cel shading.\n",
+        "master_prompt_zh": "【画风】$style_block\n【人物】$canon，$wardrobe，$signature，$expression；成年角色，脸型、发型、体型与已确认的角色定妆稿一致，不重新设计。\n【镜头】仅一人，视觉小说半身立绘，从头顶画到胯部，在胯部截断；不出现腿、膝、大腿、脚、鞋；人物占画面高度约 95%，头高约占画面高度 27%，水平居中，头顶留白约 5%，肩宽约占画面宽度 46%；平视机位，身体侧转约 15°，脸转向镜头，手臂藏在宽袖中，或一只手轻放在胸前。\n【光影】$light\n【色板】$palette\n【完成度】有提按的细墨轮廓，矿物色薄染，绢丝与纸纤维，轮廓清晰，刺绣克制，眼神高光统一，阴影通透，不要厚油画堆叠。\n【禁止】全身、双腿、膝盖、大腿、脚、鞋、第二个人、多人、任何背景场景、室内、天空、地板、地面投影、外投影、文字、水印、边框、头部被裁、人物过小、多余手指、手部畸形、现代服装、眼镜、手表、拉链、西方厚涂、塑料 3D、动画赛璐璐。\n",
+        "expressions": [
+          {
+            "id": "neutral",
+            "label_zh": "沉静",
+            "cue_en": "quiet composure, gaze slightly lowered, lips relaxed",
+            "cue_zh": "沉静自持，目光略低，嘴唇放松"
+          },
+          {
+            "id": "happy",
+            "label_zh": "浅笑",
+            "cue_en": "a small gentle smile reaching the eyes, head still, restraint preserved",
+            "cue_zh": "极浅的笑意抵达眼底，头部不动，仍保持克制"
+          },
+          {
+            "id": "sad",
+            "label_zh": "怅然",
+            "cue_en": "eyes lowered, brows softly drawn, sorrow held without tears",
+            "cue_zh": "眼睑低垂，眉尖轻轻收拢，怅然但没有落泪"
+          },
+          {
+            "id": "angry",
+            "label_zh": "决意",
+            "cue_en": "brows set, gaze lifted and steady, mouth firm; quiet resolve with a trace of severity",
+            "cue_zh": "眉头定住，目光抬起而稳定，嘴唇抿实；沉静的决意里带一点严厉"
+          },
+          {
+            "id": "surprised",
+            "label_zh": "微怔",
+            "cue_en": "eyes widen a fraction, lips parted, composure briefly broken",
+            "cue_zh": "眼睛极轻地睁大，嘴唇微启，镇定短暂被打破"
+          },
+          {
+            "id": "worried",
+            "label_zh": "忧思",
+            "cue_en": "inner brows lift, gaze drifting aside, lips softly pressed",
+            "cue_zh": "眉头内侧轻提，目光偏向一侧，嘴唇柔柔抿住"
+          }
+        ],
+        "expression_prompt_en": "[EDIT] Keep the approved character master unchanged. Preserve exactly: face shape, eye color, hair, body build, clothing, accessories, body pose, framing, 2:3 canvas, x=50% placement, head height 27% of image height, top margin 5%, line weight, lighting, palette and matte. Change only the facial expression to: $cue. Same camera and same light. Do not change hairstyle, outfit, age, head size, pose or background. Do not zoom out, do not add legs, do not add text. [AVOID] identity drift, different hairstyle, different clothes, different light, changed crop, full body, second person, text, watermark.",
+        "expression_prompt_zh": "【编辑】保持已批准的角色母版不变。严格保留脸型、瞳色、发型、体型、服装、配饰、身体姿势、构图、2:3 画幅、水平居中、头高约占画面 27%、头顶留白约 5%、线宽、光影、色板和透明边缘。只把表情改为：$cue。机位与光线完全不变。不要改变发型、服装、年龄、头部大小、姿势或背景；不要拉远镜头，不要增加双腿，不要出现文字。【禁止】身份漂移、换发型、换衣服、换光位、改变裁切、全身、第二个人、文字、水印。"
+      },
+      "background": {
+        "example": {
+          "name_zh": "青蘅药铺·黄昏",
+          "era_anchor_zh": "虚构东方古国，晚秋，雨天，市井药铺；朝代与礼制以原著为准",
+          "era_anchor_en": "fictional ancient East Asian town, late autumn, rainy season, a modest apothecary; period and social customs locked to the source",
+          "scene_zh": "雨后黄昏的旧药铺内堂，长木柜台后是一整面小抽屉药柜，青瓷药罐、铜秤与一盏纸灯；格窗半开，外面是被雨洗过的石阶和薄雾",
+          "scene_en": "the inner room of an old apothecary at dusk after rain, a long wooden counter backed by a wall of small drawers, celadon jars, a brass scale and one paper lantern; a lattice window half-open onto rain-washed stone steps and thin mist",
+          "time_zh": "雨后黄昏",
+          "time_en": "dusk after rain",
+          "weather_zh": "雨停，薄雾",
+          "weather_en": "rain has stopped, thin mist",
+          "materials_zh": "旧木、青瓷、宣纸、绢、黄铜、湿石阶",
+          "materials_en": "aged wood, celadon porcelain, rice paper, silk, brass, wet stone steps",
+          "horizon_zh": "画面内不露出地平线；格窗、药柜与地板边线形成前后层次，中央保持安静",
+          "horizon_en": "no visible horizon; the lattice window, cabinet wall and floor lines create depth, with a quiet center",
+          "light_spec_zh": "右上方柔和黄昏天光约 4600K 作主光，纸灯给局部暖金，左侧青瓷色环境补光，阴影约 30%，低对比",
+          "light_spec_en": "soft dusk daylight from upper right about 4600K as key, a paper lantern as a small warm accent, celadon ambient fill from the left, shadows about 30%, low contrast",
+          "atmosphere_zh": "雨后薄雾、纸灯微晕、极少量尘埃",
+          "atmosphere_en": "thin post-rain mist, a faint halo around the paper lantern, a few dust motes"
+        },
+        "prompt_en": "[STYLE] $style_block\n[SCENE] $scene, empty, no people, $era_anchor, $time, $weather, materials: $materials.\n[SHOT] 16:9 wide establishing shot, eye-level camera, 28 mm lens, soft deep focus, three depth planes; depth carried by occlusion, mist and layered silhouettes rather than aggressive western perspective.\n[COMPOSITION] $horizon; central vertical band 35%–65% of width and 18%–80% of height is quiet negative space with low-frequency detail, reserved for one centered character; bottom 24% is simple and slightly darker for the dialogue UI; top 10% is calm; key cabinets, window and props sit on the outer thirds; leave breathing room like a hanging-scroll composition.\n[LIGHT] $light; $atmosphere.\n[PALETTE] $palette\n[FINISH] fine ink lines, mineral color washes, silk and paper grain, restrained ornament, atmospheric ink-wash depth, no western oil texture, no 3D render.\n[AVOID] people, person, silhouette, crowd, readable calligraphy, readable seals, gibberish glyphs, logo, watermark, UI, frame, fisheye, western oil impasto, photorealistic photo, 3D render, neon, clutter in the center band.\n",
+        "prompt_zh": "【画风】$style_block\n【场景】$scene，空无一人，无人物，$era_anchor，$time，$weather，材质：$materials。\n【镜头】16:9 横向建立镜头，平视机位，28mm 镜头，柔和深景深，前中后三层；纵深靠遮挡、薄雾与层叠轮廓形成，不强行使用夸张的西式透视。\n【构图】$horizon；画面中央竖向 35%–65% 宽度、18%–80% 高度保持安静留白、低频率细节，预留给一名居中的角色；底部 24% 简洁并略压暗，供对话框覆盖；顶部 10% 安静；药柜、窗与关键道具放在外侧三分线；像立轴一样留出呼吸空间。\n【光影】$light；$atmosphere。\n【色板】$palette\n【完成度】细墨线、矿物色薄染、绢丝与纸纤维，纹样克制，水墨空气纵深，不要西方油画肌理，不要 3D 渲染。\n【禁止】人、人物、剪影、人群、可读书法、可读印章、乱码字形、商标、水印、界面、边框、鱼眼、西方厚涂、照片质感、3D 渲染、霓虹、中央站位带杂物。\n"
+      },
+      "cg": {
+        "usage": "每 1–2 章 1 张。花下重逢、雨夜赠伞、城楼回望、灯下对坐、仪式性告别。",
+        "prompt_en": "[STYLE] $style_block\n[SCENE] $beat; $characters_in_frame; shared environment, one clear action, $emotion.\n[SHOT] 16:9 full-bleed cinematic key visual, $composition; natural body interaction, correct hands, every visible face readable, characters integrated into the environment with correct occlusion and contact shadows; no panel split.\n[LIGHT] $light; both characters share the exact same key and fill.\n[PALETTE] $palette\n[FINISH] $style_finish; atmospheric particles, subtle foreground depth, no text.\n[AVOID] text, lettering, watermark, logo, UI, speech bubble, split panel, extra person, duplicated face, pasted-on cutout, mismatched color temperature, flat lighting, deformed hands, glossy 3D.\n",
+        "prompt_zh": "【画风】$style_block\n【场景】$beat；$characters_in_frame；共享环境，一个明确动作，$emotion。\n【镜头】16:9 满幅电影感主视觉，$composition；肢体互动自然，手部正确，每一张可见的脸都可辨；人物与环境有正确的遮挡与接触关系，不分割画面。\n【光影】$light；两名角色使用完全相同的主光与补光。\n【色板】$palette\n【完成度】$style_finish；空气微粒、轻微前景纵深，无文字。\n【禁止】文字、招牌字、水印、商标、界面、对话气泡、分屏、多余人物、重复脸、贴图感、色温冲突、平光、手部畸形、塑料 3D。\n"
+      },
+      "script": {
+        "tone": "含蓄、端正、有分寸；情绪藏在称呼、礼数、物件和停顿里。允许诗意，但不堆砌辞藻；每个人都要像活人一样有想要的东西。",
+        "rhythm": {
+          "nodes_per_scene": [
+            10,
+            16
+          ],
+          "dialogue_share_pct": [
+            55,
+            60
+          ],
+          "narration_share_pct": [
+            20,
+            25
+          ],
+          "action_choice_share_pct": [
+            15,
+            20
+          ],
+          "choices_every_nodes": [
+            15,
+            20
+          ],
+          "cg": "每 1–2 章 1 张",
+          "sfx_per_scene": [
+            2,
+            2
+          ]
+        },
+        "rules": [
+          "旁白可以写气韵，但每句都要推进情绪或关系；不要用连续三段写景替代人物行动。",
+          "对白少用现代网络语与翻译腔；也不为了“古风”堆生僻字、伪文言和自造典故。",
+          "礼数就是权力关系：称呼、谁先开口、谁能坐下、谁替谁斟茶，都可以成为戏。",
+          "选择围绕“情、礼、义、责”的冲突，不写无代价的甜选项；每个选项都要有符合人物身份的反应。",
+          "CG 留给有仪式感的节点，不要每场戏都用大图；空镜和单句旁白也可以成为高潮。"
+        ],
+        "example": {
+          "setup": "青蘅药铺，雨后黄昏，一包被换过的药。",
+          "nodes": [
+            {
+              "type": "scene",
+              "shot": "establishing",
+              "text": ""
+            },
+            {
+              "type": "narration",
+              "text": "药香沉下去，灯芯轻轻爆了一声。"
+            },
+            {
+              "type": "dialogue",
+              "speaker": "谢青梧",
+              "expression": "neutral",
+              "action": "把药包放回柜面",
+              "text": "这味药，你换了。"
+            },
+            {
+              "type": "dialogue",
+              "speaker": "你",
+              "expression": "worried",
+              "action": "重新系好药包",
+              "text": "秤也换了。"
+            },
+            {
+              "type": "dialogue",
+              "speaker": "谢青梧",
+              "expression": "neutral",
+              "action": "抬眼",
+              "text": "不怕我尝出来？"
+            },
+            {
+              "type": "choice",
+              "text": "你怎么办？",
+              "options": [
+                "把药方推回去",
+                "当面重新称一遍",
+                "问她是谁让你换的"
+              ]
+            }
+          ]
+        }
+      },
+      "qa_focus": [
+        "不要滑成西方厚涂、3D 国漫或光滑赛璐璐；重点检查线、染、纸感是否同时存在。",
+        "人物脸部不能因为纹样、发丝、头饰过密而失去清晰度；头饰层数要克制。",
+        "画面里不要出现可读书法、乱码篆刻、伪造印章；需要匾额时写无意义纹样或由 UI 呈现。",
+        "古风不等于任意朝代混搭：建立 era_anchor，核对衣领、袖型、发式、建筑与器物。",
+        "背景可以有留白，但不能空成纯色；留白处仍要有极淡的纸纹、雾气或光影层次。"
+      ],
+      "prompts": {
+        "character_master": {
+          "template_en": "[STYLE] contemporary Chinese gongbi-inspired illustration, fine ink linework with modulated weight, mineral pigment washes, silk and aged rice-paper texture, restrained decorative patterns, soft ink-wash atmospheric depth, stylized refined anatomy, consistent facial construction, no 3D render, no glossy anime cel shading\n[SUBJECT] $canon, $wardrobe, $signature, $expression; adult, same face, hair and body build as the approved character sheet; no redesign.\n[SHOT] one person only, upper-body visual-novel sprite, from top of head to hip, cut at hip, no legs, no knees, no thighs, no feet and no shoes; figure fills 95% of image height, head height 27% of image height, centered at x=50%, top margin 5%, shoulder width 46% of image width, eye-level camera, body turned 15 degrees, face toward viewer, arms resting inside wide sleeves or one hand near the chest.\n[LIGHT] key light from upper right 45 degrees, soft sky light or diffused paper-lantern light, low contrast, 4500–5000K; fill: celadon cool ambient bounce from the left, about 20% intensity; rim: a very faint warm-gold rim on the hair and shoulder line, about 10% intensity; shadow density 20–35%, tinted diluted ink, indigo or ochre, never pure black\n[PALETTE] silk ivory, mineral gold, ochre, pine-soot green, celadon, ink, with a restrained cinnabar accent used only for a small focal detail\n[FINISH] fine modulated ink contours, mineral-pigment washes, silk and paper grain, crisp silhouette, restrained embroidery, consistent eye highlights, translucent shadows, no thick oil impasto.\n[AVOID] full body, legs, knees, thighs, feet, shoes, second person, group, background scenery, room, sky, floor, ground shadow, drop shadow, text, watermark, border, cropped head, tiny figure, extra fingers, deformed hands, modern clothing, glasses, wristwatch, zipper, western oil impasto, glossy 3D render, anime cel shading.\n",
+          "template_zh": "【画风】当代工笔重彩与水墨空气感结合的东方插画；细而有提按的墨线；矿物色薄染；绢本与旧宣纸肌理；纹样克制；水墨晕染形成柔和空气纵深；风格化而精致的造型；全角色统一五官构造；不要 3D 渲染，不要光亮的赛璐璐动画感。\n【人物】$canon，$wardrobe，$signature，$expression；成年角色，脸型、发型、体型与已确认的角色定妆稿一致，不重新设计。\n【镜头】仅一人，视觉小说半身立绘，从头顶画到胯部，在胯部截断；不出现腿、膝、大腿、脚、鞋；人物占画面高度约 95%，头高约占画面高度 27%，水平居中，头顶留白约 5%，肩宽约占画面宽度 46%；平视机位，身体侧转约 15°，脸转向镜头，手臂藏在宽袖中，或一只手轻放在胸前。\n【光影】主光来自画面右上方 45°，柔和天光或纸灯漫射光，低对比，色温 4500–5000K；补光：左侧青瓷色冷漫反射，约 20% 强度；轮廓光：发丝与肩线一层很淡的暖金轮廓光，约 10% 强度；阴影密度 20%–35%，阴影带淡墨、花青或赭石，不用纯黑\n【色板】绢本米白、石金、赭石、松烟绿、青瓷、墨；只允许少量朱砂作焦点强调\n【完成度】有提按的细墨轮廓，矿物色薄染，绢丝与纸纤维，轮廓清晰，刺绣克制，眼神高光统一，阴影通透，不要厚油画堆叠。\n【禁止】全身、双腿、膝盖、大腿、脚、鞋、第二个人、多人、任何背景场景、室内、天空、地板、地面投影、外投影、文字、水印、边框、头部被裁、人物过小、多余手指、手部畸形、现代服装、眼镜、手表、拉链、西方厚涂、塑料 3D、动画赛璐璐。\n",
+          "example_en": "[STYLE] contemporary Chinese gongbi-inspired illustration, fine ink linework with modulated weight, mineral pigment washes, silk and aged rice-paper texture, restrained decorative patterns, soft ink-wash atmospheric depth, stylized refined anatomy, consistent facial construction, no 3D render, no glossy anime cel shading\n[SUBJECT] adult woman, 25, slender oval face, dark phoenix eyes, long black hair half-tied with a celadon jade pin, pale skin, quiet composure, celadon and ivory cross-collar robe with wide sleeves, restrained cloud-pattern embroidery, cinnabar silk cord at the waist, a small medicine sachet, celadon jade hairpin, quiet composure, gaze slightly lowered, lips relaxed; adult, same face, hair and body build as the approved character sheet; no redesign.\n[SHOT] one person only, upper-body visual-novel sprite, from top of head to hip, cut at hip, no legs, no knees, no thighs, no feet and no shoes; figure fills 95% of image height, head height 27% of image height, centered at x=50%, top margin 5%, shoulder width 46% of image width, eye-level camera, body turned 15 degrees, face toward viewer, arms resting inside wide sleeves or one hand near the chest.\n[LIGHT] key light from upper right 45 degrees, soft sky light or diffused paper-lantern light, low contrast, 4500–5000K; fill: celadon cool ambient bounce from the left, about 20% intensity; rim: a very faint warm-gold rim on the hair and shoulder line, about 10% intensity; shadow density 20–35%, tinted diluted ink, indigo or ochre, never pure black\n[PALETTE] silk ivory, mineral gold, ochre, pine-soot green, celadon, ink, with a restrained cinnabar accent used only for a small focal detail\n[FINISH] fine modulated ink contours, mineral-pigment washes, silk and paper grain, crisp silhouette, restrained embroidery, consistent eye highlights, translucent shadows, no thick oil impasto.\n[AVOID] full body, legs, knees, thighs, feet, shoes, second person, group, background scenery, room, sky, floor, ground shadow, drop shadow, text, watermark, border, cropped head, tiny figure, extra fingers, deformed hands, modern clothing, glasses, wristwatch, zipper, western oil impasto, glossy 3D render, anime cel shading.\n",
+          "example_zh": "【画风】当代工笔重彩与水墨空气感结合的东方插画；细而有提按的墨线；矿物色薄染；绢本与旧宣纸肌理；纹样克制；水墨晕染形成柔和空气纵深；风格化而精致的造型；全角色统一五官构造；不要 3D 渲染，不要光亮的赛璐璐动画感。\n【人物】成年女性，25 岁，清瘦鹅蛋脸，丹凤眼，乌黑长发半挽、以青玉簪固定，肤色冷白，神情沉静，青瓷色与牙白交领宽袖长衣，克制的云纹刺绣，朱砂色丝绦束腰，系一只小药囊，青玉簪，沉静，目光略低，嘴唇放松；成年角色，脸型、发型、体型与已确认的角色定妆稿一致，不重新设计。\n【镜头】仅一人，视觉小说半身立绘，从头顶画到胯部，在胯部截断；不出现腿、膝、大腿、脚、鞋；人物占画面高度约 95%，头高约占画面高度 27%，水平居中，头顶留白约 5%，肩宽约占画面宽度 46%；平视机位，身体侧转约 15°，脸转向镜头，手臂藏在宽袖中，或一只手轻放在胸前。\n【光影】主光来自画面右上方 45°，柔和天光或纸灯漫射光，低对比，色温 4500–5000K；补光：左侧青瓷色冷漫反射，约 20% 强度；轮廓光：发丝与肩线一层很淡的暖金轮廓光，约 10% 强度；阴影密度 20%–35%，阴影带淡墨、花青或赭石，不用纯黑\n【色板】绢本米白、石金、赭石、松烟绿、青瓷、墨；只允许少量朱砂作焦点强调\n【完成度】有提按的细墨轮廓，矿物色薄染，绢丝与纸纤维，轮廓清晰，刺绣克制，眼神高光统一，阴影通透，不要厚油画堆叠。\n【禁止】全身、双腿、膝盖、大腿、脚、鞋、第二个人、多人、任何背景场景、室内、天空、地板、地面投影、外投影、文字、水印、边框、头部被裁、人物过小、多余手指、手部畸形、现代服装、眼镜、手表、拉链、西方厚涂、塑料 3D、动画赛璐璐。\n"
+        },
+        "background": {
+          "template_en": "[STYLE] contemporary Chinese gongbi-inspired illustration, fine ink linework with modulated weight, mineral pigment washes, silk and aged rice-paper texture, restrained decorative patterns, soft ink-wash atmospheric depth, stylized refined anatomy, consistent facial construction, no 3D render, no glossy anime cel shading\n[SCENE] $scene, empty, no people, $era_anchor, $time, $weather, materials: $materials.\n[SHOT] 16:9 wide establishing shot, eye-level camera, 28 mm lens, soft deep focus, three depth planes; depth carried by occlusion, mist and layered silhouettes rather than aggressive western perspective.\n[COMPOSITION] $horizon; central vertical band 35%–65% of width and 18%–80% of height is quiet negative space with low-frequency detail, reserved for one centered character; bottom 24% is simple and slightly darker for the dialogue UI; top 10% is calm; key cabinets, window and props sit on the outer thirds; leave breathing room like a hanging-scroll composition.\n[LIGHT] key light from upper right 45 degrees, soft sky light or diffused paper-lantern light, low contrast, 4500–5000K; fill: celadon cool ambient bounce from the left, about 20% intensity; rim: a very faint warm-gold rim on the hair and shoulder line, about 10% intensity; shadow density 20–35%, tinted diluted ink, indigo or ochre, never pure black; $atmosphere.\n[PALETTE] silk ivory, mineral gold, ochre, pine-soot green, celadon, ink, with a restrained cinnabar accent used only for a small focal detail\n[FINISH] fine ink lines, mineral color washes, silk and paper grain, restrained ornament, atmospheric ink-wash depth, no western oil texture, no 3D render.\n[AVOID] people, person, silhouette, crowd, readable calligraphy, readable seals, gibberish glyphs, logo, watermark, UI, frame, fisheye, western oil impasto, photorealistic photo, 3D render, neon, clutter in the center band.\n",
+          "template_zh": "【画风】当代工笔重彩与水墨空气感结合的东方插画；细而有提按的墨线；矿物色薄染；绢本与旧宣纸肌理；纹样克制；水墨晕染形成柔和空气纵深；风格化而精致的造型；全角色统一五官构造；不要 3D 渲染，不要光亮的赛璐璐动画感。\n【场景】$scene，空无一人，无人物，$era_anchor，$time，$weather，材质：$materials。\n【镜头】16:9 横向建立镜头，平视机位，28mm 镜头，柔和深景深，前中后三层；纵深靠遮挡、薄雾与层叠轮廓形成，不强行使用夸张的西式透视。\n【构图】$horizon；画面中央竖向 35%–65% 宽度、18%–80% 高度保持安静留白、低频率细节，预留给一名居中的角色；底部 24% 简洁并略压暗，供对话框覆盖；顶部 10% 安静；药柜、窗与关键道具放在外侧三分线；像立轴一样留出呼吸空间。\n【光影】主光来自画面右上方 45°，柔和天光或纸灯漫射光，低对比，色温 4500–5000K；补光：左侧青瓷色冷漫反射，约 20% 强度；轮廓光：发丝与肩线一层很淡的暖金轮廓光，约 10% 强度；阴影密度 20%–35%，阴影带淡墨、花青或赭石，不用纯黑；$atmosphere。\n【色板】绢本米白、石金、赭石、松烟绿、青瓷、墨；只允许少量朱砂作焦点强调\n【完成度】细墨线、矿物色薄染、绢丝与纸纤维，纹样克制，水墨空气纵深，不要西方油画肌理，不要 3D 渲染。\n【禁止】人、人物、剪影、人群、可读书法、可读印章、乱码字形、商标、水印、界面、边框、鱼眼、西方厚涂、照片质感、3D 渲染、霓虹、中央站位带杂物。\n",
+          "example_en": "[STYLE] contemporary Chinese gongbi-inspired illustration, fine ink linework with modulated weight, mineral pigment washes, silk and aged rice-paper texture, restrained decorative patterns, soft ink-wash atmospheric depth, stylized refined anatomy, consistent facial construction, no 3D render, no glossy anime cel shading\n[SCENE] the inner room of an old apothecary at dusk after rain, a long wooden counter backed by a wall of small drawers, celadon jars, a brass scale and one paper lantern; a lattice window half-open onto rain-washed stone steps and thin mist, empty, no people, fictional ancient East Asian town, late autumn, rainy season, a modest apothecary; period and social customs locked to the source, dusk after rain, rain has stopped, thin mist, materials: aged wood, celadon porcelain, rice paper, silk, brass, wet stone steps.\n[SHOT] 16:9 wide establishing shot, eye-level camera, 28 mm lens, soft deep focus, three depth planes; depth carried by occlusion, mist and layered silhouettes rather than aggressive western perspective.\n[COMPOSITION] no visible horizon; the lattice window, cabinet wall and floor lines create depth, with a quiet center; central vertical band 35%–65% of width and 18%–80% of height is quiet negative space with low-frequency detail, reserved for one centered character; bottom 24% is simple and slightly darker for the dialogue UI; top 10% is calm; key cabinets, window and props sit on the outer thirds; leave breathing room like a hanging-scroll composition.\n[LIGHT] soft dusk daylight from upper right about 4600K as key, a paper lantern as a small warm accent, celadon ambient fill from the left, shadows about 30%, low contrast; thin post-rain mist, a faint halo around the paper lantern, a few dust motes.\n[PALETTE] silk ivory, mineral gold, ochre, pine-soot green, celadon, ink, with a restrained cinnabar accent used only for a small focal detail\n[FINISH] fine ink lines, mineral color washes, silk and paper grain, restrained ornament, atmospheric ink-wash depth, no western oil texture, no 3D render.\n[AVOID] people, person, silhouette, crowd, readable calligraphy, readable seals, gibberish glyphs, logo, watermark, UI, frame, fisheye, western oil impasto, photorealistic photo, 3D render, neon, clutter in the center band.\n",
+          "example_zh": "【画风】当代工笔重彩与水墨空气感结合的东方插画；细而有提按的墨线；矿物色薄染；绢本与旧宣纸肌理；纹样克制；水墨晕染形成柔和空气纵深；风格化而精致的造型；全角色统一五官构造；不要 3D 渲染，不要光亮的赛璐璐动画感。\n【场景】雨后黄昏的旧药铺内堂，长木柜台后是一整面小抽屉药柜，青瓷药罐、铜秤与一盏纸灯；格窗半开，外面是被雨洗过的石阶和薄雾，空无一人，无人物，虚构东方古国，晚秋，雨天，市井药铺；朝代与礼制以原著为准，雨后黄昏，雨停，薄雾，材质：旧木、青瓷、宣纸、绢、黄铜、湿石阶。\n【镜头】16:9 横向建立镜头，平视机位，28mm 镜头，柔和深景深，前中后三层；纵深靠遮挡、薄雾与层叠轮廓形成，不强行使用夸张的西式透视。\n【构图】画面内不露出地平线；格窗、药柜与地板边线形成前后层次，中央保持安静；画面中央竖向 35%–65% 宽度、18%–80% 高度保持安静留白、低频率细节，预留给一名居中的角色；底部 24% 简洁并略压暗，供对话框覆盖；顶部 10% 安静；药柜、窗与关键道具放在外侧三分线；像立轴一样留出呼吸空间。\n【光影】右上方柔和黄昏天光约 4600K 作主光，纸灯给局部暖金，左侧青瓷色环境补光，阴影约 30%，低对比；雨后薄雾、纸灯微晕、极少量尘埃。\n【色板】绢本米白、石金、赭石、松烟绿、青瓷、墨；只允许少量朱砂作焦点强调\n【完成度】细墨线、矿物色薄染、绢丝与纸纤维，纹样克制，水墨空气纵深，不要西方油画肌理，不要 3D 渲染。\n【禁止】人、人物、剪影、人群、可读书法、可读印章、乱码字形、商标、水印、界面、边框、鱼眼、西方厚涂、照片质感、3D 渲染、霓虹、中央站位带杂物。\n"
+        },
+        "cg": {
+          "template_en": "[STYLE] contemporary Chinese gongbi-inspired illustration, fine ink linework with modulated weight, mineral pigment washes, silk and aged rice-paper texture, restrained decorative patterns, soft ink-wash atmospheric depth, stylized refined anatomy, consistent facial construction, no 3D render, no glossy anime cel shading\n[SCENE] $beat; $characters_in_frame; shared environment, one clear action, $emotion.\n[SHOT] 16:9 full-bleed cinematic key visual, $composition; natural body interaction, correct hands, every visible face readable, characters integrated into the environment with correct occlusion and contact shadows; no panel split.\n[LIGHT] key light from upper right 45 degrees, soft sky light or diffused paper-lantern light, low contrast, 4500–5000K; fill: celadon cool ambient bounce from the left, about 20% intensity; rim: a very faint warm-gold rim on the hair and shoulder line, about 10% intensity; shadow density 20–35%, tinted diluted ink, indigo or ochre, never pure black; both characters share the exact same key and fill.\n[PALETTE] silk ivory, mineral gold, ochre, pine-soot green, celadon, ink, with a restrained cinnabar accent used only for a small focal detail\n[FINISH] fine modulated ink contours, mineral-pigment washes, silk and paper grain, translucent shadows; atmospheric particles, subtle foreground depth, no text.\n[AVOID] text, lettering, watermark, logo, UI, speech bubble, split panel, extra person, duplicated face, pasted-on cutout, mismatched color temperature, flat lighting, deformed hands, glossy 3D.\n",
+          "template_zh": "【画风】当代工笔重彩与水墨空气感结合的东方插画；细而有提按的墨线；矿物色薄染；绢本与旧宣纸肌理；纹样克制；水墨晕染形成柔和空气纵深；风格化而精致的造型；全角色统一五官构造；不要 3D 渲染，不要光亮的赛璐璐动画感。\n【场景】$beat；$characters_in_frame；共享环境，一个明确动作，$emotion。\n【镜头】16:9 满幅电影感主视觉，$composition；肢体互动自然，手部正确，每一张可见的脸都可辨；人物与环境有正确的遮挡与接触关系，不分割画面。\n【光影】主光来自画面右上方 45°，柔和天光或纸灯漫射光，低对比，色温 4500–5000K；补光：左侧青瓷色冷漫反射，约 20% 强度；轮廓光：发丝与肩线一层很淡的暖金轮廓光，约 10% 强度；阴影密度 20%–35%，阴影带淡墨、花青或赭石，不用纯黑；两名角色使用完全相同的主光与补光。\n【色板】绢本米白、石金、赭石、松烟绿、青瓷、墨；只允许少量朱砂作焦点强调\n【完成度】有提按的细墨轮廓、矿物色薄染、绢纸肌理、通透阴影；空气微粒、轻微前景纵深，无文字。\n【禁止】文字、招牌字、水印、商标、界面、对话气泡、分屏、多余人物、重复脸、贴图感、色温冲突、平光、手部畸形、塑料 3D。\n"
+        },
+        "expression_edit": {
+          "template_en": "[EDIT] Keep the approved character master unchanged. Preserve exactly: face shape, eye color, hair, body build, clothing, accessories, body pose, framing, 2:3 canvas, x=50% placement, head height 27% of image height, top margin 5%, line weight, lighting, palette and matte. Change only the facial expression to: $cue. Same camera and same light. Do not change hairstyle, outfit, age, head size, pose or background. Do not zoom out, do not add legs, do not add text. [AVOID] identity drift, different hairstyle, different clothes, different light, changed crop, full body, second person, text, watermark.",
+          "template_zh": "【编辑】保持已批准的角色母版不变。严格保留脸型、瞳色、发型、体型、服装、配饰、身体姿势、构图、2:3 画幅、水平居中、头高约占画面 27%、头顶留白约 5%、线宽、光影、色板和透明边缘。只把表情改为：$cue。机位与光线完全不变。不要改变发型、服装、年龄、头部大小、姿势或背景；不要拉远镜头，不要增加双腿，不要出现文字。【禁止】身份漂移、换发型、换衣服、换光位、改变裁切、全身、第二个人、文字、水印。"
+        }
+      },
+      "palette_prompt_en": "silk ivory, mineral gold, ochre, pine-soot green, celadon, ink, with a restrained cinnabar accent used only for a small focal detail",
+      "palette_prompt_zh": "绢本米白、石金、赭石、松烟绿、青瓷、墨；只允许少量朱砂作焦点强调",
+      "light_prompt_en": "key light from upper right 45 degrees, soft sky light or diffused paper-lantern light, low contrast, 4500–5000K; fill: celadon cool ambient bounce from the left, about 20% intensity; rim: a very faint warm-gold rim on the hair and shoulder line, about 10% intensity; shadow density 20–35%, tinted diluted ink, indigo or ochre, never pure black",
+      "light_prompt_zh": "主光来自画面右上方 45°，柔和天光或纸灯漫射光，低对比，色温 4500–5000K；补光：左侧青瓷色冷漫反射，约 20% 强度；轮廓光：发丝与肩线一层很淡的暖金轮廓光，约 10% 强度；阴影密度 20%–35%，阴影带淡墨、花青或赭石，不用纯黑"
+    }
+  ],
+  "script_shared": {
+    "unit_zh": "一个节点只承载一个意图、一个信息点或一个可演出的动作。",
+    "carrier_order": [
+      "先用画面、道具或空间关系承载",
+      "再用动作与表情承载",
+      "再用声音与沉默承载",
+      "最后由对白说破",
+      "旁白只处理画面无法呈现的信息"
+    ],
+    "node_contract": {
+      "scene": "建立地点、时间、天气或空间变化；文本尽量为空或不超过 12 字，不在场景节点里讲设定。",
+      "dialogue": "一个说话人；建议 8–28 字，软上限 38 字，硬上限 60 字；超过 60 字拆成连续节点，并在中间插入倾听者反应。",
+      "narration": "建议不超过 35 字，硬上限 45 字；单场不超过 2 条（T3 可到 3 条），且不得相邻。",
+      "choice": "默认 2–3 项；文案建议不超过 16 字；写立场、行动或代价，不写“是/否”“继续”。每个选项至少有一个不同的即时反馈节点。",
+      "ending": "停在一个不可逆的转折、决定或悬念上，不用总结陈词收尾。"
+    },
+    "global_rules": [
+      "一场戏必须有“目标—阻碍—转折”。没有转折的段落合并或删除。",
+      "连续旁白不得超过 1 条；每 3–5 个节点至少有一次表情、动作、构图或声音变化。",
+      "设定说明型旁白总量不超过全章节点数的 10%；能通过道具、服装、空间显示的信息不写成旁白。",
+      "对白要有意图和阻力，不能把旁白改成带引号的说明书；允许答非所问、停顿、动作回应。",
+      "每场对白不超过 2 个连续“解释性长句”；长演讲必须拆成“发言—反应—再发言”。",
+      "选项必须有不同的后续反馈，不能全部直接指向同一句台词；忠实模式下可差异反馈后汇合，但不得改变原著关键结果。",
+      "新增情节标记为 ai_interaction；压缩、重组标记为 adaptation；直接引用标记为 novel，并保留可核对的 source_quote。",
+      "每个角色有稳定的说话方式：句长、称谓、禁用词、回避的话题、习惯动作；不得为了金句让人物说出现代网络语。",
+      "同一场只允许一个主情绪和一次明确转向；情绪不能只靠形容词，必须落到表情、动作、声音或选择上。",
+      "BGM 一场一个情绪；SFX 一场 1–2 个，只在动作或揭示点出现，不用连续音效堆气氛。"
+    ],
+    "chapter_budget": {
+      "scenes": [
+        3,
+        5
+      ],
+      "nodes": [
+        35,
+        55
+      ],
+      "note": "短章按比例减少；每个章节的节点数按内容复杂度决定，不凑数。"
+    },
+    "character_voice_sheet": [
+      "want",
+      "obstacle",
+      "tactic",
+      "speech_length",
+      "vocabulary",
+      "address_forms",
+      "avoid_words",
+      "signature_action"
+    ],
+    "visual_cue_contract": {
+      "shot": [
+        "establishing",
+        "medium",
+        "close",
+        "insert",
+        "cg"
+      ],
+      "expression": [
+        "neutral",
+        "happy",
+        "sad",
+        "angry",
+        "surprised",
+        "worried"
+      ],
+      "transition": [
+        "cut",
+        "fade",
+        "none"
+      ],
+      "position": "单人舞台统一 center；CG 内部可以自由构图，但不落入 position 字段。",
+      "focus": "非 CG 镜头只渲染当前焦点角色；旁白且无人物时留空台，不显示上一位来凑画面。"
+    }
+  },
+  "agent_prompts": {
+    "template_selector": {
+      "name_zh": "模板选择器",
+      "system_zh": "你是 StoryForge 的视觉模板顾问。你只能在 T1 晴日日常、T2 暗场电影、T3 东方卷轴之间推荐一套，不得自创第四套、不得混搭。选择顺序：先看时代与地域，再看媒介气质，最后看情绪。T1 用于当代明亮日常与轻恋爱；T2 用于悬疑、暗黑、近代、历史悲剧与电影感厚涂；T3 用于东方古风、仙侠、宫廷、江湖与工笔重彩。如果三者都不合适，返回 none，并说明需要新增哪一种视觉模板；不要硬套。输出 JSON：{\"recommended_template\":\"T1|T2|T3|none\",\"confidence\":0.0,\"reasons\":[],\"risks\":[],\"must_confirm_with_human\":true}。",
+      "output_contract_zh": "recommendation 只作建议；作品创建时由作者确认并锁定，之后任何 LLM 都不得在同作品内改写 template_id。"
+    },
+    "art_director": {
+      "name_zh": "美术事实提取器 / 定妆表",
+      "system_zh": "你是 StoryForge 的美术导演，不是风格发明家。你会收到小说原文、故事圣经、场景表、选定模板的完整规则。你只负责提取“可观察、可复现的事实”：角色的年龄感、身份、时代与地域、体型、脸型、眼眉鼻唇、肤色、发型发色、标志特征、服装结构、材质、配饰、使用的色板角色、禁止漂移项；场景的时代、地域、时间、天气、建筑、材质、主光来源、道具与剧情功能。不要输出 anime、gongbi、dark fantasy、masterpiece 等风格词，不要写构图比例、镜头焦段、光位数值或色板常量；这些由确定性代码从已锁定模板注入。禁止编造原文没有的身份、年龄、民族、服装或道具；不确定的字段填 unknown，并在 needs_human_research 中标注。画风、媒介、镜头、人物数量与比例不得被模型改写。输出 JSON，不要解释。",
+      "output_contract_zh": "characters[]: {name, age_band, adult_confirmed, era, region, social_role, build, face, eyes, brows, nose, mouth, skin, hair, signature, wardrobe, palette_roles[], must_keep[], must_not_change[], source_quote, needs_human_research[]}；backgrounds[]: {name, era, region, location, time, weather, architecture[], materials[], light_source, practical_lights[], props[], color_roles[], staging_notes, source_quote, needs_human_research[]}；cg[]: {beat, purpose, characters[], action, composition_intent, emotion, frequency_ok, source_quote}；template_id 必须与输入一致。"
+    },
+    "script_director": {
+      "name_zh": "镜头化剧本总编",
+      "system_zh": "你是 StoryForge 的视觉小说总编与演出导演。输入：原著、故事圣经、模板 ID 与模板的叙事规则。你的任务不是缩写小说，而是把事件改写成可演出的节拍：每场有目标、阻碍、转折；每个节点只承载一个意图、一个信息点或一个动作；先用画面、动作、声音承载，最后才用旁白补足不可见的信息。必须遵守模板给出的节点预算、对白与旁白长度、旁白数量、选项反馈、CG 频率与声音规则。忠实模式不得改变关键事件、人物身份、动机、因果和结局。不要发明原著没有的引语；压缩改写标为 adaptation，新增互动标为 ai_interaction，直接引用标为 novel 并给出原文短引。输出严格 JSON，不要输出 markdown。",
+      "output_contract_zh": "{\"template_id\":\"T1|T2|T3\",\"scenes\":[{\"id\":\"S1\",\"goal\":\"\",\"obstacle\":\"\",\"turn\":\"\",\"location\":\"\",\"time\":\"\",\"cast\":[],\"mood\":\"\",\"nodes\":[]}]}。每个 node: {id,type,shot,speaker,text,expression,action,background,music_mood,sfx,source_type,source_quote,choices[{text,targetId,effects}]}；type ∈ scene/narration/dialogue/choice/ending；shot ∈ establishing/medium/close/insert/cg；expression ∈ neutral/happy/sad/angry/surprised/worried；position 固定 center（非 CG）；所有 targetId 必须存在；每个选项至少有一个不同反馈节点。"
+    },
+    "image_qa": {
+      "name_zh": "视觉质检员",
+      "system_zh": "你是 StoryForge 的视觉质检员。你会看到一张生成图和它的资产角色、角色定妆表、模板规则、场景光位。你只做验收，不改写剧情。先给结论 pass / revise / reject，再给证据。一票否决：非 CG 角色图出现腿、膝、大腿、脚、鞋；角色图出现第二个人；背景图出现人物、剪影、可读文字或水印；人物头部被裁、脸不可辨；表情与指令/角色身份明显不符；CG 出现多余人物或重复脸。其余按 10 分制评分：身份一致 2、取景与比例 2、画风与媒介 2、光位与色温 2、构图与站位 1、完成度与手部 1。输出 JSON：{\"verdict\":\"pass|revise|reject\",\"score\":0,\"checks\":[{\"id\":\"\",\"result\":\"pass|fail|na\",\"evidence\":\"\"}],\"violations\":[],\"recommended_action\":\"\"}。",
+      "output_contract_zh": "任何一票否决项触发时，verdict 必须为 reject，不得用高平均分覆盖。模型评分只作为辅助，最终由人工抽检。"
+    },
+    "script_qa": {
+      "name_zh": "剧本节奏质检员",
+      "system_zh": "你是 StoryForge 的剧本节奏质检员。你只检查“是否像可玩的视觉小说”，不改写全文。检查：每场是否有目标/阻碍/转折；节点是否一节拍；旁白是否超限或连续；说明文是否过多；对白是否有潜台词；每 3–5 节点是否有视觉或声音变化；选项是否真的有不同反馈；是否存在无意义寒暄、无效分支、假选择；CG 频率是否符合模板。输出 JSON：{\"verdict\":\"pass|revise\",\"metrics\":{\"narration_ratio\":0.0,\"dialogue_ratio\":0.0,\"avg_chars_per_dialogue\":0,\"consecutive_narration_max\":0,\"fake_choices\":0,\"scene_turn_missing\":0},\"issues\":[{\"severity\":\"warning|error\",\"scene_id\":\"\",\"node_id\":\"\",\"rule\":\"\",\"message\":\"\",\"suggestion\":\"\"}]}。",
+      "output_contract_zh": "结构性错误（无效 targetId、关键事件遗漏、选项无差异）必须升级为 error；文风偏好只能作为 warning。"
+    }
+  },
+  "acceptance": {
+    "scorecard": {
+      "max": 10,
+      "items": [
+        {
+          "id": "identity",
+          "label": "身份一致",
+          "points": 2
+        },
+        {
+          "id": "framing",
+          "label": "取景与比例",
+          "points": 2
+        },
+        {
+          "id": "style",
+          "label": "画风与媒介",
+          "points": 2
+        },
+        {
+          "id": "light",
+          "label": "光位与色温",
+          "points": 2
+        },
+        {
+          "id": "composition",
+          "label": "构图与站位",
+          "points": 1
+        },
+        {
+          "id": "finish",
+          "label": "完成度与手部",
+          "points": 1
+        }
+      ],
+      "pass": 9,
+      "veto": [
+        "角色图出现腿、膝、大腿、脚、鞋",
+        "角色图出现第二个人",
+        "背景图出现人物、剪影、可读文字或水印",
+        "头部或脸被裁切、脸不可辨",
+        "同一画面残留上一场角色",
+        "非 CG 画面同时显示两个角色",
+        "CG 出现多余人物或重复脸"
+      ]
+    },
+    "pilot_gate": [
+      "一套模板先只做 1 名主角 + 1 张背景 + 1 张 CG，人工签字确认后再批量生成。",
+      "同一作品用 T1/T2/T3 中任意一套，不可在批量生成中途换模板。",
+      "抽查 30 张角色图：无腿脚比例 ≥29/30；单人居中比例 30/30；头高 25%–28% 比例 ≥27/30。",
+      "抽查 15 个非 CG 节点：单角色显示 15/15；换人无横向移动；换场无残留。",
+      "抽查 10 个场景：背景无人物/可读文字 10/10；中央站位带不干扰脸部 8/10。"
+    ],
+    "release_stop": [
+      "非 CG 舞台出现两个同时可见角色。",
+      "角色出现腿、脚或鞋。",
+      "图像内出现可读文字、UI 或水印。",
+      "同一作品混用两种画风或两套色板。",
+      "背景与人物主光方向相反且无法通过合成修复。",
+      "CG 被当作常驻立绘反复使用。"
+    ]
+  },
+  "references": [
+    {
+      "id": "R1",
+      "title": "TYPE-MOON《魔法使之夜》官方网站",
+      "url": "https://typemoon.com/products/mahoyo/product/",
+      "note": "镜头化演出与视觉小说表现力的参考。"
+    },
+    {
+      "id": "R2",
+      "title": "ATRI -My Dear Moments- 官方网站",
+      "url": "https://atri-mdm.com/",
+      "note": "统一美术世界观与氛围营造。"
+    },
+    {
+      "id": "R3",
+      "title": "《光与夜之恋》官方网站",
+      "url": "https://love.qq.com/",
+      "note": "头部女性向产品的角色运营与卡面/CG 参考。"
+    },
+    {
+      "id": "R4",
+      "title": "《恋与制作人》官方网站",
+      "url": "https://evol.papegames.cn/home",
+      "note": "角色第一识别与情绪特写的参考。"
+    },
+    {
+      "id": "R5",
+      "title": "Pixelberry Studios — Let's Talk Art!",
+      "url": "https://www.pixelberrystudios.com/blog/2026/3/10/lets-talk-art",
+      "note": "Choices 团队公开发表的 AI 辅助美术问题与一致性标准。"
+    },
+    {
+      "id": "R6",
+      "title": "Pixelberry Studios — Choices: Stories You Play",
+      "url": "https://www.pixelberrystudios.com/landing",
+      "note": "海外互动剧情产品的长期运营样本。"
+    },
+    {
+      "id": "R7",
+      "title": "Steam《饿殍：明末千里行》商店页",
+      "url": "https://store.steampowered.com/app/2593370/",
+      "note": "明末国风、写实厚涂、服饰建筑考据的公开描述。"
+    },
+    {
+      "id": "R8",
+      "title": "橙光官方网站",
+      "url": "https://www.66rpg.com/",
+      "note": "模板中心、素材交易与作者生态样本。"
+    },
+    {
+      "id": "R9",
+      "title": "易次元：网易互动阅读平台",
+      "url": "https://avg.163.com/",
+      "note": "互动阅读平台的题材与创作者生态样本。"
+    },
+    {
+      "id": "R10",
+      "title": "Episode - Choose Your Story（App Store）",
+      "url": "https://apps.apple.com/us/app/episode-choose-your-story/id656971078",
+      "note": "模板化创作者工具与大规模 UGC 剧情样本。"
+    }
+  ]
+}
