@@ -16,3 +16,16 @@ runs/
 backend/uploads/
 backend/debug_llm/
 backend/*.db*
+
+# 本地 AI 流水线检查点与整书 Canon（含伏笔剧透，属运行期私有数据）
+backend/pipeline_checkpoints/
+backend/narrative_canon/
+
+# 运行日志（服务端输出，每次启动都会重写）
+*.log
+
+# Office / WPS 临时锁文件
+~$*
+
+# 文档构建临时目录（生成脚本与渲染中间件，成品在 docs/ 下）
+docs/.tmp-*/

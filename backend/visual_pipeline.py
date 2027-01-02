@@ -143,7 +143,7 @@ def extract_art_facts(template_id: str, bible: dict, characters: list[dict], loc
             'taxonomy': taxonomy.breakdown('character', spec),
         }
 
-    for loc in locations[:12]:
+    for loc in locations[:24]:
         name = loc.get("name") or ""
         facts = b_map.get(name) or {}
         facts.setdefault("location_en", "")
@@ -274,7 +274,7 @@ JSON 结构要求（严格遵守）：顶层为 {"title":"章节标题","nodes":
         "- 旁白或 scene 节点若不需要人物反应镜头，focus 填空字符串；若原著明确是某人无声反应，focus 填该角色名。对白节点 focus 必须与 speaker 一致。\n"
         "- expression 只能从 neutral/happy/sad/angry/surprised/worried 选择；每 3–5 个节点至少有一次 expression、action、shot 或声音变化。\n"
         "- shot 从 establishing/medium/close/insert/cg 中选择；close 遵守每场最多 2 次且不连续；保持已有 shot=cg 的最高潮节点。\n"
-        "- text 只允许轻微口语顺畅化润色：不得改变事实与语义，不得加长超过 38 字（硬上限 60 字），不得加入现代网络词或串改人物称谓与声线；不需要修改时原样返回。\n"
+        "- text 不在演出导演权限内：不要返回或修改 text 字段，所有情绪与潜台词改由 expression、action、shot、背景与声音承担。\n"
         f"模板语调：{tone}"
     )
     return {
@@ -603,9 +603,10 @@ def prepare_art_bundle(template_id: str, bible: dict, characters: list[dict], lo
     char_tax = facts_bundle['taxonomy_characters']
     bg_tax = facts_bundle['taxonomy_backgrounds']
 
+    bg_locs = locations[:max(12, min(24, scene_quota))]
     bg_light_specs: dict[str, dict] = {}
     bg_prompts_en, bg_prompts_cn = {}, {}
-    for loc in locations[:12]:
+    for loc in bg_locs:
         name = str(loc.get("name") or "场景")
         f = bg_facts.get(name) or {}
         spec = vt.scene_light_spec(template_id, f)
@@ -615,7 +616,7 @@ def prepare_art_bundle(template_id: str, bible: dict, characters: list[dict], lo
         bg_prompts_cn[name] = zh
         bg_prompts_en[name] = en
 
-    affinity = character_light_affinity(characters[:12], locations[:12], game_chapters)
+    affinity = character_light_affinity(characters[:12], bg_locs, game_chapters)
     char_light_specs: dict[str, dict] = {}
     char_prompts_en, char_prompts_cn = {}, {}
     for c in characters[:12]:
@@ -631,7 +632,7 @@ def prepare_art_bundle(template_id: str, bible: dict, characters: list[dict], lo
     char_negative = {n: vt.negative_for('character', template_id) for n in char_prompts}
     scene_negative = {n: vt.negative_for('scene', template_id) for n in scene_prompts}
 
-    cg_candidates = build_cg_candidates(game_chapters, char_facts, locations[:12], cg_quota)
+    cg_candidates = build_cg_candidates(game_chapters, char_facts, bg_locs, cg_quota)
     cg_plans = []
     cg_prompts_en, cg_prompts_cn = {}, {}
     for cg in cg_candidates:
@@ -647,6 +648,8 @@ def prepare_art_bundle(template_id: str, bible: dict, characters: list[dict], lo
         })
 
     art_plan = []
+    from . import art_review
+    prompt_lang = 'en' if local_engine else 'zh'
     for i in range(min(len(char_records), char_quota)):
         rec = char_records[i]
         nm = rec['name']
@@ -657,13 +660,15 @@ def prepare_art_bundle(template_id: str, bible: dict, characters: list[dict], lo
             'prompt': char_prompts.get(nm, ''), 'prompt_cn': char_prompts_cn.get(nm, ''),
             'source_quote': ti.get('source_quote', ''), 'width': char_wh[0], 'height': char_wh[1],
             'asset_id': rec['id'], 'template_id': template_id,
-            'taxonomy': ti.get('taxonomy', []), 'spec': ti.get('spec', {}),
+            'taxonomy': taxonomy.breakdown('character', ti.get('spec', {}), include_empty=True), 'spec': ti.get('spec', {}),
             'negative': char_negative.get(nm, ''), 'coverage': ti.get('coverage', {}),
             'notes': ti.get('notes', {}), 'cutout': local_engine,
             'lightSpec': char_light_specs.get(nm, {}),
+            'facts': copy.deepcopy(char_facts.get(nm, {})), 'prompt_lang': prompt_lang,
+            'sections': art_review.sections_for('character', char_facts.get(nm, {})),
         })
-    for i in range(min(len(locations), scene_quota)):
-        loc = locations[i]
+    for i in range(min(len(bg_locs), scene_quota)):
+        loc = bg_locs[i]
         nm = str(loc.get('name') or f'场景{i+1}')
         ti = bg_tax.get(nm, {})
         art_plan.append({
@@ -672,9 +677,11 @@ def prepare_art_bundle(template_id: str, bible: dict, characters: list[dict], lo
             'prompt': scene_prompts.get(nm, ''), 'prompt_cn': bg_prompts_cn.get(nm, ''),
             'source_quote': ti.get('source_quote', ''), 'width': scene_wh[0], 'height': scene_wh[1],
             'asset_id': f'scene_{i}', 'template_id': template_id,
-            'taxonomy': ti.get('taxonomy', []), 'spec': ti.get('spec', {}),
+            'taxonomy': taxonomy.breakdown('background', ti.get('spec', {}), include_empty=True), 'spec': ti.get('spec', {}),
             'negative': scene_negative.get(nm, ''), 'coverage': ti.get('coverage', {}),
             'notes': ti.get('notes', {}), 'cutout': False, 'lightSpec': bg_light_specs.get(nm, {}),
+            'facts': copy.deepcopy(bg_facts.get(nm, {})), 'prompt_lang': prompt_lang,
+            'sections': art_review.sections_for('background', bg_facts.get(nm, {})),
         })
     for cg in cg_plans:
         art_plan.append({
@@ -684,7 +691,11 @@ def prepare_art_bundle(template_id: str, bible: dict, characters: list[dict], lo
             'asset_id': f"cg_{cg['index']}", 'template_id': template_id,
             'taxonomy': [], 'spec': {}, 'negative': cg['negative'], 'coverage': {},
             'notes': {'CG': '唯一允许多人同框的资产；完整叙事画面一次成图，不作为常驻立绘'}, 'cutout': False,
-            'lightSpec': cg['light_spec'],
+            'lightSpec': cg['light_spec'], 'prompt_lang': prompt_lang,
+            'cg_meta': cg.get('cg_meta', {}),
+            'characters_brief': [{'name': n} for n in (cg.get('cg_meta', {}).get('characters') or [])],
+            'char_facts_for_cast': {n: char_facts.get(n, {}) for n in (cg.get('cg_meta', {}).get('characters') or [])},
+            'sections': art_review.sections_for('cg', {}, cg.get('cg_meta', {})),
         })
 
     return {

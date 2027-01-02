@@ -61,6 +61,10 @@ body[data-unified] .back-reader{display:inline-flex;align-items:center;padding:9
 #tsGrid .range-edge[data-edge=end]{right:0}
 #tsGrid .range-edge:hover,#tsGrid .range-edge:active{color:white;background:#355c97}
 #tsGrid .ts-cell.in-range{box-shadow:inset 0 0 0 2px #5386dc;background:#e4edff}
+.story-ai-inline-bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-left:8px}
+.story-ai-inline-bar button{border:1px solid #c8d8f0;background:#f4f8ff;color:#1e3a8a;border-radius:7px;padding:6px 10px;font-size:11px;cursor:pointer}
+.story-ai-inline-bar button.primary-ai{background:#2563eb;color:#fff;border-color:#2563eb}
+.story-ai-inline-bar button.danger-ai{color:#b4232b;border-color:#f0b4b4;background:#fff8f8}
 </style></head><body><div class="app">
 <aside class="side"><div class="brand"><div class="logo">S</div><div><strong>StoryForge</strong><small>CREATOR STUDIO</small></div></div><div class="cap">创作者工作台</div>
 <nav class="nav" id="nav"><button class="active" data-page="创作中心"><span class="ico">✦</span>创作中心</button><button data-page="作品管理"><span class="ico">▤</span>作品管理</button><button data-page="场景管理"><span class="ico">▧</span>场景管理</button><button data-page="故事编辑器"><span class="ico">⌘</span>故事编辑器</button><button data-page="人物设定" onclick="openCharacterChooser()"><span class="ico">♙</span>人物设定</button><button data-page="创作主页"><span class="ico">⌂</span>创作主页</button><button data-page="收益管理"><span class="ico">￥</span>收益管理</button><button data-page="数据中心"><span class="ico">▥</span>数据中心</button></nav>
@@ -155,9 +159,21 @@ body[data-unified] .back-reader{display:inline-flex;align-items:center;padding:9
     <div class="ai-generate-panel">
       <label class="ai-generate-toggle"><input type="checkbox" id="aiGenerateToggle"><span><strong>✦ AI 一键生成互动小说游戏</strong><span class="form-help" style="display:block;margin-top:4px">创建作品后自动启动五 Agent 工作流，生成章节、人物档案、剧情节点和场景资源。</span></span></label>
       <div class="ai-generate-options" id="aiGenerateOptions">
-        <div><label for="aiScope">制作范围</label><select id="aiScope"><option value="first">先制作第一章（推荐）</option><option value="all">制作全部章节</option></select></div>
+        <div><label for="aiScope">制作范围</label><select id="aiScope"><option value="first">先制作第一章（试读演示）</option><option value="all">制作全部章节（全书完整落地）</option></select></div>
         <div><label for="aiAdaptation">改编程度</label><select id="aiAdaptation"><option value="faithful">忠于原著</option><option value="light">轻度互动</option><option value="deep">深度改编</option></select></div>
-        <div style="grid-column:1/-1"><label for="aiTemplateId">视觉与叙事生产模板（同一作品锁定一套，不可中途混搭）</label><select id="aiTemplateId" onchange="highlightAiTemplate()"><option value="auto">自动匹配（按时代地域 → 画风媒介 → 情绪锁定 T1 / T2 / T3）</option><option value="T1">T1 晴日日常 Sunlit Days · 当代/都市/校园/轻恋爱 · 日系赛璐璐</option><option value="T2">T2 暗场电影 Nocturne Film · 悬疑/民国/暗黑/历史悲剧 · 半写实厚涂</option><option value="T3">T3 东方卷轴 Ink Scroll · 古风/仙侠/宫廷/江湖 · 工笔重彩</option></select></div>
+        <div style="grid-column:1/-1"><label for="aiTemplateId">视觉生产模板（画面模板 T1/T2/T3，只管画风、镜头与舞台）</label><select id="aiTemplateId" onchange="highlightAiTemplate()"><option value="auto">自动匹配（按时代地域 → 画风媒介 → 情绪锁定 T1 / T2 / T3）</option><option value="T1">T1 晴日日常 Sunlit Days · 当代/都市/校园/轻恋爱 · 日系赛璐璐</option><option value="T2">T2 暗场电影 Nocturne Film · 悬疑/民国/暗黑/历史悲剧 · 半写实厚涂</option><option value="T3">T3 东方卷轴 Ink Scroll · 古风/仙侠/宫廷/江湖 · 工笔重彩</option></select></div>
+        <div style="grid-column:1/-1"><label for="aiDialoguePreset">台词与剧情转化模板（由原著时代/地域文化决定，与画面模板独立锁定）</label><select id="aiDialoguePreset">
+          <option value="auto">自动匹配（先读整本书建立 Book Canon，再推荐声线/引擎/整书模式）</option>
+          <option value="P1">P1 市井江湖 · D1 市井声线 + L1 潜台词交锋 + S1 忠实线性（武侠/市井/散修/民国市井）</option>
+          <option value="P2">P2 庙堂权谋 · D2 古雅庙堂 + L4 群像权力场 + S4 群像权谋（宫廷/世家/仙门上层）</option>
+          <option value="P3">P3 西式古典 · D3 西式文学 + L1 潜台词交锋 + S3 关系弧光（英国/欧洲古典、庄园、优雅译本语域）</option>
+          <option value="P3-A">P3-A 爱丽丝型荒诞童话 · D3-F 荒诞童话 + L5 循环变奏 + S5 世界规则（爱丽丝/荒诞/文字游戏）</option>
+          <option value="P4">P4 当代日常 · D4 当代日常 + L3 关系渐进 + S3 关系弧光（青春/家庭/治愈/都市日常）</option>
+          <option value="P5">P5 冷硬悬疑 · D5 当代冷硬 + L2 证词矛盾攻防 + S2 悬疑伏笔（推理/犯罪/谍战/审讯）</option>
+          <option value="P6">P6 幻想史诗 · D6 幻想世界 + L1 潜台词交锋 + S5 世界展开（非中华奇幻/神话/异世界）</option>
+          <option value="P6-S">P6-S 科幻/制度型 · D6-S 技术制度语汇 + L4 群像权力场 + S5 世界规则（科幻/星际/企业权限冲突）</option>
+        </select></div>
+        <div class="form-help" style="grid-column:1/-1;background:#f8faff;border:1px solid #dbe7ff;border-radius:8px;padding:10px">新流程：先按<b>整本书</b>建立 Book Canon（人物面具/want/need/wound/谎言/防御、后显性格弧光、伏笔台账与称谓词表）→ 每章先立章节契约与 5–9 拍场景卡（不写台词）→ 台词编剧按场景写 intent/tactic/subtext → 声线导演只改被标记的问题句 → 连续性审计查未来泄漏。首章试读也只把可玩产出限在第一章，Canon 仍读全书。画面与情绪由 expression、动作、镜头和短旁白协同承担。</div>
         <div style="grid-column:1/-1" id="aiTemplatePreviewBox">
           <div class="tpl-common-rule"><b>三套模板共用的硬约束（由代码锁定，模型不可改写）：</b>角色只出 <b>2:3 半身母版</b>（头顶到胯部截断，不出现腿脚，人物占素材高 <b>95%</b>、头高 <b>27%</b>、头顶留白 5%、肩宽 44%–58%）；舞台框高 <b>93%</b>、顶部 7%、底部贴边、居中 <b>x=50%</b>；胸像直接裁同一母版上方 58%–65%（不重画脸）。背景 <b>16:9 无人无字</b>、平视 1.6m、中央 35%–65% 低对比站位带、底部 24% 对话安全区。非 CG 舞台<b>同一时刻只显示当前焦点一人</b>、换人不横移、旁白无焦点留空台；双人同框只进 16:9 关键 CG。</div>
           <div class="tpl-cards">
@@ -176,7 +192,7 @@ body[data-unified] .back-reader{display:inline-flex;align-items:center;padding:9
  </section>
 </div>
 
-<div class="modal-backdrop" id="aiProgressBackdrop"><section class="modal" role="dialog" aria-modal="true" style="width:min(620px,100%)"><div class="modal-head"><div><span class="mode-badge">STORYFORGE AI WORKFLOW</span><h2>正在把小说制作成互动游戏</h2><p id="aiProgressMessage">正在准备制作任务…</p></div></div><div class="modal-body"><div class="ai-progress-bar"><span id="aiProgressFill"></span></div><div class="ai-progress-summary"><span id="aiProgressPercent">0%</span> · <span id="aiProgressStage">等待启动</span></div><div class="ai-progress-list" id="aiProgressSteps"></div><div class="form-help" id="aiProgressResult">请保持此页面打开。完成后，生成内容会自动保存到当前作品的人物库、场景库和故事编辑器。</div></div><div class="modal-foot"><button type="button" class="modal-secondary" id="artReviewReopen" style="display:none" onclick="reopenArtReview()">确认图片提示词</button><button type="button" class="modal-secondary" id="aiProgressClose" disabled>关闭</button><button type="button" class="modal-submit" id="aiOpenStoryBtn" style="display:none">进入故事编辑器</button></div></section></div>
+<div class="modal-backdrop" id="aiProgressBackdrop"><section class="modal" role="dialog" aria-modal="true" style="width:min(720px,100%)"><div class="modal-head"><div><span class="mode-badge">STORYFORGE AI WORKFLOW</span><h2>AI 小说制作进度</h2><p id="aiProgressMessage">正在准备制作任务…</p></div><button class="modal-close" type="button" onclick="closeAiProgressModal()" title="关闭小窗（后台继续生成）" aria-label="关闭小窗">×</button></div><div class="modal-body"><div class="ai-progress-bar"><span id="aiProgressFill"></span></div><div class="ai-progress-summary"><span id="aiProgressPercent">0%</span> · <span id="aiProgressStage">等待启动</span></div><div class="ai-progress-list" id="aiProgressSteps"></div><div class="form-help" id="aiProgressResult">请保持此页面打开或关闭小窗后台继续；完成后自动保存到人物库、场景库和故事编辑器。</div></div><div class="modal-foot art-review-foot"><span class="modal-note" id="aiProgressFootNote" style="flex:1 1 100%">失败或中断可点「重试」续跑：自动复用已完成的章节、提示词与已出图片，不重复扣费。</span><button type="button" class="modal-secondary" id="aiCancelBtn" style="display:none" onclick="cancelCurrentAiJob()">停止任务</button><button type="button" class="modal-secondary" id="artReviewReopen" style="display:none" onclick="reopenArtReview()">确认图片提示词</button><button type="button" class="modal-submit" id="aiRetryBtn" style="display:none" onclick="retryModalAiJob()">重试（继续上次进度）</button><button type="button" class="modal-secondary" id="aiRegenerateBtn" onclick="regenerateModalWork()">重新生成</button><button type="button" class="modal-secondary" id="aiDeleteBtn" style="color:#b4232b;border-color:#f2b8b8" onclick="deleteModalWork()">删除作品</button><button type="button" class="modal-secondary" id="aiProgressClose" onclick="closeAiProgressModal()">关闭小窗</button><button type="button" class="modal-submit" id="aiOpenStoryBtn" style="display:none">进入故事编辑器</button></div></section></div>
 <style>
 .art-review-modal{width:min(780px,100%)}
 .art-review-tip{font-size:11px;color:#59657a;background:#eff6ff;border-radius:9px;padding:10px 12px;margin-bottom:14px;line-height:1.7}
@@ -217,16 +233,58 @@ body[data-unified] .back-reader{display:inline-flex;align-items:center;padding:9
 .art-tax-neg>summary{list-style:none;cursor:pointer;padding:6px 10px;font-size:10px;font-weight:700;color:#6b7689}
 .art-tax-neg>summary::-webkit-details-marker{display:none}
 .art-tax-neg>div{padding:0 10px 8px;font-size:10px;color:#8b95a8;line-height:1.7;overflow-wrap:anywhere}
+.art-review-modal{display:flex;flex-direction:column;max-height:92vh;height:min(920px,92vh);overflow:hidden}
+.art-review-modal>.modal-body{display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden;padding:14px 22px 10px}
+.art-review-modal .modal-head,.art-review-modal .modal-foot{flex-shrink:0}
+.art-review-list{flex:1;min-height:0;max-height:none;overflow-y:auto;overscroll-behavior:contain;overflow-anchor:none;padding:2px 6px 8px 2px;-webkit-overflow-scrolling:touch}
+.art-jump-bar{display:flex;gap:6px;flex-wrap:wrap;max-height:52px;overflow-y:auto;flex-shrink:0;margin:0 0 8px;padding:2px}
+.art-jump-btn{border:1px solid #dbe6f5;background:#f7faff;border-radius:16px;padding:3px 10px;font-size:10px;color:#3b5278;cursor:pointer}
+.art-jump-btn:hover{background:#eaf2ff;border-color:#9cc0f0}
+.art-sec-box{border:1px solid #e3ebf8;border-radius:9px;padding:8px;background:#fff;margin-bottom:8px}
+.art-sec-head{font-size:11px;font-weight:700;color:#2f3c52;margin-bottom:2px}
+.art-sec-hint{font-size:10px;color:#8a94a6;margin-bottom:6px;line-height:1.4}
+.art-sec-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media(max-width:680px){.art-sec-pair{grid-template-columns:1fr}}
+.art-sec-pair label{margin:0!important;font-size:9px!important;font-weight:600!important;color:#7c8799!important}
+.art-sec-pair textarea{min-height:46px;font-size:10px;margin-top:3px}
+.art-leaf input{border:1px solid #cddbf0;border-radius:5px;padding:2px 6px;font-size:10px;color:#26344c;background:#fff;width:120px;max-width:100%}
+.art-leaf input:focus{border-color:var(--b);outline:none}
+.art-leaf input:disabled{background:#f0f2f6;color:#9aa3b2}
+.art-leaf-lock{font-size:9px;color:#9aa3b2}
+.art-rebuild-bar{display:flex;align-items:center;gap:8px;margin:8px 0;flex-wrap:wrap}
+.art-rebuild-btn{border:1px solid #c8d9f5;background:#eef5ff;color:#2156a8;border-radius:7px;padding:5px 10px;font-size:10px;cursor:pointer}
+.art-sync-note{font-size:10px;color:#5b7ba8}
+.art-var-wrap{border:1px solid #ecd7b5;background:#fffcf6;border-radius:11px;margin-bottom:10px;max-height:38%;overflow-y:auto;overscroll-behavior:contain;flex-shrink:0}
+.art-var-wrap>summary{cursor:pointer;padding:10px 13px;font-size:12px;color:#6b4a16;background:#fff6e5;position:sticky;top:0;z-index:2;border-radius:10px 10px 0 0;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.art-var-body{padding:10px 12px}
+.art-var-add-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.art-var-add-bar input,.art-var-add-bar select{border:1px solid #e5d4b8;border-radius:7px;padding:7px 9px;font:inherit;font-size:11px;background:#fff}
+.art-var-add-btn{border:1px solid #d99c2b;background:#d98a16;color:#fff;border-radius:7px;padding:7px 12px;font-size:11px;font-weight:700;cursor:pointer}
+.art-var-char-block{border:1px solid #f1e3cb;background:#fff;border-radius:9px;padding:9px 10px;margin-bottom:10px}
+.art-var-char-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.art-var-char-head b{font-size:12px;color:#3a2c18}
+.art-var-char-head select{border:1px solid #e5d4b8;border-radius:6px;padding:4px 7px;font-size:11px;background:#fff}
+.art-var-mini-btn{border:1px solid #dfe6f0;background:#f8fafd;border-radius:6px;padding:4px 8px;font-size:10px;color:#4c5b73;cursor:pointer}
+.art-var-mini-btn.danger{color:#b4232b;border-color:#f0c9ca;background:#fff8f8}
+.art-var-row{border:1px dashed #ead9bd;border-radius:8px;padding:8px;margin-top:7px;background:#fffdf9}
+.art-var-row-top{display:flex;align-items:center;gap:8px;margin-bottom:5px}
+.art-var-row-top input{flex:1;border:1px solid #e3d6c2;border-radius:6px;padding:5px 8px;font:inherit;font-size:11px}
+.art-var-row textarea{width:100%;border:1px solid #e3d6c2;border-radius:6px;padding:6px 8px;font:inherit;font-size:11px;line-height:1.5;background:#fff;margin-bottom:5px;min-height:44px}
+.art-var-chips{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:6px}
+.art-var-chips button{border:1px solid #eee1cc;background:#fffaf0;border-radius:12px;padding:2px 8px;font-size:9px;color:#7a5520;cursor:pointer}
+.art-var-err{border-color:#dc2626!important;background:#fff5f5!important}
 .tpl-common-rule{font-size:11px;line-height:1.75;color:#3c4960;background:#f3f7ff;border:1px solid #dde8fb;border-radius:9px;padding:10px 12px;margin-bottom:8px}.tpl-common-rule b{color:#1f4e9c}.tpl-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.tpl-card{border:1px solid #e3eaf5;border-radius:9px;padding:9px 10px;background:#fff;transition:.15s}.tpl-card.active{border-color:#2563eb;box-shadow:0 0 0 2px #2563eb22;background:#f8fbff}.tpl-card-title{font-size:12px;font-weight:700;color:#25324a}.tpl-sub{font-size:10px;color:#6c7890;margin-top:2px}.tpl-swatches{display:flex;gap:4px;margin:7px 0}.tpl-swatches i{width:16px;height:10px;border-radius:3px;border:1px solid rgba(0,0,0,.08)}.tpl-desc{font-size:10px;line-height:1.6;color:#5b677c}@media(max-width:700px){.tpl-cards{grid-template-columns:1fr}}
 </style>
 <div class="modal-backdrop" id="artReviewBackdrop" onclick="if(event.target===this)closeArtReview()">
 <section class="modal art-review-modal" role="dialog" aria-modal="true" aria-labelledby="artReviewTitle">
-<div class="modal-head"><div><span class="mode-badge" id="artReviewBadge">图片提示词确认</span><h2 id="artReviewTitle">绘制前先确认提示词</h2><p id="artReviewSub">提示词已按作品锁定的视觉模板注入画风、色板、光位、取景比例与禁止项。确认无误可直接绘制，也可只修改人物/场景事实描述。</p></div><button class="modal-close" type="button" onclick="closeArtReview()" aria-label="关闭">×</button></div>
+<div class="modal-head"><div><span class="mode-badge" id="artReviewBadge">图片提示词确认</span><h2 id="artReviewTitle">绘制前确认提示词与人物变体</h2><p id="artReviewSub">分类槽位、三级字段、主提示词与负向词均可直接修改；修改分类或字段后会自动重算主提示词。画风、2:3 比例与构图锁定段仍由模板保护。</p></div><button class="modal-close" type="button" onclick="closeArtReview()" aria-label="关闭">×</button></div>
 <div class="modal-body">
-<div class="art-review-tip" id="artReviewHint">本次共 <b id="artReviewCount">0</b> 张图片待绘制。每张图先列出「一级分类 → 二级项 → 三级字段」的分类取值（取自小说原文用的词），下面是「绘图提示词」和「中文说明」；未点「是」之前全部只读。下方【画风】【镜头/SHOT】【光影/LIGHT】【色板/PALETTE】【禁止/AVOID】为锁定硬约束，修改人物外观或场景事实槽位即可。</div>
-<div class="art-review-list" id="artReviewList"></div>
+  <div class="art-review-tip" id="artReviewHint"></div>
+  <div id="artVariationMount"></div>
+  <div class="art-jump-bar" id="artReviewNav"></div>
+  <div class="art-review-list" id="artReviewList"></div>
 </div>
-<div class="modal-foot art-review-foot"><span class="modal-note" id="artReviewNote">选择「否」会按现有提示词立即绘制。</span><button type="button" class="modal-secondary" id="artReviewNo" onclick="submitArtReview('as_is')">否，直接绘制</button><button type="button" class="modal-submit" id="artReviewYes" onclick="enableArtEditing()">是，我要修改提示词</button><button type="button" class="modal-submit" id="artReviewSubmit" style="display:none" onclick="submitArtReview('edited')">按修改后的提示词绘制</button></div>
+<div class="modal-foot art-review-foot"><span class="modal-note" id="artReviewNote">可直接滚动与编辑，后台轮询不会再重置你的输入或滚动位置。</span><button type="button" class="modal-secondary" id="artReviewNo" onclick="submitArtReview('as_is')">按原提示词直接绘制</button><button type="button" class="modal-submit" id="artReviewYes" style="display:none" onclick="enableArtEditing()">继续编辑</button><button type="button" class="modal-submit" id="artReviewSubmit" onclick="submitArtReview('edited')">按我修改后的内容绘制</button></div>
 </section></div>
 <div class="modal-backdrop" id="sceneModalBackdrop" onclick="if(event.target===this)closeSceneModal()">
  <section class="modal" role="dialog" aria-modal="true" aria-labelledby="sceneModalTitle" style="width:min(560px,100%)">
@@ -242,19 +300,19 @@ body[data-unified] .back-reader{display:inline-flex;align-items:center;padding:9
 </div>
 <div class="toast" id="toastbox"></div>
 
-<link rel="stylesheet" href="../shared/media.css">
-<link rel="stylesheet" href="studio-assets/editor.css">
-<link rel="stylesheet" href="studio-assets/story-map.css">
-<script defer src="studio-assets/story-flow.js"></script>
-<script defer src="studio-assets/story-commands.js"></script>
-<script defer src="studio-assets/story-routing.js"></script>
-<script defer src="studio-assets/story-map.js"></script>
-<script src="../shared/playback.js"></script>
-<script src="../shared/nodes.js"></script>
-<script src="../shared/media.js"></script>
-<script defer src="studio-assets/lanes.js"></script>
-<script defer src="studio-assets/editor.js"></script>
-<script defer src="studio-assets/node-panel.js"></script>
+<link rel="stylesheet" href="../shared/media.css?v=20270102-tracks3">
+<link rel="stylesheet" href="studio-assets/editor.css?v=20270102-tracks3">
+<link rel="stylesheet" href="studio-assets/story-map.css?v=20270102-tracks3">
+<script defer src="studio-assets/story-flow.js?v=20270102-tracks3"></script>
+<script defer src="studio-assets/story-commands.js?v=20270102-tracks3"></script>
+<script defer src="studio-assets/story-routing.js?v=20270102-tracks3"></script>
+<script defer src="studio-assets/story-map.js?v=20270102-tracks3"></script>
+<script src="../shared/playback.js?v=20270102-tracks3"></script>
+<script src="../shared/nodes.js?v=20270102-tracks3"></script>
+<script src="../shared/media.js?v=20270102-tracks3"></script>
+<script defer src="studio-assets/lanes.js?v=20270102-tracks3"></script>
+<script defer src="studio-assets/editor.js?v=20270102-tracks3"></script>
+<script defer src="studio-assets/node-panel.js?v=20270102-tracks3"></script>
 <script>
 const API_BASE=(window.STORYFORGE_API_BASE||'').replace(/\/$/,'');
 const API=path=>`${API_BASE}${path}`;
@@ -311,14 +369,20 @@ function updateStats(items){
 function render(items){
  const body=document.getElementById('worksTableBody');
  if(!items.length){body.innerHTML='<tr><td colspan="6" class="empty-state"><b>还没有作品</b>当前作品数量为 0。点击右上角「新建作品」添加第一部作品。</td></tr>';return;}
- body.innerHTML=items.map(w=>`<tr><td><div style="display:flex;align-items:center;gap:10px"><img src="${safe(w.cover_url||'')}" onerror="this.style.display='none'" style="width:38px;height:52px;object-fit:cover;border-radius:5px;background:#f0f4fb"><div><div class="work-title">${safe(w.title||'未命名作品')}</div><div class="work-desc">${safe(w.description||'暂无简介')}</div><div class="work-desc">${(w.tags||[]).map(safe).join(' · ')}</div></div></div></td><td><span class="status ${w.status==='draft'?'draft':''}">${w.status==='published'?'已发布':'草稿'}</span></td><td>${num(w.read_count)}</td><td>${num(w.favorite_count)}</td><td>${dateText(w.created_at)}</td><td><button class="link" data-work-preview="${Number(w.id)}">预览</button>
+ body.innerHTML=items.map(w=>`<tr><td><div style="display:flex;align-items:center;gap:10px"><img src="${safe(w.cover_url||'')}" onerror="this.style.display='none'" style="width:38px;height:52px;object-fit:cover;border-radius:5px;background:#f0f4fb"><div><div class="work-title">${safe(w.title||'未命名作品')}</div><div class="work-desc">${safe(w.description||'暂无简介')}</div><div class="work-desc">${(w.tags||[]).map(safe).join(' · ')}</div>${aiWorkStatusBadge(w)}</div></div></td><td><span class="status ${w.status==='draft'?'draft':''}">${w.status==='published'?'已发布':'草稿'}</span></td><td>${num(w.read_count)}</td><td>${num(w.favorite_count)}</td><td>${dateText(w.created_at)}</td><td><button class="link" data-work-preview="${Number(w.id)}">预览</button>
  ${LOCAL_MODE?'':`<button class="link" data-publish="${Number(w.id)}">${w.status==='published'?'更新发布':'发布'}</button>
  ${w.status==='published'?`<button class="link" data-unpublish="${Number(w.id)}">取消发布</button>`:''}`}
  ${unifiedSite&&w.status==='published'?`<a class="link" href="/book/${Number(w.id)}">查看作品</a>`:''}
- <button class="danger-link" data-delete="${Number(w.id)}">删除</button></td></tr>`).join('');
+ ${!LOCAL_MODE?`<button class="link" data-regen="${Number(w.id)}">重新生成</button>`:''}
+  ${!LOCAL_MODE&&w.latest_ai_job&&w.latest_ai_job.can_retry?`<button class="link" style="color:#b54708;font-weight:700" data-retry-work="${Number(w.id)}">重试续跑</button>`:''}
+  ${!LOCAL_MODE&&w.latest_ai_job&&(w.latest_ai_job.status==='running'||w.latest_ai_job.status==='queued')?`<button class="link" data-view-job="${w.latest_ai_job.id}" data-job-work="${Number(w.id)}">生成进度</button>`:''}
+  <button class="danger-link" data-delete="${Number(w.id)}">删除</button></td></tr>`).join('');
  body.querySelectorAll('[data-publish]').forEach(b=>b.onclick=()=>publishWork(b,b.dataset.publish,'published'));
  body.querySelectorAll('[data-unpublish]').forEach(b=>b.onclick=()=>publishWork(b,b.dataset.unpublish,'draft'));
  body.querySelectorAll('[data-delete]').forEach(b=>b.addEventListener('click',()=>deleteWork(b.dataset.delete)));body.querySelectorAll('[data-work-preview]').forEach(b=>b.addEventListener('click',()=>startPreviewForWork(b.dataset.workPreview)));
+  body.querySelectorAll('[data-regen]').forEach(b=>b.addEventListener('click',()=>regenerateWork(b.dataset.regen)));
+  body.querySelectorAll('[data-retry-work]').forEach(b=>b.addEventListener('click',()=>retryWorkLatest(b.dataset.retryWork)));
+  body.querySelectorAll('[data-view-job]').forEach(b=>b.addEventListener('click',()=>{const wid=Number(b.dataset.jobWork);openAiProgressForJob(wid,b.dataset.viewJob);}));
 }
 function filter(){const q=document.getElementById('worksSearch').value.trim().toLowerCase();render(allWorks.filter(w=>String(w.title||'').toLowerCase().includes(q)));}
 async function loadWorks(){
@@ -427,59 +491,603 @@ document.getElementById('workForm').addEventListener('submit',async e=>{
  }catch(error){err.textContent=error.message;err.style.display='block';}
  finally{submit.disabled=false;submit.textContent=creationMode==='import'?'导入并创建作品':'创建作品';}
 });
-const aiStages=[['preprocess','小说解析与预处理'],['agent1','Agent 1 · 小说理解与人物提取'],['agent2_outline','Agent 2A · 剧情骨架提取'],['agent2_sceneplan','Agent 2B · 场景分场设计'],['agent2_script','Agent 2C · 视觉小说剧本编写'],['agent3','Agent 3 · 游戏导演与演出设计'],['agent4_prompt','Agent 4 · 内容提示词设计师（五级分类）'],['agent4','Agent 5 · 美术资产整理'],['art_review','图片提示词确认'],['image_assets','可选步骤 · 图片生成'],['agent5','Agent 6 · 游戏整合、质量检查与媒体自检'],['completed','完成']];
+const aiStages=[['preprocess','小说解析与预处理'],['agent1','整书阅读与 Book Canon 建立'],['agent2_outline','章节契约、场景卡与节拍表'],['agent2_sceneplan','场景节拍锁定'],['agent2_script','分场景台词编剧、声线审校与连续性审计'],['agent3','演出导演（镜头/表情/动作，不改台词）'],['agent4_prompt','Agent 4 · 内容提示词设计师（五级分类）'],['agent4','Agent 5 · 美术资产整理'],['art_review','图片提示词确认'],['image_assets','可选步骤 · 图片生成'],['agent5','Agent 6 · 游戏整合、质量检查与媒体自检'],['completed','完成']];
 let activeAIJob=null,aiPollTimer=null;
-function renderAIProgress(job){const pct=Number(job.progress||0);document.getElementById('aiProgressFill').style.width=pct+'%';document.getElementById('aiProgressPercent').textContent=pct+'%';const stageNames=Object.fromEntries(aiStages);document.getElementById('aiProgressStage').textContent=stageNames[job.stage]||job.stage||job.status;document.getElementById('aiProgressMessage').textContent=job.message||'正在处理…';const current=aiStages.findIndex(x=>x[0]===job.stage);const terminal=job.status==='completed'||job.status==='failed';document.getElementById('aiProgressSteps').innerHTML=aiStages.map((x,i)=>{const done=job.status==='completed'||(current>=0&&i<current);const active=!terminal&&i===current;const failed=job.status==='failed'&&i===current;const imageState=job.result?.image_status;const imageNote=x[0]==='image_assets'&&job.status==='completed'?(imageState==='skipped'?'未启用图片引擎，已跳过可选图片步骤':imageState==='failed'?'图片引擎未出图，检查 ComfyUI 是否启动':imageState==='partial'?'部分图片失败，文字流程不受影响':'图片生成已完成'):'';const skipped=job.stage==='agent5'&&x[0]==='image_assets'&&!job.message?.includes('尝试生成图片');return `<div class="ai-progress-step ${done?'done':failed?'failed':active?'active':''}"><i class="ai-progress-dot"></i><div><b>${x[1]}</b><small>${imageNote||(done?'已完成':active?(job.message||'进行中'):skipped?'图片引擎未参与，已跳过':job.status==='failed'&&i===current?'此阶段失败':'等待前序阶段完成')}</small></div></div>`;}).join('');if(job.status==='completed'){const r=job.result||{};const imageText=r.image_status==='generated'?('图片资源已生成并保存（'+(r.images_generated||0)+' 张，引擎：'+(r.image_provider||'本地')+'）。'):r.image_status==='partial'?'部分图片生成失败，但文字流程已完成，可稍后补图。':r.image_status==='failed'?'图片引擎未能生成图片（请确认 ComfyUI 已启动、模型文件名正确），剧情与人物资料不受影响。':'未启用图片引擎，已跳过图片生成；人物资料和美术提示词已正常生成。';document.getElementById('aiProgressResult').textContent=`制作完成：${r.chapters||0} 个章节、${r.nodes||0} 个剧情节点、${r.characters||0} 个角色。${imageText}`;const ma=r.media_audit||null;if(ma&&(ma.scene_links_repaired||ma.images_repaired||ma.placeholders)){document.getElementById('aiProgressResult').textContent+=` Agent 6 媒体自检：修复场景关联 ${ma.scene_links_repaired||0} 处、补齐图片 ${ma.images_repaired||0} 张、残留占位 ${ma.placeholders||0} 处。`;}document.getElementById('aiProgressClose').disabled=false;document.getElementById('aiOpenStoryBtn').style.display='inline-flex';clearTimeout(aiPollTimer);}else if(job.status==='failed'){document.getElementById('aiProgressResult').textContent='制作失败：'+(job.message||'未知错误')+'。请查看后端终端中的具体错误信息；图片生成错误不应再导致整个流程失败。';document.getElementById('aiProgressClose').disabled=false;clearTimeout(aiPollTimer);} }
+function renderAIProgress(job){currentAIJobSnapshot=job;if(job&&job.work_id)aiModalWorkId=job.work_id;updateAiModalActionButtons(job);const pct=Number(job.progress||0);document.getElementById('aiProgressFill').style.width=pct+'%';document.getElementById('aiProgressPercent').textContent=pct+'%';const stageNames=Object.fromEntries(aiStages);document.getElementById('aiProgressStage').textContent=stageNames[job.stage]||job.stage||job.status;document.getElementById('aiProgressMessage').textContent=job.message||'正在处理…';const current=aiStages.findIndex(x=>x[0]===job.stage);const terminal=job.status==='completed'||job.status==='failed'||job.status==='cancelled';document.getElementById('aiProgressSteps').innerHTML=aiStages.map((x,i)=>{const done=job.status==='completed'||(current>=0&&i<current);const active=!terminal&&i===current;const failed=job.status==='failed'&&i===current;const imageState=job.result?.image_status;const imageNote=x[0]==='image_assets'&&job.status==='completed'?(imageState==='skipped'?'未启用图片引擎，已跳过可选图片步骤':imageState==='failed'?'图片引擎未出图，检查 ComfyUI 是否启动':imageState==='partial'?'部分图片失败，文字流程不受影响':'图片生成已完成'):'';const skipped=job.stage==='agent5'&&x[0]==='image_assets'&&!job.message?.includes('尝试生成图片');return `<div class="ai-progress-step ${done?'done':failed?'failed':active?'active':''}"><i class="ai-progress-dot"></i><div><b>${x[1]}</b><small>${imageNote||(done?'已完成':active?(job.message||'进行中'):skipped?'图片引擎未参与，已跳过':job.status==='failed'&&i===current?'此阶段失败':'等待前序阶段完成')}</small></div></div>`;}).join('');if(job.status==='completed'){const r=job.result||{};const imageText=r.image_status==='generated'?('图片资源已生成并保存（'+(r.images_generated||0)+' 张，引擎：'+(r.image_provider||'本地')+'）。'):r.image_status==='partial'?'部分图片生成失败，但文字流程已完成，可稍后补图。':r.image_status==='failed'?'图片引擎未能生成图片（请确认 ComfyUI 已启动、模型文件名正确），剧情与人物资料不受影响。':'未启用图片引擎，已跳过图片生成；人物资料和美术提示词已正常生成。';document.getElementById('aiProgressResult').textContent=`制作完成：${r.chapters||0} 个章节、${r.nodes||0} 个剧情节点、${r.characters||0} 个角色。${imageText}`;const ma=r.media_audit||null;if(ma&&(ma.scene_links_repaired||ma.images_repaired||ma.placeholders)){document.getElementById('aiProgressResult').textContent+=` Agent 6 媒体自检：修复场景关联 ${ma.scene_links_repaired||0} 处、补齐图片 ${ma.images_repaired||0} 张、残留占位 ${ma.placeholders||0} 处。`;}document.getElementById('aiProgressClose').disabled=false;document.getElementById('aiOpenStoryBtn').style.display='inline-flex';clearTimeout(aiPollTimer);}else if(job.status==='failed'){document.getElementById('aiProgressResult').textContent='制作失败：'+(job.message||'未知错误')+'。请查看后端终端中的具体错误信息；图片生成错误不应再导致整个流程失败。';document.getElementById('aiProgressClose').disabled=false;clearTimeout(aiPollTimer);} }
+const _origRenderAIProgressFn = renderAIProgress;
+renderAIProgress = function(job){ _origRenderAIProgressFn(job); currentAIJobSnapshot=job; if(job&&job.work_id)aiModalWorkId=job.work_id; updateAiModalActionButtons(job); };
 const artReviewSubmitted=new Set();
-let artReviewSubmitting=false,artReviewDismissed=false;
-let artReviewState={mode:'job',jobId:'',items:[],coverPayload:null};
+let artReviewSubmitting=false,artReviewDismissed=false,artReviewDraftDirty=false,artReviewKey='';
+let artReviewState={mode:'job',jobId:'',items:[],coverPayload:null,variations:[],candidateCharacters:[]};
+const artReviewDraftCache=new Map(),artSyncTimers={},artSyncBusy={},artSyncSeq={};
+let varUidSeq=0;
+const VARIATION_PRESETS=[
+ {label:'愤怒正脸',change_prompt:'表情变成极度愤怒的正脸：眉头下压紧锁、眼神锐利、牙关微咬；正脸直视前方，脸、发型、服装和构图不变',placement_hint:'该角色极度愤怒、与人激烈争吵或对质的时候'},
+ {label:'开心微笑',change_prompt:'换成自然开心的微笑正脸：眼角微弯、嘴角上扬；发型、脸型、服装与光影不变',placement_hint:'该角色真心开心、放松微笑或关系缓和的时刻'},
+ {label:'悲伤垂眼',change_prompt:'换成悲伤压抑的表情：眼帘低垂、嘴角下抿、眼眶微红；正脸略低，其他全部不变',placement_hint:'该角色悲伤、失落、受伤或沉默难过的场景'},
+ {label:'侧面三分之二',change_prompt:'头部与肩膀转向侧面三分之二角度，目光投向画面侧方；服装与发型不变，仍保持 2:3 半身立绘',placement_hint:'该角色侧身倾听、回避视线或内心动摇的场景'},
+ {label:'仰视压迫感',change_prompt:'镜头从略低处仰视角色（low angle），下巴微抬、目光居高临下；脸、发型与服装不变',placement_hint:'该角色强势施压、占据上风或做出重要宣告的时刻'},
+ {label:'俯视失落感',change_prompt:'镜头从略高处俯视角色（high angle），肩膀微收、眼神向上看；脸、发型与服装不变',placement_hint:'该角色示弱、无助、被压迫或脆弱失落的时刻'}
+];
 function artEsc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
-// 把 Agent 4 输出的五级分类规格渲染成「一级分类 → 二级项 → 三级字段/取值」明细树。
-function artTaxHtml(it){
+function artAttr(s){return artEsc(s).replace(/'/g,'&#39;');}
+function artClone(x){return JSON.parse(JSON.stringify(x==null?null:x));}
+function artCacheKey(mode,jobId){return (mode==='cover'?'cover:':'job:')+(jobId||'');}
+
+// 可编辑的五级分类叶子：标准选项下拉提示 + 自由输入自定义词；模板锁定项明确灰显原因。
+function artTaxHtml(it,idx){
   const groups=Array.isArray(it&&it.taxonomy)?it.taxonomy:[];
   const cov=it&&it.coverage&&it.coverage.total?`${it.coverage.filled}/${it.coverage.total}`:'';
-  if(!groups.length){
-    return `<div class="art-tax-empty">这次没有可展开的分类取值（可能走了兜底提示词，或原文信息不足），可以直接在下面手写提示词。</div>`;
-  }
-  const head=`<div class="art-tax-head"><span class="art-tax-title">提示词分类明细</span>${cov?`<span class="art-tax-cov">已填 ${cov} 字段</span>`:''}${it.cutout?'<span class="art-tax-cut">生成后自动抠成透明底</span>':''}</div>`;
-  const body=groups.map(g=>{
+  if(!groups.length)return `<div class="art-tax-empty">本张图没有五级分类标签（如封面或 CG），可直接修改下方分类提示词或主提示词。</div>`;
+  const body=groups.map((g,gi)=>{
     const items=(g.items||[]).map(item=>{
-      const leaves=(item.leaves||[]).map(l=>`<span class="art-leaf"><span class="art-leaf-f">${artEsc(l.field)}</span><span class="art-leaf-v">${artEsc(l.cn)}</span>${l.en&&l.en!==l.cn?`<span class="art-leaf-en">${artEsc(l.en)}</span>`:''}</span>`).join('');
+      const leaves=(item.leaves||[]).map((l,li)=>{
+        const key=String(l.key||'');if(!key)return '';
+        const dlId=`artDl_${idx}_${gi}_${li}`;
+        const opts=Object.entries(l.options||{}).map(([k,v])=>`<option value="${artAttr(k)}">${artEsc(v||k)}</option>`).join('');
+        const allowed=l.allowed!==false;
+        return `<span class="art-leaf" title="字段：${artAttr(l.field)}；当前中文：${artAttr(l.cn||'未填')}"><span class="art-leaf-f">${artEsc(l.field)}</span>${allowed?`<input list="${dlId}" data-leaf-key="${artAttr(key)}" value="${artAttr(l.en||'')}" placeholder="${artAttr(l.cn||'填写 tag')}" aria-label="${artAttr(l.field)}"><datalist id="${dlId}">${opts}</datalist>`:`<input value="${artAttr(l.en||'锁定')}" disabled title="视觉模板锁定项，防止画风/全身/背景漂移"><span class="art-leaf-lock">模板锁</span>`}</span>`;
+      }).join('');
       return `<div class="art-tax-item"><span class="art-tax-item-l">${artEsc(item.label)}</span><div class="art-tax-leaves">${leaves}</div></div>`;
     }).join('');
-    return `<details class="art-tax-group" open><summary><b>${artEsc(g.title)}</b><span class="art-tax-purpose">${artEsc(g.purpose||'')}</span><span class="art-tax-count">${(g.items||[]).length} 项</span></summary>${items}</details>`;
+    return `<details class="art-tax-group"${gi===0?' open':''}><summary><b>${artEsc(g.title)}</b><span class="art-tax-purpose">${artEsc(g.purpose||'')}</span><span class="art-tax-count">${(g.items||[]).length} 项</span></summary>${items}</details>`;
   }).join('');
-  return head+`<div class="art-tax-tree">${body}</div>`+((it&&it.negative)?`<details class="art-tax-neg"><summary>负向提示词（这张图不要出现的元素）</summary><div>${artEsc(it.negative)}</div></details>`:'');
+  return `<div class="art-tax-head"><span class="art-tax-title">分类字段（可下拉选标准词，也可直接输入自定义词）</span>${cov?`<span class="art-tax-cov">原填 ${cov}</span>`:''}</div><div class="art-tax-tree">${body}</div>`;
 }
-function openArtReviewModal(opt){artReviewState={mode:opt.mode||'job',jobId:opt.jobId||'',items:(opt.items||[]).slice(),coverPayload:opt.coverPayload||null};artReviewDismissed=false;document.getElementById('artReviewCount').textContent=artReviewState.items.length;document.getElementById('artReviewBadge').textContent=artReviewState.mode==='cover'?'作品封面提示词':'图片提示词确认';document.getElementById('artReviewList').innerHTML=artReviewState.items.map((it,idx)=>{const size=(it.width&&it.height)?`${it.width}×${it.height}px`:'';const quote=it.source_quote?artEsc(it.source_quote):'（AI 没有摘到对应原句，可直接把提示词改成你想要的画面）';return `<div class="art-review-card" data-idx="${idx}"><div class="art-review-card-head"><span class="art-review-cat">${artEsc(it.category||'图片')}</span><span class="art-review-name">${artEsc(it.name||'')}</span>${size?`<span class="art-review-size">${size}</span>`:''}</div><div class="art-review-quote">原文依据：${quote}</div>${artTaxHtml(it)}<label>绘图提示词（当前引擎直接执行 · 含模板锁定段）</label><textarea data-field="prompt" readonly>${artEsc(it.prompt||'')}</textarea><label>中文完整模板骨架（供核对比例、光位、色板与禁止项）</label><textarea data-field="prompt_cn" readonly placeholder="（无中文骨架）">${artEsc(it.prompt_cn||'')}</textarea></div>`;}).join('');document.getElementById('artReviewYes').style.display='';document.getElementById('artReviewNo').style.display='';document.getElementById('artReviewSubmit').style.display='none';document.getElementById('artReviewNote').textContent='选择「否」会按现有提示词立即绘制；选择「是」后可逐条修改。';document.getElementById('artReviewBackdrop').classList.add('show');document.getElementById('artReviewList').scrollTop=0;}
-function enableArtEditing(){document.querySelectorAll('#artReviewList textarea[data-field="prompt"]').forEach(t=>{t.readOnly=false;});document.getElementById('artReviewYes').style.display='none';document.getElementById('artReviewNo').style.display='none';document.getElementById('artReviewSubmit').style.display='';document.getElementById('artReviewNote').textContent='改完点「按修改后的提示词绘制」；某条留空则沿用原提示词。';const first=document.querySelector('#artReviewList textarea[data-field="prompt"]');if(first){first.focus();}}
-function closeArtReview(){document.getElementById('artReviewBackdrop').classList.remove('show');if(artReviewState.mode==='job')artReviewDismissed=true;}
-function collectArtReviewItems(){return artReviewState.items.map((it,idx)=>{const card=document.querySelector('.art-review-card[data-idx="'+idx+'"]');const ta=card?card.querySelector('textarea[data-field="prompt"]'):null;const value=ta&&ta.value.trim()?ta.value.trim():(it.prompt||'');return {id:it.id,prompt:value};});}
-async function submitArtReview(action){if(artReviewSubmitting||!artReviewState.items.length)return;const items=collectArtReviewItems();artReviewSubmitting=true;const btns=['artReviewYes','artReviewNo','artReviewSubmit'].map(id=>document.getElementById(id));btns.forEach(b=>{b.disabled=true;});try{if(artReviewState.mode==='cover'){const payload=artReviewState.coverPayload||{};const finalPrompt=items[0]?items[0].prompt:'';document.getElementById('artReviewBackdrop').classList.remove('show');await generateCoverNow(payload,finalPrompt);}else{await apiFetch('/api/ai/jobs/'+artReviewState.jobId+'/art-decision',{method:'POST',body:JSON.stringify({action,items})});artReviewSubmitted.add(artReviewState.jobId);document.getElementById('artReviewBackdrop').classList.remove('show');toast(action==='edited'?'已按你修改的提示词开始绘制':'已确认提示词，开始绘制');}}catch(e){toast('提交失败：'+(e.message||'请确认后端已重启'));}finally{artReviewSubmitting=false;btns.forEach(b=>{b.disabled=false;});}}
-async function reopenArtReview(){if(!activeAIJob)return;try{const job=await apiFetch('/api/ai/jobs/'+activeAIJob);if(Array.isArray(job.art_pending)&&job.art_pending.length)openArtReviewModal({mode:'job',jobId:job.id,items:job.art_pending});else toast('当前没有待确认的图片提示词');}catch(e){toast('读取失败：'+(e.message||''));}}
-async function pollAIJob(){if(!activeAIJob)return;try{const job=await apiFetch('/api/ai/jobs/'+activeAIJob);renderAIProgress(job);const reopenBtn=document.getElementById('artReviewReopen');const waiting=job.stage==='art_review'&&Array.isArray(job.art_pending)&&job.art_pending.length&&!artReviewSubmitted.has(job.id);reopenBtn.style.display=waiting?'':'none';if(waiting&&!artReviewDismissed)openArtReviewModal({mode:'job',jobId:job.id,items:job.art_pending});if(job.status==='queued'||job.status==='running')aiPollTimer=setTimeout(pollAIJob,1800);}catch(e){document.getElementById('aiProgressMessage').textContent='读取制作进度失败：'+e.message;aiPollTimer=setTimeout(pollAIJob,3000);}}
+
+function artSectionsHtml(it){
+  const secs=Array.isArray(it&&it.sections)?it.sections:[];
+  if(!secs.length)return '';
+  const boxes=secs.map(s=>{
+    const isCg=it.kind==='cg';
+    return `<div class="art-sec-box"><div class="art-sec-head">${artEsc(s.label)}</div><div class="art-sec-hint">${artEsc(s.hint||'')}</div>${isCg?`<label>内容（直接编辑）<textarea data-sec-code="${artAttr(s.code)}" data-sec-lang="zh">${artEsc(s.zh||'')}</textarea></label>`:`<div class="art-sec-pair"><label>中文提示词（Seedream 用）<textarea data-sec-code="${artAttr(s.code)}" data-sec-lang="zh">${artEsc(s.zh||'')}</textarea></label><label>英文 tag（ComfyUI 用）<textarea data-sec-code="${artAttr(s.code)}" data-sec-lang="en">${artEsc(s.en||'')}</textarea></label></div>`}</div>`;
+  }).join('');
+  return `<div class="art-tax-head" style="margin-top:6px"><span class="art-tax-title">分类提示词槽位（改动后自动重算下方主提示词）</span></div><div class="art-sec-list">${boxes}</div>`;
+}
+
+function artCardHtml(it,idx){
+  const size=(it.width&&it.height)?`${it.width}×${it.height}px`:'';
+  const quote=it.source_quote?artEsc(it.source_quote):'（未附原文引句，可直接修改提示词）';
+  const catBtn=it.kind==='character'?`<button type="button" class="art-jump-btn" onclick="focusCharVariationsForCard(${idx})">为此角色配表情/角度变体</button>`:'';
+  return `<div class="art-review-card" id="artCard_${idx}" data-idx="${idx}">
+    <div class="art-review-card-head"><span class="art-review-cat">${artEsc(it.category||'图片')}</span><span class="art-review-name">${artEsc(it.name||'')}</span>${size?`<span class="art-review-size">${size}</span>`:''}${catBtn}</div>
+    <div class="art-review-quote">原文依据：${quote}</div>
+    ${artSectionsHtml(it)}${artTaxHtml(it,idx)}
+    <div class="art-rebuild-bar"><button type="button" class="art-rebuild-btn" onclick="refreshArtPromptFromCategories(${idx})">⟳ 按上方分类与字段重算主提示词</button><span class="art-sync-note" id="artSyncNote_${idx}">改分类框或字段后失焦会自动重算</span></div>
+    <label>主绘图提示词（当前引擎直接执行 · 可直接手改）</label><textarea data-field="prompt" rows="5">${artEsc(it.prompt||'')}</textarea>
+    <label>中文完整骨架参考（Seedream 主用；可编辑核对）</label><textarea data-field="prompt_cn" rows="3">${artEsc(it.prompt_cn||'')}</textarea>
+    <label>负向提示词 / 附加禁止元素（可直接修改，出图与补图都会生效）</label><textarea data-field="negative" rows="2" placeholder="例如：多余的武器、眼镜、文字、水印、背景杂物">${artEsc(it.negative||'')}</textarea>
+  </div>`;
+}
+
+function jumpArtCard(idx){
+  const list=document.getElementById('artReviewList'),card=document.getElementById('artCard_'+idx);
+  if(!list||!card)return;
+  list.scrollTo({top:Math.max(0,card.offsetTop-list.offsetTop-4),behavior:'smooth'});
+}
+
+function syncCardFromDom(idx){
+  const it=artReviewState.items[idx];if(!it)return;
+  const card=document.getElementById('artCard_'+idx);if(!card)return;
+  const p=card.querySelector('textarea[data-field="prompt"]'),pc=card.querySelector('textarea[data-field="prompt_cn"]'),neg=card.querySelector('textarea[data-field="negative"]');
+  if(p)it.prompt=p.value;if(pc)it.prompt_cn=pc.value;if(neg)it.negative=neg.value;
+  const spec={...(it.spec||{})};
+  card.querySelectorAll('input[data-leaf-key]').forEach(inp=>{if(!inp.disabled)spec[inp.dataset.leafKey]=inp.value;});
+  it.spec=spec;
+}
+function syncAllCardsFromDom(){artReviewState.items.forEach((_,i)=>syncCardFromDom(i));}
+
+function cacheCurrentArtDraft(){
+  if(!artReviewKey)return;
+  syncAllCardsFromDom();
+  artReviewDraftCache.set(artReviewKey,{items:artClone(artReviewState.items),variations:artClone(artReviewState.variations),candidateCharacters:artClone(artReviewState.candidateCharacters)});
+}
+
+function openArtReviewModal(opt){
+  const mode=opt.mode||'job',jobId=opt.jobId||'';
+  const key=artCacheKey(mode,jobId);
+  const backdrop=document.getElementById('artReviewBackdrop');
+  // 关键修复：弹窗已针对同一任务打开时，轮询绝不重绘 DOM，从而不丢滚动位置与未提交输入。
+  if(backdrop.classList.contains('show')&&artReviewKey===key)return;
+  const fresh=artClone(opt.items||[]);
+  const cached=artReviewDraftCache.get(key);
+  let variations=[],candidateCharacters=opt.candidateCharacters||[];
+  if(cached){
+    const byId=new Map((cached.items||[]).map(x=>[String(x.id),x]));
+    fresh.forEach(it=>{const old=byId.get(String(it.id));if(!old)return;['prompt','prompt_cn','negative','spec','category_edits','sections'].forEach(k=>{if(old[k]!==undefined)it[k]=artClone(old[k]);});});
+    variations=artClone(cached.variations||[]);if(!candidateCharacters.length)candidateCharacters=cached.candidateCharacters||[];
+  }
+  artReviewState={mode,jobId,items:fresh,coverPayload:opt.coverPayload||null,variations,candidateCharacters};
+  artReviewKey=key;artReviewDismissed=false;artReviewDraftDirty=false;
+  document.getElementById('artReviewCount')&& (document.getElementById('artReviewCount').textContent=fresh.length);
+  document.getElementById('artReviewBadge').textContent=mode==='cover'?'作品封面提示词':'图片提示词与人物变体确认';
+  document.getElementById('artReviewHint').innerHTML=mode==='cover'
+    ?'直接修改下方主提示词后点击「按我修改后的内容绘制」。'
+    :`本次共 <b>${fresh.length}</b> 张基础图片待绘制。<b>所有分类槽位、字段、主提示词和负向词都已可直接编辑</b>；改分类或字段后失焦会自动重算主提示词（也可再手改主提示词）。如需额外表情、动作、侧面/仰视/俯视、换服饰等变体，请在上方「人物变体」区配置要生成几张、具体改哪里、放在哪些场景。模板锁定字段与画风/2:3 比例硬锁不会被破坏。`;
+  document.getElementById('artReviewList').innerHTML=fresh.map(artCardHtml).join('');
+  document.getElementById('artReviewNav').innerHTML=fresh.map((it,i)=>`<button type="button" class="art-jump-btn" onclick="jumpArtCard(${i})">${artEsc(it.name||('图'+(i+1)))}</button>`).join('');
+  renderVariationMount();
+  document.getElementById('artReviewYes').style.display='none';
+  document.getElementById('artReviewNo').style.display='';document.getElementById('artReviewSubmit').style.display='';
+  document.getElementById('artReviewNo').textContent=mode==='cover'?'按原提示词生成封面':'按原提示词直接绘制';document.getElementById('artReviewSubmit').textContent=mode==='cover'?'按我修改后的提示词生成封面':'按我修改后的内容绘制';document.getElementById('artReviewNote').textContent=mode==='cover'?'修改主提示词后点「按我修改后的内容生成封面」。':'点「按原提示词直接绘制」只忽略提示词改动；已填写的变体仍会生成。';
+  if(!backdrop.classList.contains('show'))window.__artPrevBodyOverflow=document.body.style.overflow;
+  backdrop.classList.add('show');document.body.style.overflow='hidden';
+  document.getElementById('artReviewList').scrollTop=0;
+}
+
+function closeArtReview(){
+  cacheCurrentArtDraft();
+  document.getElementById('artReviewBackdrop').classList.remove('show');
+  document.body.style.overflow=window.__artPrevBodyOverflow||'';
+  if(artReviewState.mode==='job')artReviewDismissed=true;
+}
+function enableArtEditing(){const first=document.querySelector('#artReviewList textarea[data-field="prompt"]');if(first)first.focus();}
+
+if(!window.__artReviewDelegated){
+  window.__artReviewDelegated=true;
+  document.addEventListener('input',e=>{
+    const list=document.getElementById('artReviewList');
+    if(list&&list.contains(e.target)){
+      const card=e.target.closest('.art-review-card');
+      if(card){syncCardFromDom(Number(card.dataset.idx));artReviewDraftDirty=true;}
+    }
+  });
+  document.addEventListener('change',e=>{
+    const list=document.getElementById('artReviewList');
+    if(list&&list.contains(e.target)&&(e.target.matches('input[data-leaf-key]')||e.target.matches('[data-sec-lang]'))){
+      const card=e.target.closest('.art-review-card');if(!card)return;
+      const idx=Number(card.dataset.idx);syncCardFromDom(idx);artReviewState.items[idx]._catDirty=true;
+      clearTimeout(artSyncTimers[idx]);artSyncTimers[idx]=setTimeout(()=>refreshArtPromptFromCategories(idx),220);
+    }
+  });
+}
+async function refreshArtPromptFromCategories(idx){
+  const it=artReviewState.items[idx];if(!it)return;
+  const card=document.getElementById('artCard_'+idx);if(!card)return;
+  const note=document.getElementById('artSyncNote_'+idx);
+  const catEdits={};
+  card.querySelectorAll('[data-sec-code]').forEach(el=>{
+    const code=el.dataset.secCode,lang=el.dataset.secLang||'zh';
+    catEdits[code]=catEdits[code]||{};catEdits[code][lang]=el.value;
+    if(it.kind==='cg')catEdits[code].en=el.value;
+  });
+  syncCardFromDom(idx);it.category_edits=catEdits;
+  clearTimeout(artSyncTimers[idx]);
+  const seq=(artSyncSeq[idx]||0)+1;artSyncSeq[idx]=seq;artSyncBusy[idx]=true;
+  if(note)note.textContent='正在按分类改动重算主提示词…';
+  try{
+    const itemPayload={kind:it.kind,template_id:it.template_id,name:it.name,facts:it.facts||{},sections:it.sections||[],spec:it.spec||{},lightSpec:it.lightSpec,cg_meta:it.cg_meta,characters_brief:it.characters_brief,char_facts_for_cast:it.char_facts_for_cast,prompt_lang:it.prompt_lang,prompt:it.prompt};
+    const res=await apiFetch('/api/ai/art-prompt-preview',{method:'POST',body:JSON.stringify({item:itemPayload,category_edits:catEdits,spec:it.spec||{}})});
+    if(seq===artSyncSeq[idx]&&res&&res.prompt){
+      it._catDirty=false;it.prompt=res.prompt;it.prompt_cn=res.prompt_zh||res.prompt_cn||it.prompt_cn;
+      if(res.prompt_en)it.prompt_en=res.prompt_en;if(res.spec)it.spec=res.spec;
+      const p=card.querySelector('textarea[data-field="prompt"]'),pc=card.querySelector('textarea[data-field="prompt_cn"]');
+      if(p)p.value=it.prompt;if(pc)pc.value=it.prompt_cn;
+      artReviewDraftDirty=true;
+      if(note)note.textContent='✓ 已把分类与字段改动写进主提示词（可继续手改）';
+    }
+  }catch(err){
+    if(note)note.textContent='自动重算失败：'+(err.message||'')+'（你手改的主提示词未被覆盖）';
+  }finally{artSyncBusy[idx]=false;}
+}
+
+function focusCharVariationsForCard(cardIdx){
+  const it=artReviewState.items[cardIdx];if(!it)return;
+  focusCharVariations(it.name||'');
+}
+function focusCharVariations(char){
+  const det=document.getElementById('artVarDetails');if(det)det.open=true;
+  const input=document.getElementById('exprCharInput');if(input){input.value=char;input.focus();}
+  const wrap=document.getElementById('artVarDetails');if(wrap)wrap.scrollIntoView({block:'start',behavior:'smooth'});
+}
+
+function candidateCharNames(){
+  const out=[];
+  const push=n=>{n=String(n||'').trim();if(n&&!out.includes(n))out.push(n);};
+  (artReviewState.candidateCharacters||[]).forEach(c=>push(typeof c==='string'?c:c&&c.name));
+  (artReviewState.items||[]).forEach(it=>{if(it.kind==='character')push(it.name);});
+  (artReviewState.variations||[]).forEach(v=>push(v.character_name));
+  return out;
+}
+function varBadgeText(){return `已配置 ${(artReviewState.variations||[]).length} 张变体`;}
+function newVarRow(char,presetIdx){
+  const p=VARIATION_PRESETS[presetIdx%VARIATION_PRESETS.length];
+  return {uid:'vr_'+(++varUidSeq)+'_'+Math.random().toString(36).slice(2,6),character_name:char,label:p.label,change_prompt:p.change_prompt,placement_hint:p.placement_hint};
+}
+
+function renderVariationMount(){
+  const mount=document.getElementById('artVariationMount');
+  if(!mount)return;
+  if(artReviewState.mode!=='job'){mount.innerHTML='';return;}
+  mount.innerHTML=`<details class="art-var-wrap" id="artVarDetails"><summary><span><b>人物变体：基于原角色母版改图</b>（表情 / 动作 / 侧面仰视俯视 / 指定换服饰）</span><span id="artVarCountBadge">${varBadgeText()}</span></summary>
+    <div class="art-var-body">
+      <div class="form-help" style="margin:0 0 8px;line-height:1.55">选定角色与生成几张后点「添加/设置数量」，系统会先给出可编辑示例行；请按你的想法填写<b>具体哪里变化</b>和<b>放置在哪些场景/情节</b>。未在“具体变化”里要求改的脸、五官、发型、服装和画风全部锁定母版不变；出图严格以该角色已生成的母版为参考图改图。</div>
+      <div class="art-var-add-bar">
+        <input id="exprCharInput" list="exprCharNameOptions" placeholder="输入或选择角色名">
+        <datalist id="exprCharNameOptions"></datalist>
+        <select id="exprCountSelect" aria-label="生成几个变体">${[1,2,3,4,5,6].map(n=>`<option value="${n}">${n} 张</option>`).join('')}</select>
+        <button type="button" class="art-var-add-btn" data-vaction="apply-count">添加 / 设置该角色数量</button>
+      </div>
+      <div id="artVarBlocks"></div>
+    </div></details>`;
+  const names=candidateCharNames();
+  const dl=document.getElementById('exprCharNameOptions');if(dl)dl.innerHTML=names.map(n=>`<option value="${artAttr(n)}"></option>`).join('');
+  const firstName=names[0]||'';const ci=document.getElementById('exprCharInput');if(ci&&firstName)ci.value=firstName;
+  if(artReviewState.variations.length){const d=document.getElementById('artVarDetails');if(d)d.open=true;}
+  renderVariationBlocks();
+}
+
+function renderVariationBlocks(){
+  const wrap=document.getElementById('artVarBlocks');if(!wrap)return;
+  const badge=document.getElementById('artVarCountBadge');if(badge)badge.textContent=varBadgeText();
+  const order=[],groups={};
+  (artReviewState.variations||[]).forEach(r=>{if(!groups[r.character_name]){groups[r.character_name]=[];order.push(r.character_name);}groups[r.character_name].push(r);});
+  if(!order.length){wrap.innerHTML='<div class="form-help" style="padding:4px 0">还没有配置变体（默认只出原母版）。在上方输入角色名、选张数即可添加。</div>';return;}
+  wrap.innerHTML=order.map(char=>{
+    const rows=groups[char];
+    const opts=[1,2,3,4,5,6,7,8].map(n=>`<option value="${n}"${n===rows.length?' selected':''}>${n} 张</option>`).join('');
+    const cards=rows.map((r,k)=>`<div class="art-var-row" data-var-row="${artAttr(r.uid)}">
+      <div class="art-var-row-top"><span class="art-review-cat">#${k+1}</span><input data-var-field="label" value="${artAttr(r.label)}" placeholder="变体名称，如：愤怒正脸" aria-label="变体名称"><button type="button" class="art-var-mini-btn danger" data-vaction="remove-row" data-uid="${artAttr(r.uid)}">移除本张</button></div>
+      <div class="art-var-chips">常用填入：${VARIATION_PRESETS.map((p,pi)=>`<button type="button" data-vaction="preset" data-pi="${pi}" data-uid="${artAttr(r.uid)}">${artEsc(p.label)}</button>`).join('')}</div>
+      <label style="font-size:10px;color:#6b5a40;font-weight:700">具体哪里发生变化（表情/正侧脸/视角/动作/指定服饰等；未写部分默认不变）</label>
+      <textarea data-var-field="change_prompt" placeholder="例如：表情极度愤怒，正脸，眉头紧锁；或：三分之二侧面抱臂；或：换成雨夜黑色斗篷" aria-label="具体哪里发生变化">${artEsc(r.change_prompt)}</textarea>
+      <label style="font-size:10px;color:#6b5a40;font-weight:700">放置在哪些场景 / 什么情节下使用（AI 会按此自动匹配剧情节点）</label>
+      <textarea data-var-field="placement_hint" placeholder="例如：主角极度愤怒、拍桌或对质的时候；也可写具体场景名或第几章，如：第三章 书房争吵" aria-label="放置在哪些场景">${artEsc(r.placement_hint)}</textarea>
+    </div>`).join('');
+    return `<div class="art-var-char-block" data-var-char="${artAttr(char)}">
+      <div class="art-var-char-head"><b>${artEsc(char)}</b><span class="form-help">变体数量</span><select data-vcount="${artAttr(char)}">${opts}</select><button type="button" class="art-var-mini-btn" data-vaction="add-row" data-char="${artAttr(char)}">＋ 再加 1 张</button><button type="button" class="art-var-mini-btn danger" data-vaction="remove-char" data-char="${artAttr(char)}">移除该角色变体</button></div>
+      ${cards}</div>`;
+  }).join('');
+}
+
+function setCharVariationCount(char,n){
+  char=String(char||'').trim();n=Math.max(1,Math.min(8,Number(n)||1));
+  if(!char){toast('请先填写角色名');return;}
+  const list=artReviewState.variations||[];
+  const mine=list.filter(r=>r.character_name===char);
+  if(mine.length>n){
+    const removeUids=new Set(mine.slice(n).map(r=>r.uid));
+    artReviewState.variations=list.filter(r=>!removeUids.has(r.uid));
+  }else if(mine.length<n){
+    const additions=[];for(let i=mine.length;i<n;i++)additions.push(newVarRow(char,i));
+    const lastIdx=list.reduce((acc,r,idx)=>r.character_name===char?idx:acc,-1);
+    if(lastIdx>=0)list.splice(lastIdx+1,0,...additions);else list.push(...additions);
+  }
+  renderVariationBlocks();
+}
+function applyGlobalVariationCount(){
+  const char=String(document.getElementById('exprCharInput')?.value||'').trim();
+  const n=Number(document.getElementById('exprCountSelect')?.value||1);
+  if(!char){toast('请先输入或选择角色名');document.getElementById('exprCharInput')?.focus();return;}
+  setCharVariationCount(char,n);toast(`已为「${char}」设置 ${n} 张变体配置，可继续修改变化与放置场景`);
+}
+
+if(!window.__artVarDelegated){
+  window.__artVarDelegated=true;
+  document.addEventListener('input',e=>{
+    const mount=document.getElementById('artVariationMount');if(!mount||!mount.contains(e.target))return;
+    const field=e.target.dataset.varField,uidRow=e.target.closest('[data-var-row]');
+    if(!field||!uidRow)return;
+    const row=(artReviewState.variations||[]).find(r=>r.uid===uidRow.dataset.varRow);
+    if(row){row[field]=e.target.value;e.target.classList.remove('art-var-err');}
+  });
+  document.addEventListener('change',e=>{
+    if(e.target&&e.target.matches('select[data-vcount]'))setCharVariationCount(e.target.dataset.vcount,Number(e.target.value));
+  });
+  document.addEventListener('click',e=>{
+    const btn=e.target.closest('[data-vaction]');if(!btn)return;
+    if(!document.getElementById('artVariationMount')?.contains(btn))return;
+    const act=btn.dataset.vaction;
+    if(act==='apply-count')applyGlobalVariationCount();
+    else if(act==='add-row')setCharVariationCount(btn.dataset.char,(artReviewState.variations||[]).filter(r=>r.character_name===btn.dataset.char).length+1);
+    else if(act==='remove-char'){artReviewState.variations=(artReviewState.variations||[]).filter(r=>r.character_name!==btn.dataset.char);renderVariationBlocks();}
+    else if(act==='remove-row'){artReviewState.variations=(artReviewState.variations||[]).filter(r=>r.uid!==btn.dataset.uid);renderVariationBlocks();}
+    else if(act==='preset'){
+      const row=(artReviewState.variations||[]).find(r=>r.uid===btn.dataset.uid);const p=VARIATION_PRESETS[Number(btn.dataset.pi)||0];
+      if(row&&p){row.label=p.label;row.change_prompt=p.change_prompt;row.placement_hint=p.placement_hint;renderVariationBlocks();}
+    }
+  });
+}
+
+function validateVariationRows(){
+  const rows=artReviewState.variations||[];
+  for(const row of rows){
+    if(!String(row.character_name||'').trim()||!String(row.change_prompt||'').trim()||!String(row.placement_hint||'').trim()){
+      const det=document.getElementById('artVarDetails');if(det)det.open=true;
+      renderVariationBlocks();
+      const el=document.querySelector(`[data-var-row="${CSS.escape(row.uid)}"]`);
+      if(el){el.scrollIntoView({block:'center',behavior:'smooth'});const missing=!String(row.change_prompt||'').trim()?el.querySelector('[data-var-field="change_prompt"]'):!String(row.placement_hint||'').trim()?el.querySelector('[data-var-field="placement_hint"]'):el.querySelector('input');if(missing){missing.classList.add('art-var-err');missing.focus();}}
+      toast('请补全变体的「具体哪里变化」和「放置在哪些场景」（不需要的行可点「移除本张」）');
+      return false;
+    }
+  }
+  return true;
+}
+function collectArtReviewItems(){
+  syncAllCardsFromDom();
+  return artReviewState.items.map(it=>({id:it.id,prompt:String(it.prompt||'').trim(),negative:String(it.negative||'').trim(),prompt_cn:String(it.prompt_cn||'').trim(),spec:it.spec||{},category_edits:it.category_edits||{}}));
+}
+function collectExpressionRequests(){
+  return (artReviewState.variations||[]).map(r=>({id:r.uid,character_name:String(r.character_name||'').trim(),label:String(r.label||'').trim(),change_prompt:String(r.change_prompt||'').trim(),placement_hint:String(r.placement_hint||'').trim()}));
+}
+async function submitArtReview(action){
+  if(artReviewSubmitting)return;
+  if(artReviewState.mode!=='job'&&!artReviewState.items.length)return;
+  if(artReviewState.mode==='job'&&!validateVariationRows())return;
+  if(action==='as_is'&&artReviewDraftDirty&&artReviewState.mode==='job'){
+    if(!confirm('你修改过提示词或分类字段。点「按原提示词直接绘制」会忽略这些提示词改动（但你配置好的表情/人物变体仍会生成）。确定按原提示词直接绘制吗？'))return;
+  }
+  if(action==='edited'){
+    for(let i=0;i<artReviewState.items.length;i++){
+      clearTimeout(artSyncTimers[i]);
+      if(artReviewState.items[i]._catDirty)await refreshArtPromptFromCategories(i);
+    }
+  }
+  const items=collectArtReviewItems();
+  const expressionRequests=artReviewState.mode==='job'?collectExpressionRequests():[];
+  artReviewSubmitting=true;
+  const btns=['artReviewYes','artReviewNo','artReviewSubmit'].map(id=>document.getElementById(id)).filter(Boolean);btns.forEach(b=>{b.disabled=true;});
+  try{
+    if(artReviewState.mode==='cover'){
+      const payload=artReviewState.coverPayload||{};const finalPrompt=items[0]?items[0].prompt:'';
+      document.getElementById('artReviewBackdrop').classList.remove('show');document.body.style.overflow=window.__artPrevBodyOverflow||'';
+      await generateCoverNow(payload,finalPrompt);
+    }else{
+      const resp=await apiFetch('/api/ai/jobs/'+artReviewState.jobId+'/art-decision',{method:'POST',body:JSON.stringify({action,items,expression_requests:expressionRequests})});
+      artReviewSubmitted.add(artReviewState.jobId);
+      artReviewDraftCache.delete(artReviewKey);
+      document.getElementById('artReviewBackdrop').classList.remove('show');document.body.style.overflow=window.__artPrevBodyOverflow||'';
+      const ec=(resp&&typeof resp.expression_requests==='number')?resp.expression_requests:expressionRequests.length;
+      const baseMsg=action==='edited'?'已按你修改后的提示词开始绘制':'已按确认的原提示词开始绘制';
+      toast(baseMsg+(ec?`，另将基于母版改图生成 ${ec} 张人物变体并自动放入场景`:''));
+    }
+  }catch(e){toast('提交失败：'+(e.message||'请确认后端已重启'));}
+  finally{artReviewSubmitting=false;btns.forEach(b=>{b.disabled=false;});}
+}
+async function reopenArtReview(){
+  if(!activeAIJob)return;
+  try{
+    const job=await apiFetch('/api/ai/jobs/'+activeAIJob);
+    if(job.stage==='art_review'&&Array.isArray(job.art_pending)&&job.art_pending.length)openArtReviewModal({mode:'job',jobId:job.id,items:job.art_pending,candidateCharacters:job.result?.candidate_characters||[]});
+    else toast('当前不在图片提示词确认阶段（可能已确认或超时继续绘制）');
+  }catch(e){toast('读取失败：'+(e.message||''));}
+}
+async function pollAIJob(){
+  if(!activeAIJob)return;
+  try{
+    const job=await apiFetch('/api/ai/jobs/'+activeAIJob);renderAIProgress(job);
+    const reopenBtn=document.getElementById('artReviewReopen');
+    const waiting=job.stage==='art_review'&&Array.isArray(job.art_pending)&&job.art_pending.length&&!artReviewSubmitted.has(job.id);
+    if(reopenBtn)reopenBtn.style.display=waiting?'':'none';
+    const backdrop=document.getElementById('artReviewBackdrop');
+    const openForThis=backdrop&&backdrop.classList.contains('show')&&artReviewState.mode==='job'&&artReviewState.jobId===job.id;
+    if(waiting&&!artReviewDismissed&&!openForThis){
+      openArtReviewModal({mode:'job',jobId:job.id,items:job.art_pending,candidateCharacters:job.result?.candidate_characters||[]});
+    }else if(openForThis&&!waiting){
+      // 超时或已提交离开 art_review 阶段时关闭过期弹窗，避免提交被拒
+      backdrop.classList.remove('show');document.body.style.overflow=window.__artPrevBodyOverflow||'';artReviewDismissed=true;
+      if(artReviewSubmitted.has(job.id))toast('已收到确认，开始绘制…');else toast('提示词确认已超时结束，任务已自动继续');
+    }
+    if(job.status==='queued'||job.status==='running')aiPollTimer=setTimeout(pollAIJob,1800);
+  }catch(e){document.getElementById('aiProgressMessage').textContent='读取制作进度失败：'+e.message;aiPollTimer=setTimeout(pollAIJob,3000);}
+}
 function highlightAiTemplate(){const v=document.getElementById('aiTemplateId')?.value||'auto';document.querySelectorAll('#aiTemplatePreviewBox .tpl-card').forEach(el=>el.classList.toggle('active',el.dataset.tpl===v));}
-async function startAIGeneration(workId){document.getElementById('aiProgressBackdrop').classList.add('show');document.getElementById('aiProgressClose').disabled=true;document.getElementById('aiOpenStoryBtn').style.display='none';document.getElementById('aiProgressResult').textContent='请保持此页面打开。完成后，生成内容会自动保存到当前作品的人物库、场景库和故事编辑器。';document.getElementById('aiProgressSteps').innerHTML='';try{const result=await apiFetch(`/api/works/${workId}/ai-generate`,{method:'POST',body:JSON.stringify({scope:document.getElementById('aiScope').value,adaptation:document.getElementById('aiAdaptation').value,template_id:document.getElementById('aiTemplateId')?.value||'auto'})});activeAIJob=result.job_id;pollAIJob();document.getElementById('aiProgressClose').onclick=()=>document.getElementById('aiProgressBackdrop').classList.remove('show');document.getElementById('aiOpenStoryBtn').onclick=async()=>{document.getElementById('aiProgressBackdrop').classList.remove('show');await loadWorks();openStoryChooser();};}catch(e){document.getElementById('aiProgressMessage').textContent='无法启动 AI 制作';document.getElementById('aiProgressResult').textContent=e.message;document.getElementById('aiProgressClose').disabled=false;document.getElementById('aiProgressClose').onclick=()=>document.getElementById('aiProgressBackdrop').classList.remove('show');}}
-async function publishWork(button,id,status){
- const message=status==='draft'?'确认下架作品？':'发布已保存的版本？更新发布会使旧版阅读存档失效。';
- if(!confirm(message))return;
- button.disabled=true;
- try{
-   await apiFetch(`/api/works/${id}`,{method:'PATCH',body:JSON.stringify({status})});
-   await loadWorks();
-   toast(status==='draft'?'已取消发布':'已发布到读者端');
- }catch(error){
-   let reason=error.message;
-   try{reason=JSON.parse(reason).detail||reason;}catch{}
-   toast('操作失败：'+reason);
- }finally{button.disabled=false;}
+let currentAIJobSnapshot=null, aiModalWorkId=null;
+function apiErrMsg(e){try{const j=JSON.parse(e.message||'');if(j.detail==='Not Found')return '接口未找到（后端旧进程尚未重启加载新接口，Not Found）';return j.detail||e.message;}catch(_){return e.message||'操作失败';}}
+function isRouteNotFound(e){return String((e&&e.message)||'').includes('Not Found');}
+function aiWorkStatusBadge(w){
+  const j=w.latest_ai_job;if(!j||LOCAL_MODE)return '';
+  let txt='',color='#667085';
+  if(j.status==='running'||j.status==='queued'){txt=`AI 生成中 ${Number(j.progress||0)}%`;color='#2563eb';}
+  else if(j.status==='failed'){txt='AI 生成失败 · 可点「重试续跑」';color='#d92d20';}
+  else if(j.status==='cancelled'){txt='AI 任务已取消 · 可点「重试续跑」';color='#b54708';}
+  else if(j.status==='completed'){txt=j.image_status==='partial'||j.image_status==='failed'?'AI 剧本完成（部分图片失败，可点重试补图）':'AI 已生成';color=j.image_status==='failed'||j.image_status==='partial'?'#b54708':'#15803d';}
+  return `<div class="work-desc" style="color:${color};font-weight:600;margin-top:3px">${txt}</div>`;
 }
-async function deleteWork(id){
- if(!confirm('确定删除这部作品吗？'))return;
- if(LOCAL_MODE){writeLocalWorks(readLocalWorks().filter(w=>String(w.id)!==String(id)));toast('作品已删除');await loadWorks();return;}
- try{await apiFetch(`/api/works/${id}`,{method:'DELETE'});toast('作品已删除');await loadWorks();}
- catch(e){toast('删除失败，请检查后端接口');}
+function openAiProgressForJob(workId, jobId){
+  aiModalWorkId=Number(workId)||aiModalWorkId;
+  activeAIJob=jobId;artReviewDismissed=false;artReviewSubmitted.delete(jobId);
+  currentAIJobSnapshot=null;
+  clearTimeout(aiPollTimer);
+  document.getElementById('aiProgressBackdrop').classList.add('show');
+  document.getElementById('aiProgressClose').disabled=false;
+  document.getElementById('aiOpenStoryBtn').style.display='none';
+  document.getElementById('aiRetryBtn').style.display='none';
+  document.getElementById('aiCancelBtn').style.display='none';
+  document.getElementById('aiProgressResult').textContent='正在读取任务状态…';
+  document.getElementById('aiProgressMessage').textContent='正在准备…';
+  document.getElementById('aiOpenStoryBtn').onclick=()=>{
+    const wid=aiModalWorkId;
+    closeAiProgressModal();
+    loadWorks().then(()=>{const w=allWorks.find(x=>String(x.id)===String(wid));if(w)enterStoryEditor(w.id);else openStoryChooser();});
+  };
+  pollAIJob();
 }
+function closeAiProgressModal(){
+  const running=currentAIJobSnapshot&&(currentAIJobSnapshot.status==='running'||currentAIJobSnapshot.status==='queued');
+  document.getElementById('aiProgressBackdrop').classList.remove('show');
+  if(running)toast('已关闭小窗，后台仍在继续生成；可在作品管理点「生成进度」重新查看');
+}
+function updateAiModalActionButtons(job){
+  if(!job)return;
+  const st=job.status;
+  const canRetry=st==='failed'||st==='cancelled'||(st==='completed'&&(job.result?.image_status==='failed'||job.result?.image_status==='partial'));
+  const active=st==='running'||st==='queued';
+  document.getElementById('aiRetryBtn').style.display=canRetry?'inline-flex':'none';
+  document.getElementById('aiCancelBtn').style.display=active?'inline-flex':'none';
+  if(st==='failed'){
+    document.getElementById('aiProgressResult').textContent='制作失败：'+(job.message||'未知错误')+'。已完成的章节与已出图片已保留在检查点中，点击「重试（继续上次进度）」只续做未完成部分，避免重复扣费。';
+    document.getElementById('aiProgressClose').disabled=false;
+    clearTimeout(aiPollTimer);
+  }else if(st==='cancelled'){
+    document.getElementById('aiProgressResult').textContent='任务已取消/停止。已完成的章节、提示词与已出图片均已保留，点击「重试（继续上次进度）」可从断点继续。';
+    clearTimeout(aiPollTimer);
+  }else if(canRetry&&st==='completed'){
+    document.getElementById('aiProgressResult').textContent+=' 部分图片未成功，可点击「重试（继续上次进度）」只补失败或未生成的图片。';
+  }
+}
+async function startAIGeneration(workId){
+  if(LOCAL_MODE){toast('本地模式不支持在线 AI 生成，请启动后端服务');return;}
+  try{
+    const result=await apiFetch(`/api/works/${workId}/ai-generate`,{method:'POST',body:JSON.stringify({scope:document.getElementById('aiScope')?.value||'first',adaptation:document.getElementById('aiAdaptation')?.value||'faithful',template_id:document.getElementById('aiTemplateId')?.value||'auto',dialogue_preset:document.getElementById('aiDialoguePreset')?.value||'auto'})});
+    openAiProgressForJob(workId,result.job_id);
+  }catch(e){toast('启动 AI 生成失败：'+apiErrMsg(e));}
+}
+async function retryModalAiJob(){
+  const j=currentAIJobSnapshot, wid=aiModalWorkId||j?.work_id;
+  if(!wid)return;
+  await retryAiJobById(j?.id||null,wid);
+}
+async function regenerateModalWork(){
+  const wid=aiModalWorkId||currentAIJobSnapshot?.work_id;
+  if(wid)await regenerateWork(wid);
+}
+async function deleteModalWork(){
+  const wid=aiModalWorkId||currentAIJobSnapshot?.work_id;
+  if(wid)await deleteWorkShared(wid);
+}
+async function cancelCurrentAiJob(){
+  const jid=currentAIJobSnapshot?.id||activeAIJob;
+  if(!jid)return;
+  try{await apiFetch('/api/ai/jobs/'+jid+'/cancel',{method:'POST'});toast('已请求停止任务（已完成部分已保留，可重试）');if(activeAIJob)pollAIJob();}
+  catch(e){toast('停止失败：'+apiErrMsg(e));}
+}
+async function retryAiJobById(jobId,workId){
+  if(LOCAL_MODE){toast('本地模式不支持 AI 重试');return;}
+  try{
+    const res=await apiFetch(`/api/works/${workId}/ai-retry`,{method:'POST',body:JSON.stringify(jobId?{job_id:jobId}:{})});
+    document.getElementById('artReviewBackdrop')?.classList.remove('show');
+    openAiProgressForJob(workId,res.job_id);
+    toast('已开始续跑：自动复用已完成的章节、提示词与已出图片，只补未完成部分');
+    loadWorks();
+  }catch(e){
+    if(isRouteNotFound(e)){
+      try{
+        let opts={scope:'first'};
+        try{const last=await apiFetch(`/api/works/${workId}/ai-latest`);if(last&&last.options)opts=last.options;}catch(_){ }
+        opts={scope:opts.scope||'first',adaptation:opts.adaptation||'faithful',template_id:opts.template_id||'auto',art_style:opts.art_style||'',dialogue_preset:opts.dialogue_preset||'auto'};
+        const res2=await apiFetch(`/api/works/${workId}/ai-generate`,{method:'POST',body:JSON.stringify(opts)});
+        openAiProgressForJob(workId,res2.job_id);
+        toast('后端旧进程未加载续跑接口，已兼容重新发起生成；重启后端后可真正断点续跑避免重复扣费');
+        loadWorks();return;
+      }catch(e2){toast('重试启动失败：'+apiErrMsg(e2));return;}
+    }
+    toast('重试启动失败：'+apiErrMsg(e));
+  }
+}
+async function retryWorkLatest(workId){
+  if(LOCAL_MODE){toast('本地模式不支持 AI 重试');return;}
+  try{
+    const j=await apiFetch(`/api/works/${workId}/ai-latest`);
+    if(j&&(j.status==='running'||j.status==='queued')){openAiProgressForJob(workId,j.id);return;}
+    if(j&&(j.can_retry||j.status==='failed'||j.status==='cancelled')){await retryAiJobById(j.id,workId);return;}
+    toast('最近一次生成未处于失败/中断状态；如需重新创作请点击「重新生成」');
+  }catch(e){toast('查询任务状态失败：'+apiErrMsg(e));}
+}
+async function regenerateWork(workId){
+  if(LOCAL_MODE){toast('本地模式不支持 AI 重新生成');return;}
+  if(!confirm('重新生成将沿用上次参数从头重新创作（不沿用上次中断检查点；若旧任务正在跑会先取消它）。新剧本完成后会替换当前草稿剧本，是否继续？'))return;
+  if(activeStoryWork&&String(activeStoryWork.id)===String(workId)&&typeof StoryMap!=='undefined'){StoryMap.close&&StoryMap.close();document.body.classList.remove('editing-story');page('作品管理');}
+  try{
+    const res=await apiFetch(`/api/works/${workId}/ai-regenerate`,{method:'POST',body:'{}'});
+    openAiProgressForJob(workId,res.job_id);
+    toast('已启动重新生成（重新创作剧本）');
+    loadWorks();
+  }catch(e){
+    if(isRouteNotFound(e)){
+      // 后端旧进程尚未重启时的自动兼容：回退到原有 /ai-generate 接口，保证点击重新生成确实能跑起来。
+      try{
+        let opts={scope:'first'};
+        try{const last=await apiFetch(`/api/works/${workId}/ai-latest`);if(last&&last.options)opts=last.options;}catch(_){ }
+        opts={scope:opts.scope||'first',adaptation:opts.adaptation||'faithful',template_id:opts.template_id||'auto',art_style:opts.art_style||'',dialogue_preset:opts.dialogue_preset||'auto'};
+        const res2=await apiFetch(`/api/works/${workId}/ai-generate`,{method:'POST',body:JSON.stringify(opts)});
+        openAiProgressForJob(workId,res2.job_id);
+        toast('检测到后端仍是旧进程：已兼容调用原生成接口完成重新生成（建议尽快重启后端以启用断点续跑）');
+        loadWorks();return;
+      }catch(e2){toast('重新生成启动失败：'+apiErrMsg(e2));return;}
+    }
+    toast('重新生成启动失败：'+apiErrMsg(e));
+  }
+}
+async function deleteWorkShared(id){
+  const w=(allWorks||[]).find(x=>String(x.id)===String(id));
+  const running=w&&w.latest_ai_job&&(w.latest_ai_job.status==='running'||w.latest_ai_job.status==='queued');
+  const msg=(running?'该作品正在生成中，删除会立即停止后台生成任务并取消扣费。\n\n':'')+'确定删除作品「'+(w?.title||id)+'」吗？将删除草稿剧本、发布快照、人物关联、场景记录与 AI 检查点，此操作不可撤销。';
+  if(!confirm(msg))return;
+  if(LOCAL_MODE){writeLocalWorks(readLocalWorks().filter(x=>String(x.id)!==String(id)));toast('作品已删除');await loadWorks();return;}
+  try{
+    await apiFetch(`/api/works/${id}`,{method:'DELETE'});
+    if(String(aiModalWorkId)===String(id)||(currentAIJobSnapshot&&String(currentAIJobSnapshot.work_id)===String(id))){
+      clearTimeout(aiPollTimer);activeAIJob=null;aiModalWorkId=null;currentAIJobSnapshot=null;
+      document.getElementById('aiProgressBackdrop').classList.remove('show');
+    }
+    document.getElementById('artReviewBackdrop')?.classList.remove('show');
+    if(activeStoryWork&&String(activeStoryWork.id)===String(id)){
+      if(typeof StoryMap!=='undefined'&&StoryMap.close)StoryMap.close();
+      document.body.classList.remove('editing-story');activeStoryWork=null;storyData=null;page('作品管理');
+    }
+    toast('作品已删除');await loadWorks();
+  }catch(e){toast('删除失败：'+apiErrMsg(e));}
+}
+
+let storyAiLatestJob=null;
+function ensureStoryEditorActionButtons(){
+  if(typeof StoryMap==='undefined')return;
+  const header=document.querySelector('#storyMap header');
+  if(!header)return;
+  // 兼容外部 story-map.js 被浏览器缓存的情况：没有则内联注入直接绑定的按钮条；有则直接绑定防止双触发。
+  let regenBtn=header.querySelector('[data-action="regenWork"]');
+  let retryBtn=document.getElementById('mapAiRetryBtn');
+  let delBtn=header.querySelector('[data-action="deleteWork"]');
+  if(!regenBtn||!delBtn){
+    if(!header.querySelector('.story-ai-inline-bar')){
+      const strip=document.createElement('div');
+      strip.className='story-ai-inline-bar';
+      const b1=document.createElement('button');b1.type='button';b1.className='primary-ai';b1.textContent='重新启动';b1.title='重新生成这部作品（重新跑 AI 剧本制作）';b1.onclick=e=>{e.stopPropagation();regenerateCurrentStoryWork();};
+      const b2=document.createElement('button');b2.type='button';b2.className='js-story-ai-retry';b2.textContent='重试续跑';b2.style.display='none';b2.onclick=e=>{e.stopPropagation();retryCurrentStoryWork();};
+      const b3=document.createElement('button');b3.type='button';b3.className='danger-ai';b3.textContent='删除作品';b3.onclick=e=>{e.stopPropagation();deleteCurrentStoryWork();};
+      strip.append(b1,b2,b3);header.append(strip);
+    }
+  }else if(!regenBtn.dataset.inlineBound){
+    regenBtn.textContent='重新启动';
+    regenBtn.onclick=e=>{e.stopPropagation();regenerateCurrentStoryWork();};
+    regenBtn.dataset.inlineBound='1';
+  }
+  if(delBtn&&!delBtn.dataset.inlineBound){
+    delBtn.onclick=e=>{e.stopPropagation();deleteCurrentStoryWork();};
+    delBtn.dataset.inlineBound='1';
+  }
+  if(retryBtn&&!retryBtn.dataset.inlineBound){
+    retryBtn.onclick=e=>{e.stopPropagation();retryCurrentStoryWork();};
+    retryBtn.dataset.inlineBound='1';
+  }
+}
+async function refreshStoryEditorAiActions(){
+  ensureStoryEditorActionButtons();
+  if(!activeStoryWork){document.querySelectorAll('#mapAiRetryBtn,.js-story-ai-retry').forEach(b=>b.style.display='none');return;}
+  try{
+    const j=await apiFetch(`/api/works/${activeStoryWork.id}/ai-latest`);
+    storyAiLatestJob=j&&j.id?j:null;
+    document.querySelectorAll('#mapAiRetryBtn,.js-story-ai-retry').forEach(b=>{
+      if(storyAiLatestJob&&(storyAiLatestJob.status==='running'||storyAiLatestJob.status==='queued')){
+        b.style.display='';b.textContent='查看生成进度';
+      }else if(storyAiLatestJob&&(storyAiLatestJob.can_retry||storyAiLatestJob.status==='failed'||storyAiLatestJob.status==='cancelled')){
+        b.style.display='';b.textContent='重试生成（续跑）';
+      }else b.style.display='none';
+    });
+  }catch(_){ }
+}
+async function retryCurrentStoryWork(){
+  if(!activeStoryWork)return;
+  const wid=activeStoryWork.id;
+  const running=storyAiLatestJob&&(storyAiLatestJob.status==='running'||storyAiLatestJob.status==='queued');
+  if(typeof StoryMap!=='undefined'&&StoryMap.close)StoryMap.close();document.body.classList.remove('editing-story');page('作品管理');
+  if(running){openAiProgressForJob(wid,storyAiLatestJob.id);return;}
+  await retryWorkLatest(wid);
+}
+async function regenerateCurrentStoryWork(){if(activeStoryWork)await regenerateWork(activeStoryWork.id);}
+async function deleteCurrentStoryWork(){if(activeStoryWork)await deleteWorkShared(activeStoryWork.id);}
+async function deleteWork(id){await deleteWorkShared(id);}
 document.getElementById('addWorkBtn').addEventListener('click',()=>openWorkModal('create'));
 document.getElementById('refreshWorksBtn').addEventListener('click',loadWorks);
 document.getElementById('worksSearch').addEventListener('input',filter);
@@ -523,7 +1131,7 @@ storyWrite=storyWrite.catch(()=>{}).then(()=>apiFetch(path,{method:'PUT',body}))
 await storyWrite;}if(showToast)toast('故事结构已保存');}
 async function openStoryChooser(){try{document.querySelector('#storyChooserBackdrop .modal-head h2').textContent='选择要编辑的作品';document.querySelector('#storyChooserBackdrop .modal-head p').textContent='每部作品都有独立的章节、时间线和互动分支。';await loadWorks();const list=document.getElementById('storyWorkList');if(!allWorks.length){list.innerHTML='<div class="story-no-works">你还没有创建作品。<br>先创建作品，再开始编排故事。<br><button class="primary" onclick="closeStoryChooser();openWorkModal(\'create\')">＋ 创建第一部作品</button></div>';}else{list.innerHTML=allWorks.map(w=>`<button class="story-work-option" data-story-work="${safe(w.id)}"><img src="${safe(w.cover_url||'')}" onerror="this.style.visibility='hidden'" alt=""><span style="flex:1;min-width:0"><strong>${safe(w.title||'未命名作品')}</strong><small>${safe((w.tags||[]).join(' · ')||'未设置标签')} · ${w.status==='published'?'已发布':'草稿'}</small><small>${safe(w.description||'暂无简介')}</small></span><span style="color:var(--b);font-size:11px">进入 →</span></button>`).join('');list.querySelectorAll('[data-story-work]').forEach(b=>b.addEventListener('click',()=>enterStoryEditor(b.dataset.storyWork)));}document.getElementById('storyChooserBackdrop').classList.add('show');}catch(e){toast('读取作品失败：'+e.message);}}
 function closeStoryChooser(){document.getElementById('storyChooserBackdrop').classList.remove('show');}
-async function enterStoryEditor(workId){const work=allWorks.find(w=>String(w.id)===String(workId));if(!work)return;closeStoryChooser();activeStoryWork=work;try{storyData=await getStory(workId);if(!storyData.chapters?.length)storyData=defaultStory();SceneNodes.prepare(storyData);NodePanel.reset();storyData.chapters.forEach(ensureChapterTracks);activeChapterId=storyData.chapters[0].id;await loadStoryScenes();storyData.chapters.forEach(c=>{detachScenes(c);Studio.order(c);TimelineLanes.repair(c);});StoryMap.open();}catch(e){toast('打开故事失败：'+e.message);}}
+async function enterStoryEditor(workId){const work=allWorks.find(w=>String(w.id)===String(workId));if(!work)return;closeStoryChooser();activeStoryWork=work;try{storyData=await getStory(workId);if(!storyData.chapters?.length)storyData=defaultStory();SceneNodes.prepare(storyData);NodePanel.reset();storyData.chapters.forEach(ensureChapterTracks);activeChapterId=storyData.chapters[0].id;await loadStoryScenes();storyData.chapters.forEach(c=>{detachScenes(c);Studio.order(c);TimelineLanes.repair(c);});StoryMap.open();refreshStoryEditorAiActions();}catch(e){toast('打开故事失败：'+e.message);}}
 async function loadStoryScenes(){try{storyScenes=LOCAL_MODE?await localSceneRequest('readonly'):await apiFetch('/api/scenes');}catch(_){storyScenes=[];}}
 function activeChapter(){return StoryMap.timeline()||StoryMap.chapter();}
 function nodeTypeName(t){return ({scene:'场景切换',narration:'旁白',dialogue:'角色对话',choice:'互动选项',end:'结局',ending:'结局'})[t]||'剧情节点';}
@@ -555,7 +1163,7 @@ function detachScenes(ch){
     nodes.forEach(n=>delete n.sceneId);
   }
 }
-function ensureChapterTracks(ch){if(!Array.isArray(ch.backgroundTracks))ch.backgroundTracks=[];if(!Array.isArray(ch.characterTracks))ch.characterTracks=[];if(!Array.isArray(ch.bgmTracks))ch.bgmTracks=[];if(!Array.isArray(ch.sfxTracks))ch.sfxTracks=[];
+function ensureChapterTracks(ch){if(!Array.isArray(ch.backgroundTracks))ch.backgroundTracks=[];if(!Array.isArray(ch.characterTracks))ch.characterTracks=[];if(!Array.isArray(ch.bgmTracks))ch.bgmTracks=[];if(!Array.isArray(ch.sfxTracks))ch.sfxTracks=[];if(!Array.isArray(ch.cgTracks))ch.cgTracks=[];if(!Array.isArray(ch.effectTracks))ch.effectTracks=[];
   ch.imageTracks ||= [];
   for(const key of ['bgmTracks','sfxTracks']) for(const track of ch[key]) track.duration=Math.max(1,Number(track.duration)||1);
   for(const key of Object.values(visualTracks)){
@@ -624,21 +1232,24 @@ for(const input of [rangeStart,rangeEnd,rangeLength]) input.addEventListener('in
 
 function openMediaTrackModal(type,id=null,col=0,lane){
   if(type==='image') return Studio.select(id);
-  const chapter=activeChapter(), count=window.__tsCount(chapter);
-  const item=id==null?null:chapter[visualTracks[type]].find(t=>String(t.id)===String(id));
+  const chapter=activeChapter(); ensureChapterTracks(chapter);
+  const count=window.__tsCount(chapter);
+  const trackArr=type==='cg'?chapter.cgTracks:chapter[visualTracks[type]];
+  const item=id==null?null:(trackArr||[]).find(t=>String(t.id)===String(id));
   if(id!=null && !item) return;
   mediaEdit={type,item,chapter,lane};
-  const actor=type==='character';
-  const options=actor?charactersOfWork().filter(c=>c.portrait):storyScenes.filter(sc=>sc.preview_url||sc.blob);
+  const actor=type==='character', isCg=type==='cg';
+  const sceneOpts=storyScenes.filter(sc=>sc.preview_url||sc.blob).slice().sort((a,b)=>(b.category==='关键CG'?1:0)-(a.category==='关键CG'?1:0));
+  const options=actor?charactersOfWork().filter(c=>c.portrait):sceneOpts;
   const sel=mediaField('mediaAssetSelect');
   sel.replaceChildren(...options.map(o=>new Option(o.name,o.id)));
   if(item){
     if(!options.some(o=>String(o.id)===String(item.assetId))) sel.add(new Option('原素材暂不可用',item.assetId));
     sel.value=item.assetId;
   }else if(!options.length) sel.add(new Option('暂无可用图片素材',''));
-  mediaField('mediaOverlay').hidden=!options.length;
-  mediaField('mediaTrackBadge').textContent=actor?'人物轨道':'背景轨道';
-  mediaField('mediaTrackTitle').textContent=item?'素材属性':actor?'添加人物立绘':'添加背景图片';
+  mediaField('mediaOverlay').hidden=isCg||!options.length;
+  mediaField('mediaTrackBadge').textContent=actor?'人物轨道':isCg?'CG 插画轨道':'背景轨道';
+  mediaField('mediaTrackTitle').textContent=item?'素材属性':actor?'添加人物立绘':isCg?'添加 CG 插画':'添加背景图片';
   mediaField('mediaModalHint').textContent='本章共 '+count+' 幕。可拖动素材两端调整范围，不会移动文字。';
   mediaField('mediaSlotField').style.display=actor?'block':'none';
   mediaField('mediaSlotSelect').value=item?.slot||'';
@@ -678,7 +1289,7 @@ async function saveMediaTrack(overlay=false){
     else delete track.slot;
   }
   storyData.manualEdits=true;
-  if(!item) chapter[visualTracks[type]].push(track);
+  if(!item) (type==='cg'?chapter.cgTracks:chapter[visualTracks[type]]).push(track);
   TimelineLanes.place(chapter,track);
   closeMediaTrackModal();
   renderStoryEditor();
@@ -1017,7 +1628,9 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
     character: { name: '人物节点', icon: '👤', cls: 'ch' },
     video: { name: '视频节点', icon: '▶', cls: 'video' },
     bgm: { name: '音乐节点', icon: '♫', cls: 'music' },
-    sfx: { name: '音效节点', icon: '⚡', cls: 'sfx' }
+    sfx: { name: '音效节点', icon: '⚡', cls: 'sfx' },
+    cg: { name: 'CG插画', icon: '🎞', cls: 'cg' },
+    effect: { name: '特效', icon: '✨', cls: 'fx' }
   };
   var SLOT_PCT = { left: 20, midleft: 34, center: 50, midright: 66, right: 80 };
   var SLOT_ORDER = ['left', 'midleft', 'center', 'midright', 'right'];
@@ -1134,6 +1747,7 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
       '.ts-scroll{flex:0 0 auto;height:52%;min-height:230px;overflow:auto;padding:8px 16px 14px 0}',
       '.ts-grid{display:block;width:max-content;min-width:100%}',
       '.ts-lane{display:flex;gap:3px;margin-bottom:3px;align-items:stretch}',
+      '.clip.cg{background:#f3e8ff;border-color:#d8b4fe;color:#4c1d95}','.clip.fx{background:#fef3c7;border-color:#fcd34d;color:#78350f}',
       '.ts-lane.head{position:sticky;top:0;z-index:5;background:#eef2f8;padding-bottom:2px}',
       '.ts-lab{position:sticky;left:0;z-index:3;flex:0 0 96px;width:96px;display:flex;flex-direction:column;justify-content:center;gap:2px;background:#f7f9fd;border:1px solid #e6eefa;border-radius:8px;padding:4px 8px;font-size:11px;color:#4a5b70}',
       '.ts-lab b{font-size:11px;color:#33445c}',
@@ -1210,7 +1824,7 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
   }
 
   function ch() { return activeChapter(); }
-  function storyScenes() { return (window.__sf && window.__sf.scenes()) || []; }
+  function timelineSceneList() { return (window.__sf && window.__sf.scenes()) || []; }
   function storyCharacters() {
     var st = window.__sf && window.__sf.story();
     return (st && st.characters) || [];
@@ -1218,7 +1832,7 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
   function esc(v) {
     return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
-  function sceneOf(id) { return storyScenes().find(function (s) { return String(s.id) === String(id); }) || null; }
+  function sceneOf(id) { return timelineSceneList().find(function (s) { return String(s.id) === String(id); }) || null; }
   function charOf(id) { return storyCharacters().find(function (s) { return String(s.id) === String(id); }) || null; }
   function sceneUrl(sc) {
     if (!sc) return '';
@@ -1238,11 +1852,13 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
     if (visualTracks[kind]) return c[visualTracks[kind]];
     if (kind === 'bgm') return c.bgmTracks || (c.bgmTracks = []);
     if (kind === 'sfx') return c.sfxTracks || (c.sfxTracks = []);
+    if (kind === 'cg') return c.cgTracks || (c.cgTracks = []);
+    if (kind === 'effect') return c.effectTracks || (c.effectTracks = []);
     return [];
   }
 
   /** 把一章拆成通用剪辑片段：[{kind,id,start,dur,lane,ref}] */
-  function collectClips(c) { return TimelineLanes.clips(c); }
+  function collectClips(c) { return TimelineLanes.clips(c, true); }
   function laneCount(clips) {
     var max = 0;
     clips.forEach(function (x) { if (x.lane > max) max = x.lane; });
@@ -1353,7 +1969,7 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
           openAudioTrackModal(kind,id);
           return;
         }
-        if(visualTracks[kind]){
+        if(visualTracks[kind] || kind==='cg'){
           stopPlay();
           const col=Number(media.closest('[data-col]').dataset.col);
           const track=arrOf(kind).find(t=>String(t.id)===id);
@@ -1637,7 +2253,7 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
       if (typeof window.addStoryNode === 'function') window.addStoryNode();
       return;
     }
-    if (visualTracks[kind]) {
+    if (visualTracks[kind] || kind==='cg') {
       openMediaTrackModal(kind,null,col,lane);
       return;
     }
@@ -1781,7 +2397,7 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
       ref = arrOf(kind).find(function (x) { return String(x.id) === String(id); });
     }
     if (!ref) return;
-    if (visualTracks[kind]){
+    if (visualTracks[kind] || kind==='cg'){
       if(!activeTracks([ref],tsSel).length)select(Number(ref.startIndex||0));
       return openMediaTrackModal(kind,id);
     }
@@ -1844,7 +2460,7 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
       group('作品',{preview:'从头试玩',report:'完整性检查'}):
       group(place?'选择后点击轨道放置':'第 '+(tsSel+1)+' 幕 · 剧情',
         {text:'剧情文本'})+
-      group('画面与声音',{background:'背景',character:'人物',...(!place?{image:'图片元素',video:'CG 视频'}:{}),bgm:'音乐',sfx:'音效'})+
+      group('画面与声音',{background:'背景',character:'人物',cg:'CG插画',...(!place?{image:'图片元素',video:'视频元素'}:{}),bgm:'音乐',sfx:'音效'})+
       (place?'':'<section><small>时间轴</small>'+
         (compose(ch(),tsSel).node.id?'<button data-add-kind="insert">插入分镜</button>':'')+
         '<button data-addcol>追加空白幕</button><button data-addlane>新建轨道</button></section>');
@@ -2010,11 +2626,11 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
       }
       if (x.kind === 'image') {
         body='<img draggable="false" src="'+esc(Studio.url(activeStoryWork.id,x.ref.assetId))+'"><b>'+esc(x.ref.hidden?'已隐藏':x.ref.name||'图片')+'</b>';
-      } else if (x.kind === 'background') {
+      } else if (x.kind === 'background' || x.kind === 'cg') {
         var sc = sceneOf(x.ref.assetId);
         var url = sceneUrl(sc);
         if (!isStart) {
-          return '<div class="clip bg cont" draggable="false" data-clip="background|' + esc(x.id) + '" title="' + esc(sc ? sc.name : '背景') + '"><i class="k">' + meta.icon + '</i></div>';
+          return '<div class="clip " + meta.cls + " cont" draggable="false" data-clip="' + x.kind + '|' + esc(x.id) + '" title="' + esc(sc ? sc.name : '背景') + '"><i class="k">' + meta.icon + '</i></div>';
         }
         body = '<i class="k">' + meta.icon + '</i>' + (url ? '<img src="' + esc(url) + '" alt="">' : '') +
           '<b>' + esc(sc ? (sc.name || '场景') : '素材丢失') + '</b>';
@@ -2036,7 +2652,7 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
     // 不折叠超过 4 个的片段：每个节点都必须有独立可拖拽的命中区域。
     return here.map(x=>{
       const html=oneClip(x);
-      if(!visualTracks[x.kind] && x.kind!=='bgm' && x.kind!=='sfx') return html;
+      if(!visualTracks[x.kind] && x.kind!=='cg' && x.kind!=='bgm' && x.kind!=='sfx') return html;
       const left=col===x.start, right=col===x.start+x.dur-1;
       const handle=(edge,label)=>`<button type="button" class="range-edge" data-edge="${edge}" title="拖动调整${label}，点击编辑范围" aria-label="调整${label}"></button>`;
       const edges=(left?handle('start','起始幕'):'')+(right?handle('end','结束幕'):'');
@@ -2083,7 +2699,7 @@ window.__sf={scenes:()=>storyScenes,story:()=>storyData,work:()=>activeStoryWork
     if (!stage) return;
     var info = compose(c, tsSel);
     var node = info.node || {};
-    var cgSc=SceneNodes.active(c,c.cgTracks||[],tsSel,node).map(t=>storyScenes.find(x=>String(x.id)===String(t.assetId))).filter(x=>resolveSceneUrl(x));
+    var cgSc=SceneNodes.active(c,c.cgTracks||[],tsSel,node).map(t=>storyScenes.find(x=>String(x.id)===String(t.assetId))).filter(Boolean).filter(x=>resolveSceneUrl(x));
     var sc = cgSc.length?cgSc[0]:backgroundScenes(node,SceneNodes.active(c,c.backgroundTracks,tsSel,node)).at(-1);
     var laid = cgSc.length?{placed:[],hidden:0}:placeChars(SceneNodes.active(c,c.characterTracks,tsSel,node), node.speaker, charOf);
     if(!stage.querySelector('.ts-bg')){

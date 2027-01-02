@@ -76,7 +76,7 @@
 | 4 AI 美术总监 | DeepSeek 编写统一美术提示词；Seedream 生成角色立绘、地点背景图 | DeepSeek Flash + Seedream 5.5 | `DEEPSEEK_API_KEY` + 可选 `ARK_API_KEY`（图片服务） |
 | 5 游戏工程师 | DeepSeek QA 检查 + 确定性数据组装 | DeepSeek Flash | 同一个 `DEEPSEEK_API_KEY` |
 
-五个 Agent 的文字任务共用一个 DeepSeek Key、一个模型名称和一个 Base URL。当前默认模型 ID 为 `deepseek-flash`，默认关闭 thinking 以控制成本；可在 `.env` 中打开。模型名称和接口能力以 DeepSeek 官方文档为准。图片生成是独立能力，仍需单独的 ARK/Seedream Key；没有图片 Key 时，文字剧情、人物资料和节点仍可生成，只跳过图片文件生成。
+各文本 Agent 共用一个 DeepSeek Key、一个模型名称和一个 Base URL。当前默认模型 ID 为 `deepseek-flash`；thinking 默认采用按阶段策略（`DEEPSEEK_THINKING=auto`、`STORYFORGE_THINKING_POLICY=stage`）：整书 Book Canon、章节契约、声线审校与连续性审计开启思考，简单抽取与台词初稿默认关闭，可在 `.env` 中按阶段覆盖。模型名称和接口能力以 DeepSeek 官方文档为准。图片生成是独立能力，仍需单独的 ARK/Seedream Key；没有图片 Key 时，文字剧情、人物资料和节点仍可生成，只跳过图片文件生成。
 
 ### 当前 AI 工作流边界
 

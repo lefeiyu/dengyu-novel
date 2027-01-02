@@ -383,8 +383,8 @@ def compose_cn(kind: str, spec: dict) -> str:
     return '；'.join(chunks)
 
 
-def breakdown(kind: str, spec: dict) -> list:
-    """前端渲染用的分级结构：一级分组 → 二级项 → 三级字段（英文 tag / 中文名）。"""
+def breakdown(kind: str, spec: dict, include_empty: bool = False) -> list:
+    """前端渲染用的分级结构：一级分组 → 二级项 → 三级字段（英文 tag / 中文名 / 可编辑标记）。"""
     out = []
     for group in groups(kind):
         items = []
@@ -392,10 +392,12 @@ def breakdown(kind: str, spec: dict) -> list:
             leaves = []
             for key, label, options in item['fields']:
                 value = (spec or {}).get(key, '')
-                if not value:
+                allowed = bool(value_allowed_for_asset(kind, key, value or ''))
+                if not value and not include_empty:
                     continue
-                leaves.append({'field': label, 'key': key, 'en': value,
-                               'cn': options.get(value, value)})
+                leaves.append({'field': label, 'key': key, 'en': value or '',
+                               'cn': options.get(value, value) if value else '',
+                               'options': options, 'allowed': allowed})
             if leaves:
                 items.append({'label': item['label'], 'leaves': leaves})
         if items:

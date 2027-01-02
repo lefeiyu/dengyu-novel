@@ -526,6 +526,10 @@ def finalize_prompt(kind: str, prompt: str, template_id: str = "T1", negative: s
             avoid = negative_for(kind, tid, extra=extra_negative)
         if "【禁止】" not in raw and "[AVOID]" not in raw:
             pos = pos.rstrip("。") + "。\n【画面硬性要求与禁止】" + avoid + "（以上禁止项均不得出现；画面内不得有任何可读文字、水印或边框）。\n"
+    if negative.strip() and not is_local:
+        extra_avoid = " ".join(negative.strip().split())[:800]
+        if extra_avoid and extra_avoid not in pos:
+            pos = pos.rstrip() + "\n【附加禁止（创作者指定）】以下元素同样不得出现：" + extra_avoid + "。"
     return pos, neg
 
 
@@ -546,12 +550,12 @@ def focus_name_for_node(node: dict) -> str:
 
 
 def build_focus_character_tracks(chapter: dict, character_map: dict[str, str]) -> list[dict]:
-    """生成不重叠的单人焦点轨道：换人直接切换居中角色，旁白/场景空镜无残留立绘。
+    """生成不重叠的单人焦点轨道；自定义变体按 expressionId 分段，保证变体图真正被显示与发布。
 
     startIndex 使用舞台幕坐标（timelineCol，缺省为节点下标），与 SceneNodes.active 一致。
     """
     nodes = chapter.get("nodes") or []
-    beat_cid: dict[int, str] = {}
+    beat_key: dict[int, tuple[str, str]] = {}
     for i, node in enumerate(nodes):
         raw_beat = node.get("timelineCol")
         beat = int(raw_beat) if raw_beat not in (None, "") else i
@@ -559,28 +563,34 @@ def build_focus_character_tracks(chapter: dict, character_map: dict[str, str]) -
             cid = ""
         else:
             cid = character_map.get(focus_name_for_node(node), "")
-        if beat in beat_cid and beat_cid[beat] != cid:
-            beat_cid[beat] = "" if not cid else (beat_cid[beat] or cid)
+        expr_id = str(node.get("expressionAssetId") or "").strip() if cid else ""
+        key = (cid, expr_id)
+        if beat in beat_key and beat_key[beat] != key:
+            if not beat_key[beat][0] and cid:
+                beat_key[beat] = key
         else:
-            beat_cid[beat] = cid
+            beat_key[beat] = key
 
     tracks: list[dict] = []
-    beats = sorted(beat_cid)
+    beats = sorted(beat_key)
     i = 0
     while i < len(beats):
         start = beats[i]
-        cid = beat_cid[start]
+        cid, expr_id = beat_key[start]
         end = start + 1
         j = i + 1
-        while j < len(beats) and beats[j] == end and beat_cid[beats[j]] == cid:
+        while j < len(beats) and beats[j] == end and beat_key[beats[j]] == (cid, expr_id):
             end += 1
             j += 1
         if cid:
-            tracks.append({
+            tr = {
                 "id": "track_" + uuid_hex(10),
                 "assetId": str(cid), "startIndex": start, "duration": max(1, end - start),
                 "position": "center", "slot": "center", "x": 50, "y": 0, "scale": 1,
-            })
+            }
+            if expr_id:
+                tr["expressionId"] = expr_id
+            tracks.append(tr)
         i = j
     return tracks
 

@@ -409,7 +409,8 @@ def _has_real_alpha(path: Path) -> bool:
 
 
 def _generate_seedream(prompt: str, kind: str, save_dir: Path, transparent: bool,
-                       negative_prompt: str = '', *, test_once: bool = False) -> tuple[str, bool]:
+                       negative_prompt: str = '', image_ref: str | None = None, *,
+                       test_once: bool = False) -> tuple[str, bool]:
     """返回 (url, 是否已按原生透明请求成功生成)。禁止项附加到 prompt 末尾 Avoid 段。"""
     key = _str('ARK_API_KEY')
     if not key or key == 'your_volcengine_ark_api_key':
@@ -453,6 +454,8 @@ def _generate_seedream(prompt: str, kind: str, save_dir: Path, transparent: bool
     used_size, used_alpha = req_size, False
     for cand_size, cand_alpha in candidates:
         extra = {'watermark': watermark, 'output_format': 'png'}
+        if image_ref:
+            extra['image'] = image_ref
         if cand_alpha:
             extra['background'] = 'transparent'
         try:
@@ -485,6 +488,127 @@ def _generate_seedream(prompt: str, kind: str, save_dir: Path, transparent: bool
         _enforce_aspect(target, kind)
     native_alpha_ok = used_alpha and _has_real_alpha(target)
     return f'/uploads/{save_dir.name}/{filename}', native_alpha_ok
+
+
+def _resolve_reference_path(reference: str | Path) -> tuple[Path | None, str]:
+    """把 /uploads/... URL 或本地路径解析为本地文件，并生成可传给云端的引用值。"""
+    import base64
+    import mimetypes
+    raw = str(reference or '').strip()
+    if raw.startswith('data:image/'):
+        return None, raw
+    candidates = []
+    p = Path(raw)
+    if p.is_absolute():
+        candidates.append(p)
+    rel = raw.lstrip('/')
+    if rel.startswith('uploads/'):
+        candidates.extend([BASE / rel, BASE_DIR / rel])
+    candidates.append(Path.cwd() / rel)
+    for c in candidates:
+        try:
+            if c.is_file():
+                mime = mimetypes.guess_type(str(c))[0] or 'image/png'
+                b64 = base64.b64encode(c.read_bytes()).decode('ascii')
+                return c.resolve(), f'data:{mime};base64,{b64}'
+        except OSError:
+            continue
+    if raw.startswith(('http://', 'https://')):
+        return None, raw
+    raise FileNotFoundError(f'参考母版图片不存在或不可读取：{raw[:120]}')
+
+
+def _upload_to_comfyui(path: Path) -> str:
+    import httpx
+    url = f'{comfyui_url()}/upload/image'
+    with open(path, 'rb') as fh:
+        resp = httpx.post(url, files={'image': (path.name, fh, 'image/png')},
+                          data={'overwrite': 'true', 'type': 'input'}, timeout=60.0)
+    resp.raise_for_status()
+    data = resp.json() or {}
+    name = data.get('name') or path.name
+    sub = str(data.get('subfolder') or '').strip('/')
+    return f'{sub}/{name}' if sub else str(name)
+
+
+def _generate_comfyui_img2img(prompt: str, negative: str, ref_path: Path, save_dir: Path,
+                              denoise: float) -> str:
+    base = comfyui_url()
+    if not comfyui_serving():
+        raise RuntimeError(f'连接不上 ComfyUI（{base}），无法基于角色母版做 img2img 改图')
+    uploaded = _upload_to_comfyui(ref_path)
+    seed = uuid.uuid4().int % (2 ** 31)
+    steps = _int('COMFYUI_STEPS', 26, 1, 150)
+    workflow = {
+        '1': {'class_type': 'CheckpointLoaderSimple', 'inputs': {'ckpt_name': comfyui_checkpoint()}},
+        '2': {'class_type': 'CLIPTextEncode', 'inputs': {'text': prompt, 'clip': ['1', 1]}},
+        '3': {'class_type': 'CLIPTextEncode', 'inputs': {'text': (negative + ', ' + NEGATIVE_BASE).strip(', '), 'clip': ['1', 1]}},
+        '4': {'class_type': 'LoadImage', 'inputs': {'image': uploaded}},
+        '8': {'class_type': 'VAEEncode', 'inputs': {'pixels': ['4', 0], 'vae': ['1', 2]}},
+        '5': {'class_type': 'KSampler', 'inputs': {
+            'steps': steps, 'cfg': _float('COMFYUI_CFG', 7.5, 1.0, 30.0),
+            'sampler_name': _str('COMFYUI_SAMPLER', 'dpmpp_2m'),
+            'scheduler': _str('COMFYUI_SCHEDULER', 'karras'),
+            'denoise': max(0.15, min(0.85, float(denoise))),
+            'seed': seed, 'model': ['1', 0], 'positive': ['2', 0], 'negative': ['3', 0],
+            'latent_image': ['8', 0],
+        }},
+        '6': {'class_type': 'VAEDecode', 'inputs': {'samples': ['5', 0], 'vae': ['1', 2]}},
+        '7': {'class_type': 'SaveImage', 'inputs': {'images': ['6', 0], 'filename_prefix': 'storyforge_expr'}},
+    }
+    try:
+        submitted = _http_json(f'{base}/prompt', {'prompt': workflow, 'client_id': 'storyforge'}, timeout=60)
+    except urllib.error.HTTPError as exc:
+        body = exc.read().decode('utf-8', 'replace')[:400]
+        raise RuntimeError(f'ComfyUI 拒绝了母版改图工作流（HTTP {exc.code}）：{body}') from exc
+    problems = submitted.get('node_errors') or {}
+    if problems:
+        raise RuntimeError(f'ComfyUI 母版改图节点报错：{json.dumps(problems, ensure_ascii=False)[:300]}')
+    prompt_id = submitted.get('prompt_id')
+    if not prompt_id:
+        raise RuntimeError('ComfyUI 母版改图未返回 prompt_id')
+    images = _wait_for_images(prompt_id, float(_int('COMFYUI_TIMEOUT', 600, 30, 3600)))
+    data = _download_comfyui_image(images[0])
+    save_dir.mkdir(parents=True, exist_ok=True)
+    target = save_dir / f'{uuid.uuid4().hex}.png'
+    target.write_bytes(data)
+    _enforce_aspect(target, 'character')
+    return f'/uploads/{save_dir.name}/{target.name}'
+
+
+def edit_image(prompt: str, reference_image: str | Path, kind: str = 'character', *,
+               transparent: bool = True, negative_prompt: str = '',
+               template_id: str = '', denoise: float | None = None) -> str:
+    """基于已有角色母版图片做参考图编辑（Seedream image 参数 / ComfyUI img2img）。"""
+    global _LAST_CUTOUT_NOTE
+    _LAST_CUTOUT_NOTE = ''
+    if not prompt or not prompt.strip():
+        raise ValueError('母版改图提示词为空')
+    current = provider()
+    if current == 'none':
+        return ''
+    folder_kind = 'scene' if kind in {'scene', 'background', 'cg'} else kind
+    target = ASSET_DIR
+    ref_path, cloud_ref = _resolve_reference_path(reference_image)
+
+    if current == 'local_comfyui':
+        if ref_path is None:
+            raise RuntimeError('本地 ComfyUI img2img 需要可读取的本地母版文件')
+        # 调用方已通过 finalize_prompt 注入画风与裁切锁；此处只做干净拼接
+        pos = prompt.strip()
+        neg = negative_prompt
+        d = float(denoise) if denoise is not None else _float('EXPRESSION_EDIT_DENOISE', 0.4, 0.15, 0.85)
+        url = _generate_comfyui_img2img(pos, neg, ref_path, target, d)
+        out_path = target / url.rsplit('/', 1)[-1]
+        if kind == 'character' and not _has_real_alpha(out_path):
+            _LAST_CUTOUT_NOTE = _apply_cutout(url)
+        return url
+
+    url, native_alpha = _generate_seedream(
+        prompt.strip(), folder_kind, target, transparent, negative_prompt, image_ref=cloud_ref)
+    if kind == 'character' and url and not native_alpha:
+        _LAST_CUTOUT_NOTE = _apply_cutout(url)
+    return url
 
 
 def generate_image(prompt: str, kind: str = 'scene', *, transparent: bool = False,

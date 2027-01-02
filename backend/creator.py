@@ -7,12 +7,15 @@ from .database import BASE, DB, db
 from .frontend import serve
 import json
 import re
+import sqlite3
 import uuid
+import threading
+import shutil
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import List, Optional
 
-from fastapi import APIRouter, FastAPI, HTTPException, UploadFile, File, Form, BackgroundTasks
+from fastapi import APIRouter, FastAPI, HTTPException, UploadFile, File, Form, BackgroundTasks, Body
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -58,6 +61,17 @@ class AIGenerationOptions(BaseModel):
     adaptation: str = Field(default="faithful", pattern="^(faithful|light|deep)$")
     template_id: str = Field(default="auto", pattern="^(auto|T1|T2|T3)$")
     art_style: str = Field(default="", max_length=300)
+    dialogue_preset: str = Field(default="auto", pattern="^(auto|P1|P2|P3|P3-A|P4|P5|P6|P6-S)$")
+    voice_family: str = Field(default="auto", pattern="^(auto|D1|D2|D3|D3-R|D3-F|D4|D5|D6|D6-S|D6-M)$")
+    dialogue_engine: str = Field(default="auto", pattern="^(auto|L1|L2|L3|L4|L5)$")
+    story_mode: str = Field(default="auto", pattern="^(auto|S1|S2|S3|S4|S5)$")
+
+
+@api.get("/api/dialogue-templates")
+def list_dialogue_templates():
+    """返回台词/剧情模板包目录（D1–D6、L1–L5、S1–S5、P 预设及分阶段思考策略）。"""
+    from . import dialogue_templates as dt
+    return dt.public_catalog()
 
 
 @api.get("/api/visual-templates")
@@ -66,6 +80,103 @@ def list_visual_templates():
     from . import visual_templates as vt
     pack = vt.get_pack()
     return {"version": vt.template_version(), "templates": vt.public_catalog(), "stage": (pack.get("shared") or {}).get("stage") or {}}
+
+_ACTIVE_JOBS: set[str] = set()
+_ACTIVE_LOCK = threading.Lock()
+
+
+def _execute_ai_job(job_id: str, work_id: int, options: dict):
+    from .ai_pipeline import run_pipeline
+    try:
+        run_pipeline(DB, job_id, work_id, options)
+    finally:
+        with _ACTIVE_LOCK:
+            _ACTIVE_JOBS.discard(job_id)
+
+
+def _schedule_ai_job(background_tasks: BackgroundTasks, job_id: str, work_id: int, options: dict):
+    with _ACTIVE_LOCK:
+        _ACTIVE_JOBS.add(job_id)
+    try:
+        background_tasks.add_task(_execute_ai_job, job_id, work_id, options)
+    except Exception:
+        with _ACTIVE_LOCK:
+            _ACTIVE_JOBS.discard(job_id)
+        raise
+
+
+def _parse_iso(ts: str):
+    try:
+        return datetime.fromisoformat(str(ts or '').replace('Z', '+00:00'))
+    except Exception:
+        return None
+
+
+def _sweep_orphan_jobs(conn=None):
+    """将超过 10 分钟无心跳且不属于本进程活跃集合的 queued/running 任务标为可重试失败。"""
+    close_conn = False
+    if conn is None:
+        conn = sqlite3.connect(DB)
+        close_conn = True
+    try:
+        from datetime import timedelta, timezone as tz
+        cutoff = datetime.now(tz.utc) - timedelta(minutes=10)
+        try:
+            rows = conn.execute("SELECT id, updated_at FROM ai_jobs WHERE status IN ('queued','running')").fetchall()
+        except sqlite3.OperationalError:
+            return
+        with _ACTIVE_LOCK:
+            active_ids = set(_ACTIVE_JOBS)
+        stamp = datetime.now(timezone.utc).isoformat()
+        changed = False
+        for r in rows:
+            jid = r[0] if not isinstance(r, dict) and not hasattr(r, 'keys') else r['id']
+            upd = r[1] if not hasattr(r, 'keys') else r['updated_at']
+            if jid in active_ids:
+                continue
+            dt = _parse_iso(upd)
+            if dt is None or dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc) if dt else None
+            if dt is None or dt < cutoff:
+                conn.execute("UPDATE ai_jobs SET status='failed', message=?, finished_at=?, updated_at=? WHERE id=? AND status IN ('queued','running')",
+                             ('任务因服务重启或进程中断而停止，可点击「重试」从上次进度继续（已完成章节和图片自动复用）', stamp, stamp, jid))
+                changed = True
+        if changed:
+            conn.commit()
+    finally:
+        if close_conn:
+            conn.close()
+
+
+def _clean_ai_options(raw: dict) -> dict:
+    return {k: v for k, v in (raw or {}).items() if not str(k).startswith(('_resume', '_retry'))}
+
+
+def _job_brief(row, conn=None) -> dict:
+    if not row:
+        return {}
+    d = dict(row)
+    try:
+        res = json.loads(d.get('result_json') or '{}')
+    except Exception:
+        res = {}
+    status = (d.get('status') or '').lower()
+    img_status = res.get('image_status')
+    can_retry = status in ('failed', 'cancelled') or (status == 'completed' and img_status in ('failed', 'partial'))
+    return {
+        'id': d.get('id'), 'status': d.get('status'), 'stage': d.get('stage'), 'progress': d.get('progress'),
+        'message': d.get('message'), 'updated_at': d.get('updated_at'), 'image_status': img_status,
+        'can_retry': can_retry,
+        'resume_summary': (res.get('resume') or {}),
+    }
+
+
+def _latest_job_row(conn, work_id: int):
+    return conn.execute("SELECT * FROM ai_jobs WHERE work_id=? ORDER BY updated_at DESC, created_at DESC LIMIT 1", (work_id,)).fetchone()
+
+
+_sweep_orphan_jobs()
+
 
 def work_dict(row):
     item = dict(row)
@@ -118,9 +229,20 @@ def health():
 
 @api.get("/api/works")
 def get_works():
+    _sweep_orphan_jobs()
     with db() as conn:
         rows = conn.execute("SELECT * FROM works ORDER BY id DESC").fetchall()
-    return [work_dict(row) for row in rows]
+        latest = {}
+        for jr in conn.execute("SELECT * FROM ai_jobs ORDER BY updated_at DESC").fetchall():
+            if jr["work_id"] not in latest:
+                latest[jr["work_id"]] = _job_brief(jr)
+    out = []
+    for row in rows:
+        item = work_dict(row)
+        item["latest_ai_job"] = latest.get(item["id"]) or None
+        item["has_source"] = bool(item.get("source_path"))
+        out.append(item)
+    return out
 
 @api.post("/api/works", status_code=201)
 async def add_work(
@@ -198,17 +320,27 @@ def edit_work(work_id: int, data: WorkUpdate):
 
 @api.delete("/api/works/{work_id}", status_code=204)
 def remove_work(work_id: int):
+    from . import pipeline_resume
+    from .ai_pipeline import BASE as AI_BASE
     with db() as conn:
         row = conn.execute("SELECT source_path,cover_url FROM works WHERE id=?", (work_id,)).fetchone()
         if row is None:
             raise HTTPException(404, "作品不存在")
+        # 先把活跃任务标为 cancelled，运行线程在下一检查点停止（删 ai_jobs 行后查询不到同样视为取消）。
+        conn.execute("UPDATE ai_jobs SET status='cancelled', updated_at=? WHERE work_id=? AND status IN ('queued','running')",
+                     (datetime.now(timezone.utc).isoformat(), work_id))
         conn.execute("DELETE FROM publications WHERE id=?", (work_id,))
         conn.execute("DELETE FROM work_stories WHERE work_id=?", (work_id,))
         conn.execute("DELETE FROM work_characters WHERE work_id=?", (work_id,))
         conn.execute("DELETE FROM scenes WHERE work_id=?", (work_id,))
         conn.execute("DELETE FROM ai_jobs WHERE work_id=?", (work_id,))
         conn.execute("DELETE FROM works WHERE id=?", (work_id,))
-    # Keep uploaded files on disk for now; later add safe asset cleanup/versioning.
+    try:
+        pipeline_resume.delete_work_checkpoints(AI_BASE, work_id)
+        shutil.rmtree(studio_media.ROOT / str(int(work_id)), ignore_errors=True)
+    except Exception:
+        pass
+    # Keep uploaded image files on disk for now; published snapshots embed their own copies.
     return None
 
 @api.get("/api/works/{work_id}/story")
@@ -298,6 +430,15 @@ def check_story_integrity(work_id: int):
                      (json.dumps(story, ensure_ascii=False), datetime.now(timezone.utc).isoformat(), work_id))
     return report
 
+def _insert_new_job(work_id: int, options: dict, initial_message: str) -> str:
+    job_id = uuid.uuid4().hex
+    stamp = datetime.now(timezone.utc).isoformat()
+    with db() as conn:
+        conn.execute("INSERT INTO ai_jobs(id,work_id,status,stage,progress,message,options_json,result_json,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                     (job_id, work_id, "queued", "queued", 0, initial_message, json.dumps(options, ensure_ascii=False), "{}", stamp, stamp))
+    return job_id
+
+
 @api.post("/api/works/{work_id}/ai-generate", status_code=202)
 def start_ai_generation(work_id: int, background_tasks: BackgroundTasks, options: AIGenerationOptions):
     with db() as conn:
@@ -307,16 +448,127 @@ def start_ai_generation(work_id: int, background_tasks: BackgroundTasks, options
         if not work["source_path"]:
             raise HTTPException(400, "请先为作品导入小说文件")
         studio_media.protect_draft(conn, work_id)
+        _sweep_orphan_jobs(conn)
         active = conn.execute("SELECT id FROM ai_jobs WHERE work_id=? AND status IN ('queued','running')", (work_id,)).fetchone()
         if active:
             raise HTTPException(409, "这部作品已有 AI 制作任务正在运行")
-        job_id = uuid.uuid4().hex
-        stamp = datetime.now(timezone.utc).isoformat()
-        conn.execute("INSERT INTO ai_jobs(id,work_id,status,stage,progress,message,options_json,result_json,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
-          (job_id, work_id, "queued", "queued", 0, "等待 AI 工作流启动", json.dumps(options.model_dump(), ensure_ascii=False), "{}", stamp, stamp))
-    from .ai_pipeline import run_pipeline
-    background_tasks.add_task(run_pipeline, DB, job_id, work_id, options.model_dump())
+    opts = options.model_dump()
+    job_id = _insert_new_job(work_id, opts, "等待 AI 工作流启动")
+    _schedule_ai_job(background_tasks, job_id, work_id, opts)
     return {"job_id": job_id, "status": "queued"}
+
+
+class RetryJobPayload(BaseModel):
+    job_id: Optional[str] = None
+
+
+@api.post("/api/works/{work_id}/ai-retry", status_code=202)
+def retry_ai_generation(work_id: int, background_tasks: BackgroundTasks, payload: RetryJobPayload | None = None):
+    """按上次失败/取消任务的参数与检查点续跑，复用已完成的章节和已出图片。"""
+    payload = payload or RetryJobPayload()
+    with db() as conn:
+        work = conn.execute("SELECT id,source_path FROM works WHERE id=?", (work_id,)).fetchone()
+        if work is None:
+            raise HTTPException(404, "作品不存在")
+        if not work["source_path"]:
+            raise HTTPException(400, "该作品没有可读取的小说文件，无法续跑；请重新导入小说")
+        _sweep_orphan_jobs(conn)
+        with _ACTIVE_LOCK:
+            local_active = set(_ACTIVE_JOBS)
+        active = conn.execute("SELECT id,status FROM ai_jobs WHERE work_id=? AND status IN ('queued','running')", (work_id,)).fetchall()
+        for a in active:
+            aid = a["id"]
+            if aid in local_active:
+                raise HTTPException(409, "该作品已有任务正在生成中，请等待完成或在进度小窗中先停止任务")
+            # 本进程不活跃的 running 行（服务重启遗留）视作中断并允许重试
+            conn.execute("UPDATE ai_jobs SET status='failed', message='服务重启导致任务中断，已自动标记为可续跑失败' WHERE id=?", (aid,))
+        if payload.job_id:
+            target = conn.execute("SELECT * FROM ai_jobs WHERE id=?", (payload.job_id,)).fetchone()
+            if target is None or int(target["work_id"]) != int(work_id):
+                raise HTTPException(404, "指定的原任务不存在或不属于该作品")
+        else:
+            target = _latest_job_row(conn, work_id)
+        if target is None:
+            raise HTTPException(400, "这部作品还没有可重试的历史生成任务，请点击「重新生成」")
+        t_status = (target["status"] or "").lower()
+        if t_status in ("queued", "running") and target["id"] not in local_active:
+            # 用户明确对该中断任务点重试
+            pass
+        elif t_status not in ("failed", "cancelled"):
+            res = json.loads(target["result_json"] or '{}') if target["result_json"] else {}
+            if not (t_status == "completed" and res.get("image_status") in ("failed", "partial")):
+                raise HTTPException(409, f"当前任务状态为「{target['status']}」，只有失败、取消或出图失败的任务需要重试")
+        studio_media.protect_draft(conn, work_id)
+        try:
+            orig_opts = json.loads(target["options_json"] or '{}')
+        except Exception:
+            orig_opts = {}
+        chain_id = str(orig_opts.get('_resume_chain_id') or target["id"])
+        opts = _clean_ai_options(orig_opts)
+        opts.update({'_resume_enabled': True, '_resume_chain_id': chain_id, '_retry_of': target["id"]})
+    new_job_id = _insert_new_job(work_id, opts, '准备续跑：正在读取上次已完成的章节与图片缓存…')
+    _schedule_ai_job(background_tasks, new_job_id, work_id, opts)
+    return {"job_id": new_job_id, "status": "queued", "retry_of": target["id"], "resumed": True}
+
+
+@api.post("/api/works/{work_id}/ai-regenerate", status_code=202)
+def regenerate_ai_work(work_id: int, background_tasks: BackgroundTasks, payload: Optional[dict] = Body(default=None)):
+    """重新创作：取消旧任务、清空旧检查点，沿用上次参数（可被 body 覆盖）从头生成。"""
+    from . import pipeline_resume
+    from .ai_pipeline import BASE as AI_BASE
+    payload = dict(payload or {})
+    with db() as conn:
+        work = conn.execute("SELECT id,source_path FROM works WHERE id=?", (work_id,)).fetchone()
+        if work is None:
+            raise HTTPException(404, "作品不存在")
+        if not work["source_path"]:
+            raise HTTPException(400, "该作品没有导入小说文件，请先在作品管理中导入小说后再生成")
+        conn.execute("UPDATE ai_jobs SET status='cancelled', message='已被新的重新生成任务取代' WHERE work_id=? AND status IN ('queued','running')",
+                     (datetime.now(timezone.utc).isoformat(),))
+        studio_media.protect_draft(conn, work_id)
+        last = _latest_job_row(conn, work_id)
+        base_opts = {}
+        if last and last["options_json"]:
+            try:
+                base_opts = _clean_ai_options(json.loads(last["options_json"]))
+            except Exception:
+                base_opts = {}
+        merged = {k: v for k, v in {**base_opts, **payload}.items() if k in AIGenerationOptions.model_fields}
+        opts = AIGenerationOptions(**merged).model_dump()
+    pipeline_resume.delete_work_checkpoints(AI_BASE, work_id)
+    new_job_id = _insert_new_job(work_id, opts, "准备重新生成（从头创作）…")
+    _schedule_ai_job(background_tasks, new_job_id, work_id, opts)
+    return {"job_id": new_job_id, "status": "queued"}
+
+
+@api.post("/api/ai/jobs/{job_id}/cancel")
+def cancel_ai_job(job_id: str):
+    with db() as conn:
+        row = conn.execute("SELECT id,status FROM ai_jobs WHERE id=?", (job_id,)).fetchone()
+        if row is None:
+            raise HTTPException(404, "AI 制作任务不存在")
+        conn.execute("UPDATE ai_jobs SET status='cancelled', message='已请求停止任务（已完成的章节与已出图片保留，可重试）', updated_at=? WHERE id=?",
+                     (datetime.now(timezone.utc).isoformat(), job_id))
+    return {"ok": True, "status": "cancelled"}
+
+
+@api.get("/api/works/{work_id}/ai-latest")
+def latest_work_ai_job(work_id: int):
+    _sweep_orphan_jobs()
+    with db() as conn:
+        if not conn.execute("SELECT 1 FROM works WHERE id=?", (work_id,)).fetchone():
+            raise HTTPException(404, "作品不存在")
+        row = _latest_job_row(conn, work_id)
+    brief = _job_brief(row)
+    if row:
+        try:
+            brief["options"] = _clean_ai_options(json.loads(row["options_json"] or '{}'))
+        except Exception:
+            brief["options"] = {}
+        res = json.loads(row["result_json"] or '{}') if row["result_json"] else {}
+        brief["result_resume"] = res.get('resume') or {}
+    return brief
+
 
 @api.get("/api/ai/jobs/{job_id}")
 def get_ai_job(job_id: str):
@@ -338,30 +590,65 @@ def get_ai_job(job_id: str):
 class ArtDecisionItem(BaseModel):
     id: str
     prompt: str = ""
+    negative: str = ""
+    prompt_cn: str = ""
+    spec: dict = Field(default_factory=dict)
+    category_edits: dict = Field(default_factory=dict)
+
+
+class ArtPromptPreviewRequest(BaseModel):
+    item: dict
+    category_edits: dict = Field(default_factory=dict)
+    spec: dict = Field(default_factory=dict)
+
+
+@api.post("/api/ai/art-prompt-preview")
+def preview_art_prompt(payload: ArtPromptPreviewRequest):
+    """根据分类槽位改动与三级分类字段实时重算主提示词（锁定模板段仍由模板约束）。"""
+    from . import art_review
+    return art_review.rebuild_item_prompt(
+        payload.item, payload.category_edits or None, payload.spec if payload.spec else None,
+        provider_kind=image_engine.provider(),
+    )
 
 
 class ArtDecision(BaseModel):
     action: str = "as_is"
     items: List[ArtDecisionItem] = []
+    expression_requests: List[dict] = []
 
 
 @api.post("/api/ai/jobs/{job_id}/art-decision")
 def submit_art_decision(job_id: str, payload: ArtDecision):
+    from . import art_expressions
     action = (payload.action or "as_is").strip().lower()
     if action not in {"as_is", "edited"}:
         raise HTTPException(400, "action 只能是 as_is 或 edited")
-    items = [{"id": it.id, "prompt": (it.prompt or "").strip()} for it in payload.items if it.id]
+    items = [{
+        "id": it.id, "prompt": (it.prompt or "").strip(),
+        "negative": (it.negative or "").strip(), "prompt_cn": (it.prompt_cn or "").strip(),
+        "spec": it.spec or {}, "category_edits": it.category_edits or {},
+    } for it in payload.items if it.id]
     if action == "edited" and not any(it["prompt"] for it in items):
-        raise HTTPException(400, "选择修改提示词时，至少要有一条提示词不为空")
+        raise HTTPException(400, "选择修改提示词时，至少要有一条主提示词不为空")
+    norm_requests, req_errors = art_expressions.normalize_requests(payload.expression_requests)
+    if req_errors:
+        raise HTTPException(400, "；".join(req_errors[:3]))
     with db() as conn:
-        row = conn.execute("SELECT status FROM ai_jobs WHERE id=?", (job_id,)).fetchone()
+        row = conn.execute("SELECT status, stage FROM ai_jobs WHERE id=?", (job_id,)).fetchone()
         if row is None:
             raise HTTPException(404, "AI 制作任务不存在")
+        if row["status"] not in {"queued", "running"}:
+            raise HTTPException(409, "该制作任务已结束，不能再提交提示词修改")
+        if row["stage"] != "art_review":
+            raise HTTPException(409, "当前已不在图片提示词确认阶段（可能已超时自动绘制），请刷新任务状态")
+        decision_obj = {"action": action, "items": items, "expression_requests": norm_requests}
         conn.execute(
             "UPDATE ai_jobs SET art_decision_json=?, updated_at=? WHERE id=?",
-            (json.dumps({"action": action, "items": items}, ensure_ascii=False), datetime.now(timezone.utc).isoformat(), job_id),
+            (json.dumps(decision_obj, ensure_ascii=False), datetime.now(timezone.utc).isoformat(), job_id),
         )
-    return {"ok": True, "action": action, "count": len(items)}
+    return {"ok": True, "action": action, "count": len(items), "expression_requests": len(norm_requests)}
+
 
 @api.get("/api/works/{work_id}/characters")
 def get_work_characters(work_id: int):

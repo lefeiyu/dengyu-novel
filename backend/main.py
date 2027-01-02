@@ -20,6 +20,15 @@ for folder in ("covers", "characters", "scenes", "ai_assets", "audio"):
     app.mount(f"/uploads/{folder}", StaticFiles(directory=directory))
 
 
+@app.middleware("http")
+async def revalidate_static_code(request, call_next):
+    response = await call_next(request)
+    path = request.url.path
+    if path.endswith((".js", ".css")) and (path.startswith("/studio-assets/") or path.startswith("/assets/") or path.startswith("/shared/")):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
 def page(product):
     html = (ROOT / product / "index.html").read_text(encoding="utf-8")
     return HTMLResponse(html.replace("<body>", "<body data-unified>", 1),

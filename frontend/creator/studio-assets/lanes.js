@@ -50,24 +50,16 @@ const TimelineLanes = (() => {
     const target=all.find(x=>x.ref===ref&&(!kind||x.kind===kind));
     if(target) assign(c,target,freeLane(target,all));
   }
-  // Pin the drop. Each affected lane pushes only overlapping original
-  // occupants one row down, using their entire spans for the next step.
+  // Non-destructive placement: never push existing background/character/audio tracks away.
+  // If the target lane is occupied at that span, move ONLY the dropped item to the nearest free lane
+  // (adding a new track row via laneCount) so backgrounds and characters always coexist.
   function drop(c,ref,kind) {
     const all=clips(c,true);
     const target=all.find(x=>x.ref===ref&&(!kind||x.kind===kind));
     if(!target) return;
-    const rows=new Map();
-    for(const clip of all) {
-      if(clip===target || clip.lane<target.lane) continue;
-      if(!rows.has(clip.lane)) rows.set(clip.lane,[]);
-      rows.get(clip.lane).push(clip);
-    }
-    let incoming=[target];
-    for(let lane=target.lane; incoming.length; lane++) {
-      const displaced=(rows.get(lane)||[]).filter(x=>incoming.some(y=>overlaps(x,y)));
-      for(const clip of incoming) assign(c,clip,lane);
-      incoming=displaced;
-    }
+    const lane=freeLane(target,all.filter(x=>x!==target));
+    assign(c,target,lane);
+    c.laneCount=Math.max(1,+c.laneCount||0,lane+1);
   }
   // Reserve original positions before relocating legacy collisions, so a
   // displaced clip cannot cascade into a previously uncontested lane.

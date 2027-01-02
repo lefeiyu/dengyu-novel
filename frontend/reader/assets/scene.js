@@ -178,8 +178,11 @@ class SceneLayers {
     const scene = tracks => active(tracks).map(t => this.scenes[t.assetId]).filter(Boolean).at(-1);
     const cgUrl = scene(chapter.cgTracks);
     this.background.show(scene(chapter.backgroundTracks) || this.scenes[node?.sceneId]);
-    this.cast.render(active(chapter.characterTracks), node?.speaker,
-      node?.timelineCol != null || chapter.timelineColumnCount != null,chapter,node,!!cgUrl,this.singleFocus);
+    const activeChars = active(chapter.characterTracks);
+    // 模板作品默认单人焦点；只要创作者在同一幕放了多条人物轨道，自动放开多人同屏按站位/槽位排布。
+    const multiChar = activeChars.length > 1;
+    this.cast.render(activeChars, node?.speaker,
+      node?.timelineCol != null || chapter.timelineColumnCount != null,chapter,node,!!cgUrl,this.singleFocus && !multiChar);
     this.cg.show(cgUrl);
     for(const [slot,tracks] of [[this.background,chapter.backgroundTracks],[this.cg,chapter.cgTracks]]) {
       slot.parent.style.transform=slot.parent.style.opacity='';

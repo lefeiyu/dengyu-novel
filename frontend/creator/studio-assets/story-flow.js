@@ -111,7 +111,7 @@ const StoryFlow=(()=>{
     for(const b of flow.blocks) {
       const t=block(ch,b.name).timeline;
       t.timelineColumnCount=b.length;
-      t.laneCount=b.laneCount||ch.laneCount||1;
+      t.laneCount=Math.max(1,+b.laneCount||0,+ch.laneCount||0);
       for(const key of b.ids) {
         const n=refs.get(key);
         if(!n || !refs.delete(key)) throw Error('剧情块引用不完整，已停止转换');
@@ -139,12 +139,36 @@ const StoryFlow=(()=>{
         used.add(item);
         t[key].push(part);
       }
+      let tMaxLane=0;
+      for(const key of ['nodes',...media]) for(const x of (t[key]||[])) {
+        if(Number.isFinite(+x.lane))tMaxLane=Math.max(tMaxLane,+x.lane);
+        if(key==='nodes'&&Number.isFinite(+x.videoLane))tMaxLane=Math.max(tMaxLane,+x.videoLane);
+      }
+      t.laneCount=Math.max(1,+t.laneCount||0,+ch.laneCount||0,tMaxLane+1);
       b.timeline=t;
       delete b.ids;
       delete b.offset;
       delete b.length;
     }
-    if(refs.size||media.some(k=>(ch[k]||[]).some(t=>!used.has(t)))) throw Error('发现未分配的片段，未写入作品');
+    // 块外遗漏的节点/片段不丢弃也不抛错中止打开：并入最后一个剧情块末尾并扩展其长度。
+    const orphanNodes=[...refs.values()].sort((a,b)=> (+a.timelineCol||0) - (+b.timelineCol||0));
+    const lastBlock=flow.blocks[flow.blocks.length-1];
+    if(lastBlock) {
+      const lt=lastBlock.timeline;
+      for(const n of orphanNodes) {
+        n.timelineCol=lt.nodes.length; n.type=n.type==='choice'||end(n)?'dialogue':n.type;
+        delete n.nextId; delete n.choices; delete n.flowStop; delete n.flowSkipId;
+        lt.nodes.push(n); refs.delete(n.id);
+      }
+      lt.timelineColumnCount=Math.max(+lt.timelineColumnCount||0, lt.nodes.length);
+      for(const key of media) for(const item of (ch[key]||[])) {
+        if(used.has(item)) continue;
+        const dur=Math.max(1,+item.duration||1);
+        const maxEnd=Math.max(+lt.timelineColumnCount||0, ...lt[key].map(x=>(+x.startIndex||0)+Math.max(1,+x.duration||1)));
+        lt[key].push({...item, startIndex:maxEnd, duration:dur});
+        lt.timelineColumnCount=Math.max(+lt.timelineColumnCount||0, maxEnd+dur);
+      }
+    }
     for(const key of ['nodes',...media,'storyGraph']) delete ch[key];
     ch.flow=flow;
   }
@@ -153,15 +177,45 @@ const StoryFlow=(()=>{
     const {flow,...result}=ch;
     const blocks=flow.blocks, first=new Map(blocks.map(b=>[b.id,b.timeline.nodes[0]?.id]));
     const ordered=[...blocks].sort((a,b)=>Number(b.id===flow.startId)-Number(a.id===flow.startId));
+    // 先把直接追加在外层章节上的节点/轨道片段按全局坐标归位到对应剧情块时间线，保证 offsets/ids/块长一致。
+    const baseOffsets=new Map(); let baseOffset=0;
+    for(const b of ordered) { baseOffsets.set(b.id, baseOffset); baseOffset += Math.max(1, +b.timeline.timelineColumnCount || 0); }
+    const blockOfGlobal = pos => {
+      let chosen=ordered[ordered.length-1];
+      for(const b of ordered) if((baseOffsets.get(b.id)||0) <= pos) chosen=b;
+      return chosen;
+    };
+    const inBlock = (key, obj) => blocks.some(b => (b.timeline[key]||[]).some(x => x===obj || (x.id!=null && x.id===obj.id)));
+    for(const n of (ch.nodes||[])) {
+      if(!n || inBlock('nodes', n)) continue;
+      const target = blockOfGlobal(Number.isFinite(+n.timelineCol) ? +n.timelineCol : baseOffset);
+      const off = baseOffsets.get(target.id)||0;
+      const nt = target.timeline;
+      const copy = {...n, timelineCol: Math.max(0, (Number.isFinite(+n.timelineCol)?+n.timelineCol:off) - off)};
+      nt.nodes.push(copy);
+      nt.nodes.sort((a,b)=> (+a.timelineCol||0) - (+b.timelineCol||0));
+      nt.timelineColumnCount = Math.max(+nt.timelineColumnCount||0, copy.timelineCol + 1);
+    }
+    for(const key of media) for(const item of (ch[key]||[])) {
+      if(!item || inBlock(key, item)) continue;
+      const start = Math.max(0, +item.startIndex || 0);
+      const target = blockOfGlobal(start);
+      const off = baseOffsets.get(target.id)||0;
+      const localStart = Math.max(0, start - off);
+      const dur = Math.max(1, +item.duration || 1);
+      target.timeline[key].push({...item, startIndex: localStart});
+      target.timeline.timelineColumnCount = Math.max(+target.timeline.timelineColumnCount||0, localStart + dur);
+    }
     const meta=new Map();
     result.nodes=[];
     for(const key of media) result[key]=[];
     let offset=0, lanes=1;
     for(const {timeline:t,...b} of ordered) {
-      const size=Math.max(1,t.timelineColumnCount||1);
+      let size=Math.max(1,+t.timelineColumnCount||0);
+      for(const key of media) for(const it of (t[key]||[])) size=Math.max(size,(+it.startIndex||0)+Math.max(1,+it.duration||1));
       const info={...b,offset,length:size,laneCount:t.laneCount,ids:t.nodes.map(n=>n.id)};
       meta.set(b.id,info);
-      lanes=Math.max(lanes,t.laneCount||1);
+      lanes=Math.max(lanes,+t.laneCount||1,+ch.laneCount||0);
       for(const [i,ref] of t.nodes.entries()) {
         const n={...ref,timelineCol:offset+timelineBeat(ref,i),order:result.nodes.length};
         if(i===t.nodes.length-1) {
@@ -183,8 +237,15 @@ const StoryFlow=(()=>{
         result[key].push({...item,startIndex:offset+(+item.startIndex||0)});
       offset+=size;
     }
-    result.timelineColumnCount=offset;
-    result.laneCount=lanes;
+    let maxUsedLane=0;
+
+    for(const n of result.nodes) {
+      if(Number.isFinite(+n.lane))maxUsedLane=Math.max(maxUsedLane,+n.lane);
+      if(Number.isFinite(+n.videoLane))maxUsedLane=Math.max(maxUsedLane,+n.videoLane);
+    }
+    for(const key of media) for(const x of result[key]) if(Number.isFinite(+x.lane))maxUsedLane=Math.max(maxUsedLane,+x.lane);
+    result.timelineColumnCount=Math.max(offset,+ch.timelineColumnCount||0);
+    result.laneCount=Math.max(1,lanes,maxUsedLane+1,+ch.laneCount||0);
     result.storyGraph={version:1,startId:flow.startId,blocks:blocks.map(b=>meta.get(b.id))};
     if(flow.groups?.length)result.storyGraph.groups=structuredClone(flow.groups);
     return result;

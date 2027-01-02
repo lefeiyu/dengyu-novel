@@ -170,7 +170,7 @@ const StoryMap=(()=>{
     root.innerHTML=`
       <header><button data-action="exit">‹ 作品管理</button><strong id="mapTitle"></strong>
         <select id="mapChapter" aria-label="切换章节"></select>
-        <button data-action="chapter">＋ 章节</button><button data-action="rename">改章名</button>
+        <button data-action="chapter">＋ 章节</button><button data-action="rename">改章名</button><button data-action="regenWork" title="重新启动剧本生成：沿用上次参数重新生成这部作品">重新启动</button><button data-action="retryAi" id="mapAiRetryBtn" style="display:none">重试续跑</button><button class="danger" data-action="deleteWork" title="删除当前作品">删除作品</button>
         <span class="map-space"></span><span id="mapStatus" role="status"></span>
         <button data-action="undo" title="撤销 Ctrl / ⌘ Z">撤销</button>
         <button data-action="redo">重做</button><button data-action="preview">▷ 从头试玩</button>
@@ -258,6 +258,7 @@ const StoryMap=(()=>{
     document.body.classList.add('editing-story');
     root.hidden=false;
     switchTo(activeChapterId);
+    if(typeof window!=='undefined'&&window.refreshStoryEditorAiActions)window.refreshStoryEditorAiActions();
   }
   function switchTo(id) {
     cancelAnimationFrame(fitFrame);
@@ -768,6 +769,9 @@ const StoryMap=(()=>{
         const c={id:uid(),title,nodes:[]};StoryFlow.unpack(c);
         storyData.chapters.push(c);switchTo(c.id);write();break;
       }
+      case 'regenWork':if(window.regenerateCurrentStoryWork)await window.regenerateCurrentStoryWork();return;
+      case 'retryAi':if(window.retryCurrentStoryWork)await window.retryCurrentStoryWork();return;
+      case 'deleteWork':if(window.deleteCurrentStoryWork)await window.deleteCurrentStoryWork();return;
       case 'rename':{
         const title=prompt('章节名称',chapter().title)?.trim();if(!title)return;
         chapter().title=title;for(const x of f.blocks)x.timeline.title=title;
@@ -890,5 +894,6 @@ const StoryMap=(()=>{
     drag=null;
     paint();
   }
-  return {open,back,timeline,timelineWrite,current,chapter};
+  function closeEditor(){if(root){root.hidden=true;}if(typeof document!=='undefined')document.body.classList.remove('editing-story');}
+  return {open,back,timeline,timelineWrite,current,chapter,close:closeEditor};
 })();
