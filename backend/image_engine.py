@@ -409,7 +409,7 @@ def _has_real_alpha(path: Path) -> bool:
 
 
 def _generate_seedream(prompt: str, kind: str, save_dir: Path, transparent: bool,
-                       negative_prompt: str = '') -> tuple[str, bool]:
+                       negative_prompt: str = '', *, test_once: bool = False) -> tuple[str, bool]:
     """返回 (url, 是否已按原生透明请求成功生成)。禁止项附加到 prompt 末尾 Avoid 段。"""
     key = _str('ARK_API_KEY')
     if not key or key == 'your_volcengine_ark_api_key':
@@ -445,21 +445,26 @@ def _generate_seedream(prompt: str, kind: str, save_dir: Path, transparent: bool
     if req_size != '2K':
         candidates.append(('2K', False))
 
+    if test_once:
+        # Preserve the raw 2K response and never retry with an opaque background.
+        candidates = [('2K', True)]
     last_exc: Exception | None = None
     result = None
     used_size, used_alpha = req_size, False
     for cand_size, cand_alpha in candidates:
-        extra = {'watermark': watermark}
+        extra = {'watermark': watermark, 'output_format': 'png'}
         if cand_alpha:
             extra['background'] = 'transparent'
         try:
             result = client.images.generate(
                 model=model, prompt=final_prompt, size=cand_size,
-                output_format='png', response_format='url', extra_body=extra,
+                response_format='url', extra_body=extra,
             )
             used_size, used_alpha = cand_size, cand_alpha
             break
         except Exception as exc:
+            if test_once:
+                raise
             last_exc = exc
             msg = str(exc).lower()
             # 参数错误才降级重试；余额、鉴权、限流等直接抛出明确错误。
@@ -476,7 +481,7 @@ def _generate_seedream(prompt: str, kind: str, save_dir: Path, transparent: bool
     filename = f'{uuid.uuid4().hex}.png'
     target = save_dir / filename
     target.write_bytes(data)
-    if used_size == '2K' or kind in {'character', 'scene', 'background', 'cg'}:
+    if not test_once and (used_size == '2K' or kind in {'character', 'scene', 'background', 'cg'}):
         _enforce_aspect(target, kind)
     native_alpha_ok = used_alpha and _has_real_alpha(target)
     return f'/uploads/{save_dir.name}/{filename}', native_alpha_ok
